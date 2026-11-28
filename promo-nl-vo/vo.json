@@ -1,0 +1,44 @@
+{
+ "bpm": 96.0,
+ "slots": [
+  12,
+  8,
+  8,
+  7,
+  13,
+  7,
+  8,
+  13
+ ],
+ "starts": [
+  0,
+  12,
+  20,
+  28,
+  35,
+  48,
+  55,
+  63
+ ],
+ "lines": [
+  "NL Peptides. Research peptides, helder en discreet geleverd.",
+  "Een overzichtelijk assortiment, met vaste prijzen.",
+  "Bij elke bestelling krijg je de labtest van jouw batch.",
+  "Discreet verpakt, en neutraal verzonden.",
+  "In Nederland meestal binnen één tot twee werkdagen. Betalen doe je met iDEAL.",
+  "Zestien producten, op voorraad.",
+  "Bestellen? In drie stappen geregeld.",
+  "Kijk op nlpeptideshop punt nl. Alleen voor onderzoeksdoeleinden."
+ ],
+ "durs": [
+  6.096689342403628,
+  3.9713378684807257,
+  3.9248979591836735,
+  3.228299319727891,
+  6.653968253968254,
+  3.2747392290249433,
+  3.9604535147392292,
+  5.876099773242631
+ ],
+ "lead": 0.3
+}

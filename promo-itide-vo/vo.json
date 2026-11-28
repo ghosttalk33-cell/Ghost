@@ -1,0 +1,44 @@
+{
+ "bpm": 90.0,
+ "slots": [
+  6,
+  7,
+  8,
+  12,
+  10,
+  6,
+  7,
+  8
+ ],
+ "starts": [
+  0,
+  6,
+  13,
+  21,
+  33,
+  43,
+  49,
+  56
+ ],
+ "lines": [
+  "Meet ITide Laboratories.",
+  "Research-grade peptides, all made to one standard.",
+  "From GLP-3 R in fifteen, twenty and thirty milligrams...",
+  "...to Ipamorelin, Glow, Cagrilintide, Big T and KLOW.",
+  "Up to ninety-nine percent purity, with a certificate of analysis for every product.",
+  "Proud partner of PeptidePraat.",
+  "Explore the full catalogue at itidelabs dot com.",
+  "ITide Laboratories. For research use only."
+ ],
+ "durs": [
+  1.7493333333333334,
+  3.136,
+  4.032,
+  3.328,
+  4.992,
+  2.005333333333333,
+  3.072,
+  2.88
+ ],
+ "lead": 0.3
+}

@@ -1,0 +1,11 @@
+{
+ "title": "ITide Laboratories – voice-over",
+ "variant": "hero",
+ "vo": true,
+ "duration": 42.6667,
+ "formats": [
+  "9x16",
+  "16x9"
+ ],
+ "poster": 39.0
+}
