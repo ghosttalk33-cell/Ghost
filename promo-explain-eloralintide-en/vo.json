@@ -1,0 +1,443 @@
+{
+ "lines": [
+  {
+   "t0": 0.45,
+   "dur": 2.37,
+   "text": "And what does eloralintide do?",
+   "words": [
+    {
+     "w": "And",
+     "t": 0.45
+    },
+    {
+     "w": "what",
+     "t": 0.744
+    },
+    {
+     "w": "does",
+     "t": 1.102
+    },
+    {
+     "w": "eloralintide",
+     "t": 1.461
+    },
+    {
+     "w": "do?",
+     "t": 2.342
+    }
+   ]
+  },
+  {
+   "t0": 3.14,
+   "dur": 2.73,
+   "text": "This is Eli Lilly's new amylin drug.",
+   "words": [
+    {
+     "w": "This",
+     "t": 3.14
+    },
+    {
+     "w": "is",
+     "t": 3.485
+    },
+    {
+     "w": "Eli",
+     "t": 3.705
+    },
+    {
+     "w": "Lilly's",
+     "t": 3.988
+    },
+    {
+     "w": "new",
+     "t": 4.521
+    },
+    {
+     "w": "amylin",
+     "t": 4.804
+    },
+    {
+     "w": "drug.",
+     "t": 5.275
+    }
+   ]
+  },
+  {
+   "t0": 6.19,
+   "dur": 5.31,
+   "text": "It only activates the amylin receptor. You feel full sooner, and you're less hungry.",
+   "words": [
+    {
+     "w": "It",
+     "t": 6.19
+    },
+    {
+     "w": "only",
+     "t": 6.389
+    },
+    {
+     "w": "activates",
+     "t": 6.702
+    },
+    {
+     "w": "the",
+     "t": 7.299
+    },
+    {
+     "w": "amylin",
+     "t": 7.554
+    },
+    {
+     "w": "receptor.",
+     "t": 7.981
+    },
+    {
+     "w": "You",
+     "t": 8.521
+    },
+    {
+     "w": "feel",
+     "t": 8.777
+    },
+    {
+     "w": "full",
+     "t": 9.09
+    },
+    {
+     "w": "sooner,",
+     "t": 9.402
+    },
+    {
+     "w": "and",
+     "t": 9.829
+    },
+    {
+     "w": "you're",
+     "t": 10.084
+    },
+    {
+     "w": "less",
+     "t": 10.511
+    },
+    {
+     "w": "hungry.",
+     "t": 10.824
+    }
+   ]
+  },
+  {
+   "t0": 11.82,
+   "dur": 5.97,
+   "text": "In the phase 2 study, people lost up to 20% of their body weight, over 48 weeks.",
+   "words": [
+    {
+     "w": "In",
+     "t": 11.82
+    },
+    {
+     "w": "the",
+     "t": 12.051
+    },
+    {
+     "w": "phase",
+     "t": 12.349
+    },
+    {
+     "w": "2",
+     "t": 12.779
+    },
+    {
+     "w": "study,",
+     "t": 12.944
+    },
+    {
+     "w": "people",
+     "t": 13.374
+    },
+    {
+     "w": "lost",
+     "t": 13.87
+    },
+    {
+     "w": "up",
+     "t": 14.234
+    },
+    {
+     "w": "to",
+     "t": 14.465
+    },
+    {
+     "w": "20%",
+     "t": 14.696
+    },
+    {
+     "w": "of",
+     "t": 14.994
+    },
+    {
+     "w": "their",
+     "t": 15.226
+    },
+    {
+     "w": "body",
+     "t": 15.655
+    },
+    {
+     "w": "weight,",
+     "t": 16.019
+    },
+    {
+     "w": "over",
+     "t": 16.515
+    },
+    {
+     "w": "48",
+     "t": 16.879
+    },
+    {
+     "w": "weeks.",
+     "t": 17.11
+    }
+   ]
+  },
+  {
+   "t0": 18.11,
+   "dur": 2.68,
+   "text": "On placebo, it was less than 0.5%.",
+   "words": [
+    {
+     "w": "On",
+     "t": 18.11
+    },
+    {
+     "w": "placebo,",
+     "t": 18.352
+    },
+    {
+     "w": "it",
+     "t": 18.938
+    },
+    {
+     "w": "was",
+     "t": 19.18
+    },
+    {
+     "w": "less",
+     "t": 19.491
+    },
+    {
+     "w": "than",
+     "t": 19.871
+    },
+    {
+     "w": "0.5%.",
+     "t": 20.25
+    }
+   ]
+  },
+  {
+   "t0": 21.11,
+   "dur": 3.29,
+   "text": "The most reported side effect was nausea.",
+   "words": [
+    {
+     "w": "The",
+     "t": 21.11
+    },
+    {
+     "w": "most",
+     "t": 21.417
+    },
+    {
+     "w": "reported",
+     "t": 21.793
+    },
+    {
+     "w": "side",
+     "t": 22.442
+    },
+    {
+     "w": "effect",
+     "t": 22.818
+    },
+    {
+     "w": "was",
+     "t": 23.33
+    },
+    {
+     "w": "nausea.",
+     "t": 23.638
+    }
+   ]
+  },
+  {
+   "t0": 24.72,
+   "dur": 7.17,
+   "text": "Lilly is also testing it together with tirzepatide. In people with type 2 diabetes, that reached over 23%.",
+   "words": [
+    {
+     "w": "Lilly",
+     "t": 24.72
+    },
+    {
+     "w": "is",
+     "t": 25.118
+    },
+    {
+     "w": "also",
+     "t": 25.332
+    },
+    {
+     "w": "testing",
+     "t": 25.669
+    },
+    {
+     "w": "it",
+     "t": 26.19
+    },
+    {
+     "w": "together",
+     "t": 26.404
+    },
+    {
+     "w": "with",
+     "t": 26.986
+    },
+    {
+     "w": "tirzepatide.",
+     "t": 27.323
+    },
+    {
+     "w": "In",
+     "t": 28.088
+    },
+    {
+     "w": "people",
+     "t": 28.302
+    },
+    {
+     "w": "with",
+     "t": 28.762
+    },
+    {
+     "w": "type",
+     "t": 29.099
+    },
+    {
+     "w": "2",
+     "t": 29.435
+    },
+    {
+     "w": "diabetes,",
+     "t": 29.588
+    },
+    {
+     "w": "that",
+     "t": 30.17
+    },
+    {
+     "w": "reached",
+     "t": 30.507
+    },
+    {
+     "w": "over",
+     "t": 31.028
+    },
+    {
+     "w": "23%.",
+     "t": 31.364
+    }
+   ]
+  },
+  {
+   "t0": 32.21,
+   "dur": 4.33,
+   "text": "Eloralintide is now in phase 3, and it's not approved yet.",
+   "words": [
+    {
+     "w": "Eloralintide",
+     "t": 32.75
+    },
+    {
+     "w": "is",
+     "t": 33.515
+    },
+    {
+     "w": "now",
+     "t": 33.713
+    },
+    {
+     "w": "in",
+     "t": 33.968
+    },
+    {
+     "w": "phase",
+     "t": 34.166
+    },
+    {
+     "w": "3,",
+     "t": 34.534
+    },
+    {
+     "w": "and",
+     "t": 34.676
+    },
+    {
+     "w": "it's",
+     "t": 34.931
+    },
+    {
+     "w": "not",
+     "t": 35.242
+    },
+    {
+     "w": "approved",
+     "t": 35.497
+    },
+    {
+     "w": "yet.",
+     "t": 36.035
+    }
+   ]
+  },
+  {
+   "t0": 36.86,
+   "dur": 3.53,
+   "text": "This is not medical advice. Save this video.",
+   "words": [
+    {
+     "w": "This",
+     "t": 36.86
+    },
+    {
+     "w": "is",
+     "t": 37.244
+    },
+    {
+     "w": "not",
+     "t": 37.488
+    },
+    {
+     "w": "medical",
+     "t": 37.802
+    },
+    {
+     "w": "advice.",
+     "t": 38.395
+    },
+    {
+     "w": "Save",
+     "t": 38.919
+    },
+    {
+     "w": "this",
+     "t": 39.303
+    },
+    {
+     "w": "video.",
+     "t": 39.686
+    }
+   ]
+  }
+ ]
+}
