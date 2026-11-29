@@ -1,0 +1,447 @@
+{
+ "lines": [
+  {
+   "t0": 0.45,
+   "dur": 2.27,
+   "text": "Wat doet cagrilintide eigenlijk?",
+   "words": [
+    {
+     "w": "Wat",
+     "t": 0.45
+    },
+    {
+     "w": "doet",
+     "t": 0.717
+    },
+    {
+     "w": "cagrilintide",
+     "t": 1.044
+    },
+    {
+     "w": "eigenlijk?",
+     "t": 1.846
+    }
+   ]
+  },
+  {
+   "t0": 3.04,
+   "dur": 5.87,
+   "text": "Het is een nagemaakte versie van amyline. Dat hormoon maakt je alvleesklier samen met insuline.",
+   "words": [
+    {
+     "w": "Het",
+     "t": 3.04
+    },
+    {
+     "w": "is",
+     "t": 3.289
+    },
+    {
+     "w": "een",
+     "t": 3.483
+    },
+    {
+     "w": "nagemaakte",
+     "t": 3.732
+    },
+    {
+     "w": "versie",
+     "t": 4.369
+    },
+    {
+     "w": "van",
+     "t": 4.784
+    },
+    {
+     "w": "amyline.",
+     "t": 5.033
+    },
+    {
+     "w": "Dat",
+     "t": 5.504
+    },
+    {
+     "w": "hormoon",
+     "t": 5.753
+    },
+    {
+     "w": "maakt",
+     "t": 6.224
+    },
+    {
+     "w": "je",
+     "t": 6.584
+    },
+    {
+     "w": "alvleesklier",
+     "t": 6.777
+    },
+    {
+     "w": "samen",
+     "t": 7.525
+    },
+    {
+     "w": "met",
+     "t": 7.885
+    },
+    {
+     "w": "insuline.",
+     "t": 8.134
+    }
+   ]
+  },
+  {
+   "t0": 9.23,
+   "dur": 5.27,
+   "text": "Amyline zegt tegen je hersenen: ik zit vol. En je maag wordt langzamer leeg.",
+   "words": [
+    {
+     "w": "Amyline",
+     "t": 9.23
+    },
+    {
+     "w": "zegt",
+     "t": 9.757
+    },
+    {
+     "w": "tegen",
+     "t": 10.098
+    },
+    {
+     "w": "je",
+     "t": 10.5
+    },
+    {
+     "w": "hersenen:",
+     "t": 10.717
+    },
+    {
+     "w": "ik",
+     "t": 11.306
+    },
+    {
+     "w": "zit",
+     "t": 11.523
+    },
+    {
+     "w": "vol.",
+     "t": 11.802
+    },
+    {
+     "w": "En",
+     "t": 12.081
+    },
+    {
+     "w": "je",
+     "t": 12.298
+    },
+    {
+     "w": "maag",
+     "t": 12.515
+    },
+    {
+     "w": "wordt",
+     "t": 12.856
+    },
+    {
+     "w": "langzamer",
+     "t": 13.258
+    },
+    {
+     "w": "leeg.",
+     "t": 13.909
+    }
+   ]
+  },
+  {
+   "t0": 14.82,
+   "dur": 4.21,
+   "text": "Cagrilintide blijft ongeveer een week actief in het lichaam.",
+   "words": [
+    {
+     "w": "Cagrilintide",
+     "t": 14.82
+    },
+    {
+     "w": "blijft",
+     "t": 15.649
+    },
+    {
+     "w": "ongeveer",
+     "t": 16.109
+    },
+    {
+     "w": "een",
+     "t": 16.693
+    },
+    {
+     "w": "week",
+     "t": 16.969
+    },
+    {
+     "w": "actief",
+     "t": 17.306
+    },
+    {
+     "w": "in",
+     "t": 17.767
+    },
+    {
+     "w": "het",
+     "t": 17.982
+    },
+    {
+     "w": "lichaam.",
+     "t": 18.258
+    }
+   ]
+  },
+  {
+   "t0": 19.35,
+   "dur": 7.15,
+   "text": "In een grote studie verloren mensen er gemiddeld bijna 12% gewicht mee, in 68 weken.",
+   "words": [
+    {
+     "w": "In",
+     "t": 19.35
+    },
+    {
+     "w": "een",
+     "t": 19.617
+    },
+    {
+     "w": "grote",
+     "t": 19.96
+    },
+    {
+     "w": "studie",
+     "t": 20.455
+    },
+    {
+     "w": "verloren",
+     "t": 21.027
+    },
+    {
+     "w": "mensen",
+     "t": 21.752
+    },
+    {
+     "w": "er",
+     "t": 22.323
+    },
+    {
+     "w": "gemiddeld",
+     "t": 22.59
+    },
+    {
+     "w": "bijna",
+     "t": 23.391
+    },
+    {
+     "w": "12%",
+     "t": 23.886
+    },
+    {
+     "w": "gewicht",
+     "t": 24.23
+    },
+    {
+     "w": "mee,",
+     "t": 24.878
+    },
+    {
+     "w": "in",
+     "t": 25.221
+    },
+    {
+     "w": "68",
+     "t": 25.488
+    },
+    {
+     "w": "weken.",
+     "t": 25.754
+    }
+   ]
+  },
+  {
+   "t0": 26.82,
+   "dur": 5.97,
+   "text": "Samen met semaglutide, als CagriSema, was dat bijna 23%.",
+   "words": [
+    {
+     "w": "Samen",
+     "t": 26.82
+    },
+    {
+     "w": "met",
+     "t": 27.456
+    },
+    {
+     "w": "semaglutide,",
+     "t": 27.896
+    },
+    {
+     "w": "als",
+     "t": 29.118
+    },
+    {
+     "w": "CagriSema,",
+     "t": 29.558
+    },
+    {
+     "w": "was",
+     "t": 30.584
+    },
+    {
+     "w": "dat",
+     "t": 31.024
+    },
+    {
+     "w": "bijna",
+     "t": 31.464
+    },
+    {
+     "w": "23%.",
+     "t": 32.1
+    }
+   ]
+  },
+  {
+   "t0": 33.11,
+   "dur": 4.75,
+   "text": "De meest gemelde bijwerkingen: misselijkheid, braken en diarree.",
+   "words": [
+    {
+     "w": "De",
+     "t": 33.11
+    },
+    {
+     "w": "meest",
+     "t": 33.349
+    },
+    {
+     "w": "gemelde",
+     "t": 33.792
+    },
+    {
+     "w": "bijwerkingen:",
+     "t": 34.371
+    },
+    {
+     "w": "misselijkheid,",
+     "t": 35.292
+    },
+    {
+     "w": "braken",
+     "t": 36.28
+    },
+    {
+     "w": "en",
+     "t": 36.792
+    },
+    {
+     "w": "diarree.",
+     "t": 37.03
+    }
+   ]
+  },
+  {
+   "t0": 38.18,
+   "dur": 6.73,
+   "text": "Het is nog niet goedgekeurd. De Amerikaanse FDA beslist naar verwachting eind 2026.",
+   "words": [
+    {
+     "w": "Het",
+     "t": 38.18
+    },
+    {
+     "w": "is",
+     "t": 38.509
+    },
+    {
+     "w": "nog",
+     "t": 38.766
+    },
+    {
+     "w": "niet",
+     "t": 39.095
+    },
+    {
+     "w": "goedgekeurd.",
+     "t": 39.498
+    },
+    {
+     "w": "De",
+     "t": 40.413
+    },
+    {
+     "w": "Amerikaanse",
+     "t": 40.669
+    },
+    {
+     "w": "FDA",
+     "t": 41.585
+    },
+    {
+     "w": "beslist",
+     "t": 41.914
+    },
+    {
+     "w": "naar",
+     "t": 42.537
+    },
+    {
+     "w": "verwachting",
+     "t": 42.939
+    },
+    {
+     "w": "eind",
+     "t": 43.855
+    },
+    {
+     "w": "2026.",
+     "t": 44.257
+    }
+   ]
+  },
+  {
+   "t0": 45.23,
+   "dur": 3.11,
+   "text": "Dit is geen medisch advies. Bewaar deze video.",
+   "words": [
+    {
+     "w": "Dit",
+     "t": 45.23
+    },
+    {
+     "w": "is",
+     "t": 45.493
+    },
+    {
+     "w": "geen",
+     "t": 45.697
+    },
+    {
+     "w": "medisch",
+     "t": 46.018
+    },
+    {
+     "w": "advies.",
+     "t": 46.514
+    },
+    {
+     "w": "Bewaar",
+     "t": 46.952
+    },
+    {
+     "w": "deze",
+     "t": 47.39
+    },
+    {
+     "w": "video.",
+     "t": 47.711
+    }
+   ]
+  }
+ ]
+}

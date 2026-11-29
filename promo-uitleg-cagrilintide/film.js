@@ -116,13 +116,25 @@ function brain(ctx, cx, cy, s, t, glow) {
 }
 function stomach(ctx, cx, cy, s, t) {
   ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
-  ctx.beginPath(); ctx.moveTo(-40, -150); ctx.bezierCurveTo(-30, -90, -150, -80, -150, 20); ctx.bezierCurveTo(-150, 130, 0, 160, 80, 110);
-  ctx.bezierCurveTo(130, 80, 150, 30, 190, 40); ctx.lineTo(190, 80); ctx.bezierCurveTo(150, 80, 140, 140, 70, 160);
-  ctx.bezierCurveTo(-40, 190, -200, 150, -200, 20); ctx.bezierCurveTo(-200, -90, -90, -100, -80, -150); ctx.closePath();
-  ctx.fillStyle = '#f2a48f'; ctx.fill(); ctx.strokeStyle = '#ffd2c4'; ctx.lineWidth = 5; ctx.stroke();
-  // slow food particles
-  for (let i = 0; i < 6; i++) { const p = ((t * 0.12 + i / 6) % 1); const x = lerp(-120, 170, p), y = 60 + Math.sin(p * 6) * 30;
-    ctx.beginPath(); ctx.arc(x, y, 12, 0, TAU); ctx.fillStyle = '#7c2d12aa'; ctx.fill(); }
+  // esophagus in, duodenum out
+  ctx.strokeStyle = '#e88f7a'; ctx.lineWidth = 34; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-70, -190); ctx.quadraticCurveTo(-75, -130, -40, -95); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(140, 40); ctx.quadraticCurveTo(200, 60, 200, 130); ctx.stroke();
+  // J-shaped stomach body
+  ctx.save(); ctx.rotate(-0.45);
+  ctx.beginPath(); ctx.ellipse(0, 0, 175, 115, 0, 0, TAU);
+  const g = ctx.createLinearGradient(-170, -110, 170, 110); g.addColorStop(0, '#f7b4a2'); g.addColorStop(1, '#e27c69');
+  ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = '#ffd6c9'; ctx.lineWidth = 6; ctx.stroke();
+  // folds
+  ctx.strokeStyle = '#d9705e88'; ctx.lineWidth = 6;
+  for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(-110, i * 38); ctx.quadraticCurveTo(0, i * 38 + 22, 110, i * 38); ctx.stroke(); }
+  ctx.restore();
+  // food moving slowly to the exit
+  for (let i = 0; i < 6; i++) { const p = ((t * 0.08 + i / 6) % 1); const a = lerp(-2.6, 0.25, p);
+    ctx.beginPath(); ctx.arc(Math.cos(a) * 95, Math.sin(a) * 55 + 10, 13, 0, TAU); ctx.fillStyle = '#7c2d12cc'; ctx.fill(); }
+  // "slow" clock badge
+  ctx.translate(170, -120); ctx.beginPath(); ctx.arc(0, 0, 48, 0, TAU); ctx.fillStyle = '#0c1424'; ctx.fill(); ctx.strokeStyle = ACC; ctx.lineWidth = 6; ctx.stroke();
+  ctx.strokeStyle = ACC2; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -30); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(t * 0.6) * 24, Math.sin(t * 0.6) * 24); ctx.stroke();
   ctx.restore();
 }
 function sBrainGut(ctx, t, L) {
@@ -131,8 +143,8 @@ function sBrainGut(ctx, t, L) {
   title(ctx, V === 'cagri' ? '“IK ZIT VOL”' : 'SNELLER VOL', S.y + 120, 110, ACC, 0, t);
   brain(ctx, W / 2, H * 0.36, 1.25 * k1, t, fade(t, 0.6, 1.2));
   if (t > half - 0.3) {
-    title(ctx, V === 'cagri' ? 'MAAG WORDT LANGZAMER LEEG' : 'MINDER TREK', H * 0.53, 60, ACC2, half, t);
-    stomach(ctx, W / 2, H * 0.62, 0.95 * k2, t);
+    title(ctx, V === 'cagri' ? 'MAAG WORDT LANGZAMER LEEG' : 'MINDER TREK', H * 0.5, 60, ACC2, half, t);
+    stomach(ctx, W / 2, H * 0.6, 0.7 * k2, t);
   }
 }
 function sWeek(ctx, t) {

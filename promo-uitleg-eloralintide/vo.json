@@ -1,0 +1,419 @@
+{
+ "lines": [
+  {
+   "t0": 0.45,
+   "dur": 2.01,
+   "text": "En wat doet eloralintide?",
+   "words": [
+    {
+     "w": "En",
+     "t": 0.45
+    },
+    {
+     "w": "wat",
+     "t": 0.678
+    },
+    {
+     "w": "doet",
+     "t": 0.971
+    },
+    {
+     "w": "eloralintide?",
+     "t": 1.33
+    }
+   ]
+  },
+  {
+   "t0": 2.78,
+   "dur": 3.43,
+   "text": "Dit is het nieuwe amyline-middel van Eli Lilly.",
+   "words": [
+    {
+     "w": "Dit",
+     "t": 2.78
+    },
+    {
+     "w": "is",
+     "t": 3.061
+    },
+    {
+     "w": "het",
+     "t": 3.279
+    },
+    {
+     "w": "nieuwe",
+     "t": 3.559
+    },
+    {
+     "w": "amyline-middel",
+     "t": 4.027
+    },
+    {
+     "w": "van",
+     "t": 4.993
+    },
+    {
+     "w": "Eli",
+     "t": 5.274
+    },
+    {
+     "w": "Lilly.",
+     "t": 5.555
+    }
+   ]
+  },
+  {
+   "t0": 6.53,
+   "dur": 5.19,
+   "text": "Het zet alleen de amyline-receptor aan. Je zit sneller vol, en je hebt minder trek.",
+   "words": [
+    {
+     "w": "Het",
+     "t": 6.53
+    },
+    {
+     "w": "zet",
+     "t": 6.781
+    },
+    {
+     "w": "alleen",
+     "t": 7.032
+    },
+    {
+     "w": "de",
+     "t": 7.451
+    },
+    {
+     "w": "amyline-receptor",
+     "t": 7.646
+    },
+    {
+     "w": "aan.",
+     "t": 8.623
+    },
+    {
+     "w": "Je",
+     "t": 8.874
+    },
+    {
+     "w": "zit",
+     "t": 9.07
+    },
+    {
+     "w": "sneller",
+     "t": 9.321
+    },
+    {
+     "w": "vol,",
+     "t": 9.795
+    },
+    {
+     "w": "en",
+     "t": 10.047
+    },
+    {
+     "w": "je",
+     "t": 10.242
+    },
+    {
+     "w": "hebt",
+     "t": 10.437
+    },
+    {
+     "w": "minder",
+     "t": 10.744
+    },
+    {
+     "w": "trek.",
+     "t": 11.163
+    }
+   ]
+  },
+  {
+   "t0": 12.04,
+   "dur": 6.41,
+   "text": "In de fase 2-studie verloren mensen tot 20% gewicht, in 48 weken.",
+   "words": [
+    {
+     "w": "In",
+     "t": 12.04
+    },
+    {
+     "w": "de",
+     "t": 12.348
+    },
+    {
+     "w": "fase",
+     "t": 12.656
+    },
+    {
+     "w": "2-studie",
+     "t": 13.14
+    },
+    {
+     "w": "verloren",
+     "t": 13.976
+    },
+    {
+     "w": "mensen",
+     "t": 14.812
+    },
+    {
+     "w": "tot",
+     "t": 15.472
+    },
+    {
+     "w": "20%",
+     "t": 15.868
+    },
+    {
+     "w": "gewicht,",
+     "t": 16.264
+    },
+    {
+     "w": "in",
+     "t": 17.012
+    },
+    {
+     "w": "48",
+     "t": 17.32
+    },
+    {
+     "w": "weken.",
+     "t": 17.628
+    }
+   ]
+  },
+  {
+   "t0": 18.77,
+   "dur": 3.13,
+   "text": "Met placebo was dat nog geen 0,5%.",
+   "words": [
+    {
+     "w": "Met",
+     "t": 18.77
+    },
+    {
+     "w": "placebo",
+     "t": 19.116
+    },
+    {
+     "w": "was",
+     "t": 19.768
+    },
+    {
+     "w": "dat",
+     "t": 20.114
+    },
+    {
+     "w": "nog",
+     "t": 20.46
+    },
+    {
+     "w": "geen",
+     "t": 20.805
+    },
+    {
+     "w": "0,5%.",
+     "t": 21.228
+    }
+   ]
+  },
+  {
+   "t0": 22.22,
+   "dur": 2.81,
+   "text": "De meest gemelde bijwerking was misselijkheid.",
+   "words": [
+    {
+     "w": "De",
+     "t": 22.22
+    },
+    {
+     "w": "meest",
+     "t": 22.403
+    },
+    {
+     "w": "gemelde",
+     "t": 22.742
+    },
+    {
+     "w": "bijwerking",
+     "t": 23.186
+    },
+    {
+     "w": "was",
+     "t": 23.787
+    },
+    {
+     "w": "misselijkheid.",
+     "t": 24.022
+    }
+   ]
+  },
+  {
+   "t0": 25.35,
+   "dur": 8.44,
+   "text": "Lilly test het ook samen met tirzepatide. Bij mensen met diabetes type 2 zag men ruim 23%.",
+   "words": [
+    {
+     "w": "Lilly",
+     "t": 25.35
+    },
+    {
+     "w": "test",
+     "t": 25.905
+    },
+    {
+     "w": "het",
+     "t": 26.374
+    },
+    {
+     "w": "ook",
+     "t": 26.758
+    },
+    {
+     "w": "samen",
+     "t": 27.142
+    },
+    {
+     "w": "met",
+     "t": 27.697
+    },
+    {
+     "w": "tirzepatide.",
+     "t": 28.081
+    },
+    {
+     "w": "Bij",
+     "t": 29.147
+    },
+    {
+     "w": "mensen",
+     "t": 29.531
+    },
+    {
+     "w": "met",
+     "t": 30.171
+    },
+    {
+     "w": "diabetes",
+     "t": 30.555
+    },
+    {
+     "w": "type",
+     "t": 31.366
+    },
+    {
+     "w": "2",
+     "t": 31.835
+    },
+    {
+     "w": "zag",
+     "t": 32.049
+    },
+    {
+     "w": "men",
+     "t": 32.433
+    },
+    {
+     "w": "ruim",
+     "t": 32.817
+    },
+    {
+     "w": "23%.",
+     "t": 33.286
+    }
+   ]
+  },
+  {
+   "t0": 34.11,
+   "dur": 4.73,
+   "text": "Eloralintide zit nu in fase 3, en is nog niet goedgekeurd.",
+   "words": [
+    {
+     "w": "Eloralintide",
+     "t": 34.75
+    },
+    {
+     "w": "zit",
+     "t": 35.579
+    },
+    {
+     "w": "nu",
+     "t": 35.856
+    },
+    {
+     "w": "in",
+     "t": 36.071
+    },
+    {
+     "w": "fase",
+     "t": 36.286
+    },
+    {
+     "w": "3,",
+     "t": 36.624
+    },
+    {
+     "w": "en",
+     "t": 36.777
+    },
+    {
+     "w": "is",
+     "t": 36.993
+    },
+    {
+     "w": "nog",
+     "t": 37.208
+    },
+    {
+     "w": "niet",
+     "t": 37.484
+    },
+    {
+     "w": "goedgekeurd.",
+     "t": 37.822
+    }
+   ]
+  },
+  {
+   "t0": 39.16,
+   "dur": 3.11,
+   "text": "Dit is geen medisch advies. Bewaar deze video.",
+   "words": [
+    {
+     "w": "Dit",
+     "t": 39.16
+    },
+    {
+     "w": "is",
+     "t": 39.423
+    },
+    {
+     "w": "geen",
+     "t": 39.627
+    },
+    {
+     "w": "medisch",
+     "t": 39.948
+    },
+    {
+     "w": "advies.",
+     "t": 40.444
+    },
+    {
+     "w": "Bewaar",
+     "t": 40.882
+    },
+    {
+     "w": "deze",
+     "t": 41.32
+    },
+    {
+     "w": "video.",
+     "t": 41.641
+    }
+   ]
+  }
+ ]
+}
