@@ -226,11 +226,13 @@ function sEnd(ctx, t) {
   title(ctx, NAME, H * 0.45, size, ACC, 0, t);
   title(ctx, 'Not medical advice.', H * 0.45 + 90, 50, C.ink, 0.3, t);
   title(ctx, 'For research only. Not approved for use.', H * 0.45 + 150, 32, C.mute, 0.5, t);
+  const ck = sp(t - 1.3, SPRING.bouncy);
+  if (ck > 0) { ctx.save(); ctx.globalAlpha = clamp(ck); text(ctx, 'Made by', W / 2, 1245, font(34, 500, UI), C.mute, 'center'); text(ctx, 'peptidepraat.nl', W / 2, 1305, font(60, 700, D), ACC2, 'center'); ctx.restore(); }
   const bk = sp(t - 0.9, SPRING.bouncy);
-  if (bk > 0) {   // bookmark icon "bewaar"
-    ctx.save(); ctx.translate(W / 2, H * 0.6); ctx.scale(bk, bk);
+  if (false && bk > 0) {   // bookmark icon (off)
+    ctx.save(); ctx.translate(W / 2, H * 0.565); ctx.scale(bk, bk);
     ctx.beginPath(); ctx.moveTo(-40, -60); ctx.lineTo(40, -60); ctx.lineTo(40, 60); ctx.lineTo(0, 30); ctx.lineTo(-40, 60); ctx.closePath();
-    ctx.fillStyle = ACC; ctx.fill(); text(ctx, 'SAVE', 0, 120, font(36, 700, UI), ACC2, 'center', 6);
+    ctx.fillStyle = ACC; ctx.fill(); text(ctx, 'SAVE', 0, 100, font(36, 700, UI), ACC2, 'center', 6);
     ctx.restore();
   }
 }
@@ -290,6 +292,14 @@ M.film({
     }
     ctx.save(); ctx.globalAlpha = i > 0 ? k : 1; ctx.translate(0, (1 - k) * 160 * (i > 0 ? 1 : 0)); SCENES[i](ctx, t, L); ctx.restore();
     captions(ctx, tt);
+    // credit watermark, top of the frame, all the time
+    ctx.save(); ctx.globalAlpha = 0.85;
+    ctx.font = font(30, 700, UI); const cw = ctx.measureText('Made by peptidepraat.nl').width + 44;
+    rrect(ctx, W / 2 - cw / 2, S.y - 92, cw, 54, 27); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill();
+    text(ctx, 'Made by ', W / 2 - cw / 2 + 22, S.y - 55, font(30, 500, UI), '#cbd5e1');
+    ctx.font = font(30, 500, UI); const lw = ctx.measureText('Made by ').width;
+    text(ctx, 'peptidepraat.nl', W / 2 - cw / 2 + 22 + lw, S.y - 55, font(30, 700, UI), ACC2);
+    ctx.restore();
     // source line, always visible, tiny
     ctx.save(); ctx.globalAlpha = 0.6;
     text(ctx, V === 'cagri' ? 'Source: Novo Nordisk, REDEFINE 1 (NEJM 2025) · not approved yet' : 'Source: Eli Lilly, phase 2 (2025) & phase 2b (2026) · not approved yet',
