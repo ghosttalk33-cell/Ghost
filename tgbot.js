@@ -54,13 +54,21 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
   }
   const cur = () => (st().region === 'us' ? 'USD' : 'EUR');
   const price = o => money(o.priceBase ?? o.price, cur());
+  // De naam die leden zien: de shopnaam, met de werkzame stof erachter als die anders heet ("Big T (Tirzepatide)").
+  const roman = x => norm(x).replace(/iii$/, '3').replace(/ii$/, '2');
+  function labelOf(o) {
+    const shopName = String(o.name || '').replace(/\s*\d+(?:[.,]\d+)?\s?(mg|mcg|ml|iu)\b.*$/i, '').trim();
+    if (!o.peptide || !shopName || !o.peptides || o.peptides.length !== 1) return o.peptide || o.name;
+    if (roman(shopName).includes(roman(o.peptide))) return shopName;
+    return `${shopName} (${o.peptide})`;
+  }
   const line = o => {
     const dose = o.dose || o.variant || '';
     const per = o.perMg ? ` · ${money(o.perMg, cur())}/mg` : '';
     const stock = o.inStock === false ? ' · <i>uitverkocht</i>' : '';
     // Heet het product in de shop anders (bijv. "Big T"), dan die naam erbij: "Big T (Tirzepatide)".
     const shopName = String(o.name || '').replace(/\s*\d+(?:[.,]\d+)?\s?(mg|mcg|ml|iu)\b.*$/i, '').trim();
-    const label = o.peptide && shopName && o.peptides && o.peptides.length === 1 && !norm(shopName).includes(norm(o.peptide)) ? `${shopName} (${o.peptide})` : (o.peptide || o.name);
+    const label = labelOf(o);
     return `• <a href="${esc(o.url)}">${esc(label)}${dose ? ' ' + esc(dose) : ''}</a>: <b>${esc(price(o))}</b>${per}${stock}`;
   };
   const shopLink = shop => `\n\n🛒 <a href="${esc(shop.url)}">${esc(host(shop.url))}</a>`;
@@ -103,7 +111,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
       if (!o.peptide || !o.perMg || (o.peptides && o.peptides.length !== 1)) continue;
       if (better(o, best.get(o.peptide))) best.set(o.peptide, o);
     }
-    const rows = [...best.values()].sort((a, b) => a.peptide.localeCompare(b.peptide)).slice(0, 30);
+    const rows = [...best.values()].sort((a, b) => labelOf(a).localeCompare(labelOf(b), 'nl')).slice(0, 30);
     // Mengsels (Glow, Klow, Wolverine, CJC + Ipamorelin …): per product de voordeligste verpakking.
     const blends = new Map();
     for (const o of list) {
