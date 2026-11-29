@@ -125,7 +125,11 @@
       <div class="row" style="margin-top:14px">
         <button id="send" class="grow">🚀 Nu plaatsen</button>
       </div>
+      <div class="row" style="margin-top:8px">
+        <button id="openX" class="secondary grow">📲 Open in X-app (zonder sleutels)</button>
+      </div>
       <div id="sendStatus" class="status"></div>
+      <small class="muted" id="openXInfo">De X-app opent met je tekst er al in. Kies daar je account, voeg eventueel een foto toe en tik op <b>Posten</b>.</small>
     </div>
 
     <div class="card">
@@ -288,6 +292,14 @@ function platLabels() {
   $('ltg').className = ($('tTg').checked ? 'on' : '') + (st.telegram.ready ? '' : ' off');
 }
 
+// ---------- Openen in de X-app (zonder API) ----------
+$('openX').onclick = () => {
+  const t = withFooter(($('ownX').checked && $('textX').value.trim()) || $('text').value).trim();
+  if (!t) return toast('Typ eerst een bericht');
+  // Opent de X-app (of x.com) met de tekst al ingevuld. Een foto voeg je daar zelf toe.
+  window.open('https://x.com/intent/post?text=' + encodeURIComponent(t), '_blank');
+};
+
 // ---------- Foto ----------
 $('pickImg').onclick = () => $('img').click();
 $('img').onchange = () => {
@@ -403,6 +415,8 @@ function renderSettings() {
   $('notConnected').style.display = st.x.ready || st.telegram.ready ? 'none' : '';
   if (renderSettings.done) { platLabels(); return; }
   renderSettings.done = true;
+  // X nog niet gekoppeld: standaard niet via de server naar X sturen (gebruik dan de knop "Open in X-app").
+  if (!st.x.ready && $('tX').checked) { $('tX').checked = false; platLabels(); counters(); }
   const a = st.auto;
   $('dOn').checked = a.daily.enabled; $('dTime').value = a.daily.time; $('dRegion').value = a.daily.region; $('dCount').value = a.daily.count;
   $('dX').checked = a.daily.targets.includes('x'); $('dTg').checked = a.daily.targets.includes('telegram');
