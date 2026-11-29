@@ -819,6 +819,7 @@ const priceWatch = require.main === module ? {
   nl: createPriceWatch({ ...helpers, dir: __dirname, region: 'nl' }),
   us: createPriceWatch({ ...helpers, dir: __dirname, region: 'us' }),
 } : {};
+const social = require.main === module ? require('./social')({ dir: __dirname }) : null;
 const PW_PAGES = { '/prijzen.html': 'nl', '/prijzen': 'nl', '/prices.html': 'us', '/prices': 'us' };
 
 // ---------- HTTP-server ----------
@@ -838,6 +839,8 @@ const server = http.createServer(async (req, res) => {
 
   const pwm = url.pathname.match(/^\/api\/pw\/(nl|us)(\/.*)$/);
   if (pwm) return priceWatch[pwm[1]](req, res, pwm[2]);
+  if (social && url.pathname.startsWith('/api/social/')) return social(req, res, url.pathname.slice('/api/social'.length));
+  if (url.pathname === '/posten' || url.pathname === '/poster') { res.writeHead(302, { Location: '/poster.html' }); return res.end(); }
   if (PW_PAGES[url.pathname]) {
     return fs.readFile(path.join(__dirname, 'public', 'pricewatch.html'), 'utf8', (err, html) => {
       if (err) { res.writeHead(500); return res.end('pricewatch.html ontbreekt'); }
@@ -928,7 +931,8 @@ const server = http.createServer(async (req, res) => {
 if (require.main === module) server.listen(PORT, HOST, () => {
   console.log(`\n  👻 Ghost Crawler v3 draait op http://localhost:${PORT}\n`);
   console.log(`  🇳🇱 Prijsvolger NL:   http://localhost:${PORT}/prijzen.html`);
-  console.log(`  🇺🇸 Price tracker US: http://localhost:${PORT}/prices.html\n`);
+  console.log(`  🇺🇸 Price tracker US: http://localhost:${PORT}/prices.html`);
+  console.log(`  📣 Ghost Poster (X + Telegram): http://localhost:${PORT}/poster.html\n`);
   console.log(auth.enabled() ? '  🔒 Inloggen staat aan.\n' : '');
   console.log('  Open dit adres in je browser. Stoppen: CTRL + C\n');
 });

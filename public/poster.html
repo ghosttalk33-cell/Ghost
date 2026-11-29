@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f1117">
+<title>Ghost Poster</title>
+<style>
+  :root {
+    --bg: #0f1117; --panel: #171a23; --panel2: #1d2130; --border: #2a2f3d; --text: #e6e8ee; --muted: #8b90a0;
+    --accent: #8b7bff; --ok: #3ecf8e; --warn: #f5a524; --err: #f2555a; --info: #5aa9f2;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  header { padding: 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 20px; flex: 1; white-space: nowrap; }
+  header a { color: var(--muted); font-size: 13px; text-decoration: none; border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; white-space: nowrap; }
+  main { padding: 0 16px 40px; max-width: 760px; margin: 0 auto; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+  h3 { margin: 0 0 10px; font-size: 16px; }
+  h4 { margin: 16px 0 6px; font-size: 14px; color: var(--muted); }
+  input[type=text], input[type=password], input[type=number], input[type=datetime-local], input[type=time], select, textarea {
+    background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 9px; padding: 11px 12px; font: inherit; width: 100%; min-width: 0; }
+  textarea { min-height: 130px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 9px; padding: 11px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.secondary { background: var(--panel2); border: 1px solid var(--border); color: var(--text); font-weight: 500; }
+  button.small { padding: 7px 12px; font-size: 13px; }
+  button.danger { background: transparent; border: 1px solid #f2555a66; color: var(--err); }
+  button:disabled { opacity: .45; cursor: default; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .grow { flex: 1 1 200px; }
+  .field { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; margin-top: 10px; }
+  .muted { color: var(--muted); } small.muted { font-size: 12px; }
+  nav.tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 14px; padding: 6px 0 2px; scrollbar-width: none; position: sticky; top: 0; background: var(--bg); z-index: 5; }
+  nav.tabs::-webkit-scrollbar { display: none; }
+  nav.tabs button { background: var(--panel); border: 1px solid var(--border); color: var(--muted); font-weight: 500; white-space: nowrap; padding: 8px 14px; border-radius: 999px; flex: none; }
+  nav.tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  nav.tabs .cnt { font-size: 12px; opacity: .8; margin-left: 4px; }
+  .panel { display: none; } .panel.active { display: block; }
+  .plat { display: flex; gap: 8px; }
+  .plat label { flex: 1; display: flex; align-items: center; gap: 8px; background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; cursor: pointer; font-weight: 600; }
+  .plat label.on { border-color: var(--accent); background: #8b7bff22; }
+  .plat label.off { opacity: .5; }
+  .plat input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; margin: 8px 14px 0 0; }
+  .check input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+  .counter { font-size: 12px; text-align: right; margin-top: 4px; color: var(--muted); }
+  .counter.bad { color: var(--err); font-weight: 700; }
+  .preview { position: relative; display: inline-block; margin-top: 10px; }
+  .preview img { max-width: 220px; max-height: 160px; border-radius: 10px; border: 1px solid var(--border); display: block; }
+  .preview button { position: absolute; top: 6px; right: 6px; padding: 2px 9px; background: #000a; }
+  .post { border-bottom: 1px solid var(--border); padding: 12px 0; }
+  .post:last-child { border: 0; }
+  .post .txt { white-space: pre-wrap; word-break: break-word; font-size: 14px; }
+  .post img { max-width: 140px; max-height: 100px; border-radius: 8px; margin-top: 6px; }
+  .post .meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .b { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--border); white-space: nowrap; text-decoration: none; color: var(--text); }
+  .b.ok { color: var(--ok); border-color: #3ecf8e55; } .b.warn { color: var(--warn); border-color: #f5a52455; } .b.err { color: var(--err); border-color: #f2555a55; } .b.info { color: var(--info); border-color: #5aa9f255; }
+  .err { color: var(--err); font-size: 12px; margin-top: 4px; word-break: break-word; }
+  .sugg { background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-top: 8px; cursor: pointer; }
+  .sugg:hover { border-color: var(--accent); }
+  .sugg b { font-size: 12px; color: var(--accent); }
+  .sugg div { white-space: pre-wrap; font-size: 13px; color: var(--muted); max-height: 90px; overflow: hidden; }
+  .status { padding: 4px 0; font-size: 14px; }
+  .steps { padding-left: 20px; margin: 6px 0; font-size: 14px; }
+  .steps li { margin-bottom: 4px; }
+  .steps a, .card a { color: var(--accent); }
+  code { background: var(--panel2); padding: 1px 6px; border-radius: 5px; font-size: 13px; }
+  details summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px; z-index: 50; max-width: calc(100% - 32px); box-shadow: 0 6px 24px #0008; display: none; }
+  .empty { text-align: center; color: var(--muted); padding: 24px 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📣 Ghost Poster</h1>
+  <a href="/">👻 Crawler</a>
+  <a href="/prijzen.html">💰 Prijzen</a>
+</header>
+<main>
+  <nav class="tabs" id="tabs">
+    <button data-tab="new" class="active">✍️ Nieuw</button>
+    <button data-tab="planned">🗓️ Ingepland <span class="cnt" id="cntPlanned"></span></button>
+    <button data-tab="history">📜 Geplaatst <span class="cnt" id="cntHistory"></span></button>
+    <button data-tab="auto">🤖 Automatisch</button>
+    <button data-tab="connect">🔗 Koppelen</button>
+  </nav>
+
+  <!-- Nieuw bericht -->
+  <section class="panel active" id="p-new">
+    <div class="card" id="notConnected" style="display:none">
+      <b>Nog niets gekoppeld.</b> <span class="muted">Ga naar <a href="#" data-goto="connect">🔗 Koppelen</a> om X en Telegram te verbinden.</span>
+    </div>
+    <div class="card">
+      <h3>Waar plaatsen?</h3>
+      <div class="plat">
+        <label id="lx"><input type="checkbox" id="tX" checked> 𝕏 X</label>
+        <label id="ltg"><input type="checkbox" id="tTg" checked> ✈️ Telegram</label>
+      </div>
+
+      <div class="field">Bericht
+        <textarea id="text" placeholder="Wat wil je delen?"></textarea>
+      </div>
+      <div class="counter" id="cnt"></div>
+
+      <label class="check"><input type="checkbox" id="ownX"> Andere (kortere) tekst voor X</label>
+      <div id="xBox" style="display:none">
+        <div class="field">Tekst voor X
+          <textarea id="textX" style="min-height:90px"></textarea>
+        </div>
+        <div class="counter" id="cntX"></div>
+      </div>
+
+      <div class="row" style="margin-top:12px">
+        <button class="secondary small" id="pickImg">🖼️ Foto toevoegen</button>
+        <input type="file" id="img" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+        <label class="check" style="margin-top:0"><input type="checkbox" id="doSchedule"> Inplannen</label>
+      </div>
+      <div id="imgPrev"></div>
+      <div class="field" id="schedBox" style="display:none">Datum en tijd
+        <input type="datetime-local" id="when">
+      </div>
+
+      <div class="row" style="margin-top:14px">
+        <button id="send" class="grow">🚀 Nu plaatsen</button>
+      </div>
+      <div id="sendStatus" class="status"></div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <h3 class="grow" style="margin:0">💡 Deals uit de prijsvolger</h3>
+        <select id="sRegion" style="width:auto"><option value="nl">🇳🇱 NL (€)</option><option value="us">🇺🇸 US ($)</option></select>
+        <button class="secondary small" id="loadSugg">Laden</button>
+      </div>
+      <small class="muted">Tik op een voorstel om het in je bericht te zetten. Je kunt het daarna nog aanpassen.</small>
+      <div id="sugg"></div>
+    </div>
+  </section>
+
+  <!-- Ingepland -->
+  <section class="panel" id="p-planned"><div class="card" id="plannedList"></div></section>
+
+  <!-- Geschiedenis -->
+  <section class="panel" id="p-history"><div class="card" id="historyList"></div></section>
+
+  <!-- Automatisch -->
+  <section class="panel" id="p-auto">
+    <div class="card">
+      <h3>🔥 Dagelijkse top-deals</h3>
+      <small class="muted">Elke dag op een vast tijdstip een bericht met de goedkoopste prijs per mg van de populairste peptides.</small>
+      <div><label class="check"><input type="checkbox" id="dOn"> Aan</label></div>
+      <div class="row">
+        <div class="field grow">Tijd (Nederlandse tijd, bij US: New York)<input type="time" id="dTime" value="19:00"></div>
+        <div class="field grow">Regio<select id="dRegion"><option value="nl">🇳🇱 NL (€)</option><option value="us">🇺🇸 US ($)</option></select></div>
+        <div class="field grow">Aantal peptides<input type="number" id="dCount" min="1" max="10" value="5"></div>
+      </div>
+      <div><label class="check"><input type="checkbox" id="dX"> 𝕏 X</label><label class="check"><input type="checkbox" id="dTg" checked> ✈️ Telegram</label></div>
+      <small class="muted">Op X komen de top 3 (vanwege de 280 tekens).</small>
+    </div>
+    <div class="card">
+      <h3>📉 Grote prijsdalingen</h3>
+      <small class="muted">Zodra de prijsvolger een prijsdaling vindt die groter is dan je drempel, wordt er meteen een bericht geplaatst (max. 3 per keer).</small>
+      <div><label class="check"><input type="checkbox" id="rOn"> Aan</label></div>
+      <div class="row">
+        <div class="field grow">Regio<select id="rRegion"><option value="nl">🇳🇱 NL (€)</option><option value="us">🇺🇸 US ($)</option></select></div>
+        <div class="field grow">Minimale daling (%)<input type="number" id="rPct" min="1" max="90" value="15"></div>
+      </div>
+      <div><label class="check"><input type="checkbox" id="rX"> 𝕏 X</label><label class="check"><input type="checkbox" id="rTg" checked> ✈️ Telegram</label></div>
+    </div>
+    <div class="card">
+      <h3>✒️ Vaste afsluiter</h3>
+      <small class="muted">Komt onder elk bericht, bijvoorbeeld je kanaal of hashtags. Telt mee voor de 280 tekens van X.</small>
+      <div class="field"><input type="text" id="footer" placeholder="bijv. 👉 t.me/jouwkanaal #peptides"></div>
+    </div>
+    <button id="saveAuto" style="width:100%">💾 Opslaan</button>
+  </section>
+
+  <!-- Koppelen -->
+  <section class="panel" id="p-connect">
+    <div class="card">
+      <h3>𝕏 X (Twitter) <span id="xState"></span></h3>
+      <details>
+        <summary>Hoe kom ik aan de sleutels?</summary>
+        <ol class="steps">
+          <li>Ga naar <a href="https://developer.x.com/en/portal/dashboard" target="_blank" rel="noopener">developer.x.com</a> en log in met het X-account waarop je wilt posten. Kies het gratis abonnement (Free).</li>
+          <li>Open je app (of maak er een) → <b>User authentication settings</b> → <b>Set up</b>. Kies <b>Read and write</b>, type app: <b>Web App / Automated App or Bot</b>. Bij Callback URL en Website mag je <code>https://example.com</code> invullen.</li>
+          <li>Ga naar <b>Keys and tokens</b>. Kopieer de <b>API Key</b> en <b>API Key Secret</b>.</li>
+          <li>Klik bij <b>Access Token and Secret</b> op <b>Generate</b> (doe dit <i>nadat</i> je Read and write hebt gekozen). Kopieer beide.</li>
+        </ol>
+        <small class="muted">Gratis kun je ongeveer 500 berichten per maand plaatsen.</small>
+      </details>
+      <div class="field">API Key<input type="password" id="xKey" autocomplete="off"></div>
+      <div class="field">API Key Secret<input type="password" id="xSecret" autocomplete="off"></div>
+      <div class="field">Access Token<input type="password" id="xToken" autocomplete="off"></div>
+      <div class="field">Access Token Secret<input type="password" id="xTokenSecret" autocomplete="off"></div>
+      <div class="row" style="margin-top:12px">
+        <button id="saveX" class="grow">Opslaan en testen</button>
+        <button id="clearX" class="danger small">Ontkoppelen</button>
+      </div>
+      <div id="xMsg" class="status"></div>
+    </div>
+
+    <div class="card">
+      <h3>✈️ Telegram <span id="tgState"></span></h3>
+      <details>
+        <summary>Hoe koppel ik Telegram?</summary>
+        <ol class="steps">
+          <li>Open Telegram en zoek <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a>. Stuur <code>/newbot</code>, kies een naam en kopieer het <b>token</b> dat je krijgt.</li>
+          <li>Open je kanaal → Beheerders → <b>Beheerder toevoegen</b> → zoek je bot en geef hem recht om <b>berichten te plaatsen</b>. (Bij een groep: voeg de bot toe als lid.)</li>
+          <li>Vul hieronder je kanaal in, bijvoorbeeld <code>@mijnkanaal</code>. Een privékanaal heeft een nummer (zoals <code>-100123…</code>): plaats een bericht in het kanaal en klik op <b>Chats zoeken</b>.</li>
+        </ol>
+        <small class="muted">Je kunt meerdere kanalen of groepen invullen. Elk bericht gaat dan naar allemaal.</small>
+      </details>
+      <div class="field">Bot-token<input type="password" id="tgToken" autocomplete="off" placeholder="123456:ABC…"></div>
+      <div class="field">Kanalen of groepen (één per regel)<textarea id="tgChats" style="min-height:70px" placeholder="@mijnkanaal"></textarea></div>
+      <div class="row" style="margin-top:12px">
+        <button id="saveTg" class="grow">Opslaan en testen</button>
+        <button id="findChats" class="secondary small">🔎 Chats zoeken</button>
+        <button id="clearTg" class="danger small">Ontkoppelen</button>
+      </div>
+      <div id="tgMsg" class="status"></div>
+      <div id="tgFound"></div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let S = { settings: null, posts: [] };
+let image = null;
+
+async function api(p, opts = {}) {
+  const r = await fetch('/api/social' + p, { ...opts, headers: opts.body ? { 'Content-Type': 'application/json' } : {}, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const j = await r.json().catch(() => ({ error: 'Geen antwoord van de server' }));
+  if (!r.ok) { const e = new Error(j.error || 'Fout'); e.data = j; throw e; }
+  return j;
+}
+function toast(msg, ms = 3500) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', ms); }
+
+// ---------- Tabs ----------
+function show(tab) {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'p-' + tab));
+  try { localStorage.setItem('poster-tab', tab); } catch {}
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => show(b.dataset.tab));
+document.addEventListener('click', e => { const g = e.target.closest('[data-goto]'); if (g) { e.preventDefault(); show(g.dataset.goto); } });
+
+// ---------- Tekens tellen (zoals X: link = 23, emoji = 2) ----------
+function xLength(text) {
+  let n = 0;
+  const rest = text.replace(/https?:\/\/\S+/g, () => { n += 23; return ''; });
+  for (const ch of rest) { const c = ch.codePointAt(0); n += (c <= 0x10FF || (c >= 0x2000 && c <= 0x200D) || (c >= 0x2010 && c <= 0x201F) || (c >= 0x2032 && c <= 0x2037)) ? 1 : 2; }
+  return n;
+}
+const withFooter = t => { const f = (S.settings?.footer || '').trim(); return f && !t.includes(f) ? `${t}\n\n${f}` : t; };
+function counters() {
+  const own = $('ownX').checked;
+  const main = $('text').value, x = $('textX').value;
+  const tg = withFooter(main).length;
+  const parts = [];
+  if ($('tX').checked && !own) { const n = xLength(withFooter(main)); parts.push(`<span class="${n > 280 ? 'counter bad' : ''}">𝕏 ${n}/280</span>`); }
+  if ($('tTg').checked) parts.push(`✈️ ${tg}/${image ? 1024 : 4096}`);
+  $('cnt').innerHTML = parts.join(' · ');
+  const nx = xLength(withFooter(x));
+  $('cntX').textContent = `𝕏 ${nx}/280`; $('cntX').className = 'counter' + (nx > 280 ? ' bad' : '');
+  const tooLong = $('tX').checked && xLength(withFooter(own ? x : main)) > 280;
+  $('send').disabled = !main.trim() || (!$('tX').checked && !$('tTg').checked) || tooLong;
+}
+['text', 'textX'].forEach(id => $(id).addEventListener('input', counters));
+['tX', 'tTg'].forEach(id => $(id).addEventListener('change', () => { platLabels(); counters(); }));
+$('ownX').onchange = () => { $('xBox').style.display = $('ownX').checked ? '' : 'none'; if ($('ownX').checked && !$('textX').value) $('textX').value = $('text').value; counters(); };
+$('doSchedule').onchange = () => {
+  $('schedBox').style.display = $('doSchedule').checked ? '' : 'none';
+  if ($('doSchedule').checked && !$('when').value) { const d = new Date(Date.now() + 3600e3); d.setMinutes(0, 0, 0); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); $('when').value = d.toISOString().slice(0, 16); }
+  $('send').textContent = $('doSchedule').checked ? '🗓️ Inplannen' : '🚀 Nu plaatsen';
+};
+function platLabels() {
+  const st = S.settings || { x: {}, telegram: {} };
+  $('lx').className = ($('tX').checked ? 'on' : '') + (st.x.ready ? '' : ' off');
+  $('ltg').className = ($('tTg').checked ? 'on' : '') + (st.telegram.ready ? '' : ' off');
+}
+
+// ---------- Foto ----------
+$('pickImg').onclick = () => $('img').click();
+$('img').onchange = () => {
+  const f = $('img').files[0]; if (!f) return;
+  if (f.size > 5e6) { toast('Foto is groter dan 5 MB'); return; }
+  const r = new FileReader();
+  r.onload = () => { image = r.result; renderImg(); counters(); };
+  r.readAsDataURL(f);
+};
+function renderImg() {
+  $('imgPrev').innerHTML = image ? `<div class="preview"><img src="${image}" alt=""><button class="small" id="rmImg">✕</button></div>` : '';
+  if (image) $('rmImg').onclick = () => { image = null; $('img').value = ''; renderImg(); counters(); };
+}
+
+// ---------- Plaatsen ----------
+$('send').onclick = async () => {
+  const targets = [$('tX').checked && 'x', $('tTg').checked && 'telegram'].filter(Boolean);
+  let scheduleAt = 0;
+  if ($('doSchedule').checked) {
+    scheduleAt = new Date($('when').value).getTime();
+    if (!scheduleAt || scheduleAt < Date.now() - 60e3) return toast('Kies een tijd in de toekomst');
+  }
+  $('send').disabled = true; $('sendStatus').textContent = scheduleAt ? 'Inplannen…' : 'Bezig met plaatsen…';
+  try {
+    const { post } = await api('/posts', { method: 'POST', body: { text: $('text').value, textX: $('ownX').checked ? $('textX').value : '', targets, scheduleAt, image } });
+    $('sendStatus').innerHTML = scheduleAt ? `✅ Ingepland voor ${new Date(scheduleAt).toLocaleString('nl-NL')}` : resultHtml(post);
+    if (post.status !== 'failed') { $('text').value = ''; $('textX').value = ''; image = null; $('img').value = ''; renderImg(); }
+    await load();
+  } catch (e) { $('sendStatus').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  counters();
+};
+
+const PN = { x: '𝕏 X', telegram: '✈️ Telegram' };
+function resultHtml(p) {
+  return p.targets.map(t => {
+    const r = p.results?.[t];
+    if (!r) return p.status === 'scheduled' ? `<span class="b info">${PN[t]}</span>` : `<span class="b">${PN[t]} …</span>`;
+    if (r.ok) return r.url ? `<a class="b ok" href="${esc(r.url)}" target="_blank" rel="noopener">${PN[t]} ✓ bekijken ↗</a>` : `<span class="b ok">${PN[t]} ✓</span>`;
+    return `<span class="b err">${PN[t]} ✕</span><div class="err">${esc(r.error)}</div>`;
+  }).join(' ');
+}
+function postHtml(p) {
+  const when = p.status === 'scheduled' ? `🗓️ ${new Date(p.scheduleAt).toLocaleString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
+    : new Date(p.sentAt || p.created).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const st = { sent: '<span class="b ok">geplaatst</span>', partial: '<span class="b warn">deels gelukt</span>', failed: '<span class="b err">mislukt</span>', sending: '<span class="b">bezig…</span>', scheduled: '' }[p.status] || '';
+  const img = p.media ? `<img src="/api/social/media/${esc(p.media.file)}" alt="">` : '';
+  const retry = ['failed', 'partial'].includes(p.status) ? `<button class="secondary small" data-retry="${p.id}">↻ Opnieuw</button>` : '';
+  const now = p.status === 'scheduled' ? `<button class="secondary small" data-now="${p.id}">🚀 Nu plaatsen</button>` : '';
+  return `<div class="post">
+    <div class="txt">${esc(p.text)}</div>${p.textX ? `<details><summary>Tekst voor X</summary><div class="txt">${esc(p.textX)}</div></details>` : ''}${img}
+    <div class="meta">${when} ${st} ${p.source && p.source !== 'handmatig' ? `<span class="b info">🤖 ${esc(p.source.replace('auto: ', ''))}</span>` : ''}</div>
+    <div class="meta">${resultHtml(p)}</div>
+    <div class="row" style="margin-top:8px">${now}${retry}<button class="secondary small" data-copy="${p.id}">📋 Kopiëren</button><button class="danger small" data-del="${p.id}">🗑️</button></div>
+  </div>`;
+}
+function renderPosts() {
+  const planned = S.posts.filter(p => p.status === 'scheduled').sort((a, b) => a.scheduleAt - b.scheduleAt);
+  const hist = S.posts.filter(p => p.status !== 'scheduled');
+  $('cntPlanned').textContent = planned.length || '';
+  $('cntHistory').textContent = hist.length || '';
+  $('plannedList').innerHTML = planned.length ? planned.map(postHtml).join('') : '<div class="empty">Niets ingepland.<br>Kies bij een nieuw bericht <b>Inplannen</b>.</div>';
+  $('historyList').innerHTML = hist.length ? hist.map(postHtml).join('') : '<div class="empty">Nog niets geplaatst.</div>';
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button[data-del],button[data-retry],button[data-copy],button[data-now]'); if (!b) return;
+  const id = b.dataset.del || b.dataset.retry || b.dataset.copy || b.dataset.now;
+  const p = S.posts.find(x => x.id === id);
+  try {
+    if (b.dataset.del) {
+      if (!confirm(p.status === 'scheduled' ? 'Dit ingeplande bericht verwijderen?' : 'Uit de lijst verwijderen? (Het bericht blijft op X/Telegram staan.)')) return;
+      await api('/posts/' + id, { method: 'DELETE' });
+    }
+    if (b.dataset.retry || b.dataset.now) { b.disabled = true; b.textContent = 'Bezig…'; await api('/posts/' + id + '/retry', { method: 'POST' }); }
+    if (b.dataset.copy) {
+      $('text').value = p.text; $('textX').value = p.textX || ''; $('ownX').checked = !!p.textX; $('ownX').onchange();
+      $('tX').checked = p.targets.includes('x'); $('tTg').checked = p.targets.includes('telegram'); platLabels(); counters(); show('new'); window.scrollTo(0, 0); return;
+    }
+    await load();
+  } catch (err) { toast(err.message); await load(); }
+});
+
+// ---------- Voorstellen ----------
+$('loadSugg').onclick = async () => {
+  $('sugg').innerHTML = '<div class="muted" style="margin-top:8px">Laden…</div>';
+  try {
+    const { suggestions } = await api('/suggest?region=' + $('sRegion').value);
+    window._sugg = suggestions;
+    $('sugg').innerHTML = suggestions.length ? suggestions.map((s, i) => `<div class="sugg" data-s="${i}"><b>${esc(s.kind)}</b><div>${esc(s.text)}</div></div>`).join('')
+      : '<div class="muted" style="margin-top:8px">Nog geen prijzen. Laat de prijsvolger eerst de shops scannen.</div>';
+  } catch (e) { $('sugg').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+};
+$('sugg').onclick = e => {
+  const el = e.target.closest('[data-s]'); if (!el) return;
+  const s = window._sugg[+el.dataset.s];
+  $('text').value = s.text;
+  const needX = s.textX || (xLength(withFooter(s.text)) > 280 ? '' : null);
+  if (s.textX) { $('textX').value = s.textX; $('ownX').checked = true; } else { $('ownX').checked = false; }
+  $('ownX').onchange(); counters(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (needX === '' && $('tX').checked) toast('Let op: te lang voor X. Kort het in of zet een eigen tekst voor X.');
+};
+
+// ---------- Koppelen ----------
+function renderSettings() {
+  const st = S.settings;
+  $('xState').innerHTML = st.x.ready ? `<span class="b ok">✓ @${esc(st.x.user || 'gekoppeld')}</span>` : '<span class="b">niet gekoppeld</span>';
+  $('tgState').innerHTML = st.telegram.ready ? `<span class="b ok">✓ @${esc(st.telegram.bot || 'bot')}</span>` : st.telegram.botToken ? '<span class="b warn">kanaal ontbreekt</span>' : '<span class="b">niet gekoppeld</span>';
+  $('xKey').placeholder = st.x.apiKey; $('xSecret').placeholder = st.x.apiSecret; $('xToken').placeholder = st.x.accessToken; $('xTokenSecret').placeholder = st.x.accessSecret;
+  $('tgToken').placeholder = st.telegram.botToken || '123456:ABC…';
+  if (document.activeElement !== $('tgChats')) $('tgChats').value = st.telegram.chats.join('\n');
+  $('notConnected').style.display = st.x.ready || st.telegram.ready ? 'none' : '';
+  if (renderSettings.done) { platLabels(); return; }
+  renderSettings.done = true;
+  const a = st.auto;
+  $('dOn').checked = a.daily.enabled; $('dTime').value = a.daily.time; $('dRegion').value = a.daily.region; $('dCount').value = a.daily.count;
+  $('dX').checked = a.daily.targets.includes('x'); $('dTg').checked = a.daily.targets.includes('telegram');
+  $('rOn').checked = a.drops.enabled; $('rRegion').value = a.drops.region; $('rPct').value = a.drops.minPct;
+  $('rX').checked = a.drops.targets.includes('x'); $('rTg').checked = a.drops.targets.includes('telegram');
+  if (document.activeElement !== $('footer')) $('footer').value = st.footer || '';
+  platLabels();
+}
+async function saveSettings(body, msgEl) {
+  if (msgEl) msgEl.textContent = 'Bezig…';
+  try {
+    const r = await api('/settings', { method: 'POST', body });
+    S.settings = r.settings; renderSettings(); counters();
+    return true;
+  } catch (e) {
+    if (e.data?.settings) { S.settings = e.data.settings; renderSettings(); }
+    if (msgEl) msgEl.innerHTML = `<span class="err">${esc(e.message)}</span>`; else toast(e.message);
+    return false;
+  }
+}
+$('saveX').onclick = async () => {
+  const body = { x: { apiKey: $('xKey').value, apiSecret: $('xSecret').value, accessToken: $('xToken').value, accessSecret: $('xTokenSecret').value } };
+  if (await saveSettings(body, $('xMsg'))) {
+    ['xKey', 'xSecret', 'xToken', 'xTokenSecret'].forEach(id => $(id).value = '');
+    $('xMsg').innerHTML = S.settings.x.ready ? `✅ Gekoppeld als <b>@${esc(S.settings.x.user)}</b>` : 'Opgeslagen. Vul alle 4 de sleutels in.';
+  }
+};
+$('clearX').onclick = async () => { if (confirm('X ontkoppelen?')) { await saveSettings({ x: { clear: true } }, $('xMsg')); $('xMsg').textContent = 'Ontkoppeld.'; } };
+$('saveTg').onclick = async () => {
+  const body = { telegram: { botToken: $('tgToken').value, chats: $('tgChats').value.split(/[\n,]+/) } };
+  if (!(await saveSettings(body, $('tgMsg')))) return;
+  $('tgToken').value = '';
+  if (!S.settings.telegram.chats.length) { $('tgMsg').innerHTML = `✅ Bot <b>@${esc(S.settings.telegram.bot)}</b> gevonden. Vul nu je kanaal in.`; return; }
+  try { const r = await api('/test', { method: 'POST', body: { target: 'telegram' } }); $('tgMsg').innerHTML = (r.ok ? '✅ ' : '') + esc(r.msg); }
+  catch (e) { $('tgMsg').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+};
+$('clearTg').onclick = async () => { if (confirm('Telegram ontkoppelen?')) { await saveSettings({ telegram: { clear: true, chats: [] } }, $('tgMsg')); $('tgMsg').textContent = 'Ontkoppeld.'; } };
+$('findChats').onclick = async () => {
+  if ($('tgToken').value) await saveSettings({ telegram: { botToken: $('tgToken').value } }, $('tgMsg'));
+  $('tgFound').innerHTML = '<div class="muted">Zoeken…</div>';
+  try {
+    const { chats } = await api('/test', { method: 'POST', body: { target: 'telegram-updates' } });
+    $('tgFound').innerHTML = chats.length ? '<h4>Gevonden chats (tik om toe te voegen)</h4>' + chats.map(c => `<div class="sugg" data-chat="${esc(c.id)}"><b>${esc(c.type)}</b> ${esc(c.title)} <code>${esc(c.id)}</code></div>`).join('')
+      : '<div class="muted">Niets gevonden. Plaats eerst een bericht in je kanaal of groep (met de bot erin) en probeer het opnieuw.</div>';
+  } catch (e) { $('tgFound').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+};
+$('tgFound').onclick = e => {
+  const el = e.target.closest('[data-chat]'); if (!el) return;
+  const list = $('tgChats').value.split('\n').map(s => s.trim()).filter(Boolean);
+  if (!list.includes(el.dataset.chat)) list.push(el.dataset.chat);
+  $('tgChats').value = list.join('\n'); toast('Toegevoegd. Klik op Opslaan en testen.');
+};
+$('saveAuto').onclick = async () => {
+  const ok = await saveSettings({ footer: $('footer').value, auto: {
+    daily: { enabled: $('dOn').checked, time: $('dTime').value, region: $('dRegion').value, count: $('dCount').value, targets: [$('dX').checked && 'x', $('dTg').checked && 'telegram'].filter(Boolean) },
+    drops: { enabled: $('rOn').checked, region: $('rRegion').value, minPct: $('rPct').value, targets: [$('rX').checked && 'x', $('rTg').checked && 'telegram'].filter(Boolean) },
+  } });
+  if (ok) toast('✅ Opgeslagen');
+};
+
+// ---------- Laden ----------
+async function load() {
+  try { S = await api('/state'); renderSettings(); renderPosts(); counters(); }
+  catch (e) { toast(e.message); }
+}
+try { const t = localStorage.getItem('poster-tab'); if (t && $('p-' + t)) show(t); } catch {}
+load();
+setInterval(() => { if (!document.hidden) load(); }, 20000);
+</script>
+</body>
+</html>

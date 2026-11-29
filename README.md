@@ -38,6 +38,24 @@ Twee versies van de prijsvolger voor peptidewebshops:
 - **Automatisch** prijzen bijwerken en opnieuw naar nieuwe shops zoeken
 - export naar **CSV**
 
+## 📣 Ghost Poster (X en Telegram)
+
+Op **http://localhost:3000/poster.html** plaats je berichten op **X (Twitter)** en **Telegram**:
+
+- **één bericht naar beide** tegelijk, met een foto
+- **inplannen** op een datum en tijd
+- **tekenteller voor X** (280 tekens, links tellen als 23), plus een eigen kortere tekst voor X
+- **deals uit de prijsvolger** als kant-en-klaar bericht: top-deals per mg, goedkoopste per peptide, prijsdalingen
+- **automatisch**: elke dag de top-deals op een vast tijdstip, en meteen een bericht bij een grote prijsdaling
+- **vaste afsluiter** onder elk bericht (bijv. je kanaal of hashtags)
+- **geschiedenis** met links naar je berichten en een knop om opnieuw te proberen
+
+Koppelen gaat op het tabblad **🔗 Koppelen**, met uitleg per stap:
+- **X**: 4 sleutels uit [developer.x.com](https://developer.x.com) (gratis, ongeveer 500 berichten per maand). Zet de app op *Read and write*.
+- **Telegram**: een bot via [@BotFather](https://t.me/BotFather), die je beheerder maakt van je kanaal.
+
+De sleutels staan alleen op je server in `data/social/` en worden nooit naar de browser gestuurd.
+
 ## ☁️ Online zetten (gratis)
 
 Zie **[GOOGLE.md](GOOGLE.md)** (Google Cloud) of **[ORACLE.md](ORACLE.md)** (Oracle Cloud): stap voor stap op een gratis server, met inloggen (jij ziet alles, je vriend alleen de 🇺🇸 prijzen), automatisch herstarten en optioneel je eigen domein met https.

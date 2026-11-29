@@ -1,0 +1,417 @@
+// Ghost Poster: berichten plaatsen op X (Twitter) en Telegram.
+// - direct plaatsen of inplannen, met foto
+// - aparte tekst voor X (280 tekens) mogelijk
+// - deal-berichten maken uit de prijsvolger (beste prijs per mg, prijsdalingen)
+// - automatisch: dagelijkse top-deals en grote prijsdalingen
+//
+// Sleutels staan alleen op de server in data/social/settings.json en gaan nooit terug naar de browser.
+
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+module.exports = function createSocial({ dir }) {
+  const DATA = path.join(dir, 'data', 'social');
+  const MEDIA = path.join(DATA, 'media');
+  const file = n => path.join(DATA, n);
+  const load = (n, d) => { try { return JSON.parse(fs.readFileSync(file(n), 'utf8')); } catch { return d; } };
+  const save = (n, v) => { fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(file(n), JSON.stringify(v, null, 1), { mode: 0o600 }); };
+
+  const DEFAULTS = {
+    x: { apiKey: '', apiSecret: '', accessToken: '', accessSecret: '' },
+    telegram: { botToken: '', chats: [] },
+    auto: {
+      daily: { enabled: false, time: '19:00', region: 'nl', count: 5, targets: ['x', 'telegram'], last: '' },
+      drops: { enabled: false, region: 'nl', minPct: 15, targets: ['telegram'], lastSeen: 0 },
+    },
+    footer: '',
+  };
+  const merge = (a, b) => {
+    const out = { ...a };
+    for (const k of Object.keys(b || {})) out[k] = a[k] && typeof a[k] === 'object' && !Array.isArray(a[k]) ? merge(a[k], b[k]) : b[k];
+    return out;
+  };
+  let settings = merge(DEFAULTS, load('settings.json', {}));
+  let posts = load('posts.json', []);
+  const saveSettings = () => save('settings.json', settings);
+  const savePosts = () => save('posts.json', posts.slice(0, 1000));
+
+  const hasX = () => !!(settings.x.apiKey && settings.x.apiSecret && settings.x.accessToken && settings.x.accessSecret);
+  const hasTg = () => !!(settings.telegram.botToken && settings.telegram.chats.length);
+  const mask = s => s ? '••••' + String(s).slice(-4) : '';
+  const publicSettings = () => ({
+    x: { apiKey: mask(settings.x.apiKey), apiSecret: mask(settings.x.apiSecret), accessToken: mask(settings.x.accessToken), accessSecret: mask(settings.x.accessSecret), ready: hasX(), user: settings.x.user || '' },
+    telegram: { botToken: mask(settings.telegram.botToken), chats: settings.telegram.chats, ready: hasTg(), bot: settings.telegram.bot || '' },
+    auto: settings.auto, footer: settings.footer,
+  });
+
+  // ---------- X (Twitter) ----------
+  // OAuth 1.0a (gebruikerscontext): de 4 sleutels uit de X Developer Portal.
+  const pct = s => encodeURIComponent(s).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+  function oauthHeader(method, url, query = {}) {
+    const o = {
+      oauth_consumer_key: settings.x.apiKey, oauth_nonce: crypto.randomBytes(16).toString('hex'),
+      oauth_signature_method: 'HMAC-SHA1', oauth_timestamp: String(Math.floor(Date.now() / 1000)),
+      oauth_token: settings.x.accessToken, oauth_version: '1.0',
+    };
+    const all = { ...query, ...o };
+    const params = Object.keys(all).sort().map(k => `${pct(k)}=${pct(all[k])}`).join('&');
+    const base = [method.toUpperCase(), pct(url), pct(params)].join('&');
+    const key = `${pct(settings.x.apiSecret)}&${pct(settings.x.accessSecret)}`;
+    o.oauth_signature = crypto.createHmac('sha1', key).update(base).digest('base64');
+    return 'OAuth ' + Object.keys(o).sort().map(k => `${pct(k)}="${pct(o[k])}"`).join(', ');
+  }
+  async function xErr(r) {
+    let t = ''; try { t = await r.text(); } catch {}
+    let msg = t;
+    try { const j = JSON.parse(t); msg = j.detail || j.title || (j.errors && j.errors.map(e => e.message || e.detail).join('; ')) || t; } catch {}
+    if (r.status === 401) msg = 'Sleutels kloppen niet (401). ' + msg;
+    if (r.status === 403) msg = 'Geen toestemming (403). Staat je app op "Read and write" en heb je daarna nieuwe access tokens gemaakt? ' + msg;
+    if (r.status === 429) msg = 'Limiet bereikt (429), probeer het later opnieuw. ' + msg;
+    return new Error(`X: ${String(msg).slice(0, 300)}`);
+  }
+  async function xMe() {
+    const url = 'https://api.x.com/2/users/me';
+    const r = await fetch(url, { headers: { Authorization: oauthHeader('GET', url) } });
+    if (!r.ok) throw await xErr(r);
+    return (await r.json()).data;
+  }
+  async function xUpload(media) {
+    const buf = fs.readFileSync(path.join(MEDIA, media.file));
+    // Nieuwe v2-upload, met de oude v1.1 als reserve.
+    for (const url of ['https://api.x.com/2/media/upload', 'https://upload.twitter.com/1.1/media/upload.json']) {
+      const fd = new FormData();
+      fd.append('media', new Blob([buf], { type: media.type }), media.file);
+      if (url.includes('/2/')) fd.append('media_category', 'tweet_image');
+      const r = await fetch(url, { method: 'POST', headers: { Authorization: oauthHeader('POST', url) }, body: fd });
+      if (r.ok) { const j = await r.json(); const id = j.media_id_string || (j.data && j.data.id); if (id) return id; }
+      else if (url.includes('1.1')) throw await xErr(r);
+    }
+    throw new Error('X: foto uploaden mislukt');
+  }
+  async function xPost(text, media) {
+    const body = { text };
+    if (media) body.media = { media_ids: [await xUpload(media)] };
+    const url = 'https://api.x.com/2/tweets';
+    const r = await fetch(url, { method: 'POST', headers: { Authorization: oauthHeader('POST', url), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw await xErr(r);
+    const id = (await r.json()).data.id;
+    return { id, url: `https://x.com/${settings.x.user || 'i'}/status/${id}` };
+  }
+
+  // ---------- Telegram ----------
+  async function tg(method, payload) {
+    const url = `https://api.telegram.org/bot${settings.telegram.botToken}/${method}`;
+    const r = payload instanceof FormData ? await fetch(url, { method: 'POST', body: payload })
+      : await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload || {}) });
+    const j = await r.json().catch(() => ({}));
+    if (!j.ok) {
+      let msg = j.description || `HTTP ${r.status}`;
+      if (/chat not found/i.test(msg)) msg += ' (klopt de chat-naam en is de bot lid van het kanaal of de groep?)';
+      if (/not enough rights|administrator/i.test(msg)) msg += ' (maak de bot beheerder van het kanaal met recht om berichten te plaatsen)';
+      if (r.status === 401) msg = 'Bot-token klopt niet';
+      throw new Error('Telegram: ' + msg);
+    }
+    return j.result;
+  }
+  const tgLink = (chat, m) => {
+    if (m.chat && m.chat.username) return `https://t.me/${m.chat.username}/${m.message_id}`;
+    const id = String(m.chat ? m.chat.id : chat);
+    return id.startsWith('-100') ? `https://t.me/c/${id.slice(4)}/${m.message_id}` : '';
+  };
+  async function tgPost(chat, text, media) {
+    let m;
+    if (media && text.length <= 1024) {
+      const fd = new FormData();
+      fd.append('chat_id', chat); fd.append('caption', text);
+      fd.append('photo', new Blob([fs.readFileSync(path.join(MEDIA, media.file))], { type: media.type }), media.file);
+      m = await tg('sendPhoto', fd);
+    } else {
+      if (media) {
+        const fd = new FormData();
+        fd.append('chat_id', chat);
+        fd.append('photo', new Blob([fs.readFileSync(path.join(MEDIA, media.file))], { type: media.type }), media.file);
+        await tg('sendPhoto', fd);
+      }
+      m = await tg('sendMessage', { chat_id: chat, text, disable_web_page_preview: false });
+    }
+    return { id: m.message_id, url: tgLink(chat, m) };
+  }
+
+  // ---------- Tekens tellen zoals X ----------
+  // X telt elke link als 23 tekens en de meeste emoji en CJK-tekens als 2.
+  function xLength(text) {
+    const urlRe = /https?:\/\/\S+/g;
+    let n = 0;
+    const rest = text.replace(urlRe, () => { n += 23; return ''; });
+    for (const ch of rest) {
+      const c = ch.codePointAt(0);
+      n += (c <= 0x10FF || (c >= 0x2000 && c <= 0x200D) || (c >= 0x2010 && c <= 0x201F) || (c >= 0x2032 && c <= 0x2037)) ? 1 : 2;
+    }
+    return n;
+  }
+
+  // ---------- Plaatsen ----------
+  const withFooter = t => settings.footer && !t.includes(settings.footer.trim()) ? `${t}\n\n${settings.footer.trim()}` : t;
+  async function publish(post) {
+    post.status = 'sending'; savePosts();
+    post.results = post.results || {};
+    const text = withFooter(post.text);
+    const jobs = [];
+    if (post.targets.includes('x') && !(post.results.x && post.results.x.ok)) {
+      jobs.push((async () => {
+        try {
+          if (!hasX()) throw new Error('X is nog niet gekoppeld');
+          const t = post.textX ? withFooter(post.textX) : text;
+          if (xLength(t) > 280) throw new Error(`Tekst is te lang voor X (${xLength(t)}/280)`);
+          post.results.x = { ok: true, ...(await xPost(t, post.media)), t: Date.now() };
+        } catch (e) { post.results.x = { ok: false, error: e.message, t: Date.now() }; }
+      })());
+    }
+    if (post.targets.includes('telegram')) {
+      const chats = post.chats && post.chats.length ? post.chats : settings.telegram.chats;
+      if (!settings.telegram.botToken || !chats.length) post.results.telegram = { ok: false, error: 'Telegram is nog niet gekoppeld', t: Date.now() };
+      else jobs.push((async () => {
+        const per = (post.results.telegram && post.results.telegram.chats) || {};
+        for (const c of chats) {
+          if (per[c] && per[c].ok) continue;
+          try { per[c] = { ok: true, ...(await tgPost(c, text, post.media)) }; } catch (e) { per[c] = { ok: false, error: e.message }; }
+        }
+        const vals = Object.values(per);
+        const bad = vals.filter(v => !v.ok);
+        post.results.telegram = { ok: !bad.length, chats: per, url: (vals.find(v => v.url) || {}).url || '', error: bad.map(v => v.error).join(' · '), t: Date.now() };
+      })());
+    }
+    await Promise.all(jobs);
+    const res = post.targets.map(t => post.results[t]).filter(Boolean);
+    post.status = res.every(r => r.ok) ? 'sent' : res.some(r => r.ok) ? 'partial' : 'failed';
+    post.sentAt = Date.now();
+    savePosts();
+    return post;
+  }
+
+  function saveMedia(dataUrl) {
+    const m = /^data:(image\/(png|jpe?g|gif|webp));base64,(.+)$/s.exec(dataUrl || '');
+    if (!m) throw new Error('Alleen PNG, JPG, GIF of WEBP');
+    const buf = Buffer.from(m[3], 'base64');
+    if (buf.length > 5e6) throw new Error('Foto is groter dan 5 MB');
+    fs.mkdirSync(MEDIA, { recursive: true });
+    const name = crypto.randomBytes(8).toString('hex') + '.' + m[2].replace('jpeg', 'jpg');
+    fs.writeFileSync(path.join(MEDIA, name), buf);
+    return { file: name, type: m[1] };
+  }
+
+  function newPost({ text, textX, targets, chats, scheduleAt, media, source }) {
+    text = String(text || '').trim();
+    if (!text) throw new Error('Tekst is leeg');
+    targets = [].concat(targets || []).filter(t => ['x', 'telegram'].includes(t));
+    if (!targets.length) throw new Error('Kies minstens één platform');
+    const post = {
+      id: crypto.randomBytes(6).toString('hex'), created: Date.now(), text, textX: String(textX || '').trim(), targets,
+      chats: [].concat(chats || []).filter(Boolean), scheduleAt: scheduleAt ? Number(scheduleAt) : 0,
+      media: media || null, source: source || 'handmatig', status: 'scheduled', results: {},
+    };
+    posts.unshift(post); savePosts();
+    return post;
+  }
+
+  // ---------- Deals uit de prijsvolger ----------
+  const SYM = { EUR: '€', USD: '$' };
+  const money = (v, cur) => {
+    const n = v < 100 ? v.toFixed(2) : v.toFixed(0);
+    return (SYM[cur] || cur + ' ') + (cur === 'EUR' ? n.replace('.', ',') : n);
+  };
+  function pwData(region) {
+    const d = path.join(dir, 'data', region);
+    const read = (n, def) => { try { return JSON.parse(fs.readFileSync(path.join(d, n), 'utf8')); } catch { return def; } };
+    const shops = read('shops.json', []);
+    const offers = shops.flatMap(s => read(`offers-${s.id}.json`, []));
+    return { shops, offers, changes: read('changes.json', []), cur: region === 'us' ? 'USD' : 'EUR' };
+  }
+  function bestDeals(region, count = 5) {
+    const { offers, cur } = pwData(region);
+    const best = new Map();
+    for (const o of offers) {
+      if (!o.perMg || !o.peptide || o.peptides?.length !== 1 || o.inStock === false) continue;
+      const b = best.get(o.peptide);
+      if (!b || o.perMg < b.perMg) best.set(o.peptide, o);
+    }
+    // Meest gevraagde peptides eerst: degene die bij de meeste shops te koop zijn.
+    const pop = new Map();
+    for (const o of offers) if (o.peptide) pop.set(o.peptide, (pop.get(o.peptide) || 0) + 1);
+    const list = [...best.values()].sort((a, b) => (pop.get(b.peptide) || 0) - (pop.get(a.peptide) || 0)).slice(0, count);
+    return { list, cur };
+  }
+  const L = (region, nl, en) => region === 'us' ? en : nl;
+  function dealsText(region, count) {
+    const { list, cur } = bestDeals(region, count);
+    if (!list.length) return '';
+    const head = L(region, '🔥 Beste peptide-deals van vandaag (prijs per mg)', '🔥 Best peptide deals today (price per mg)');
+    const lines = list.map(o => `• ${o.peptide} ${o.dose || ''}: ${money(o.perMg, cur)}/mg (${money(o.priceBase, cur)}) @ ${o.shop}`.replace(/\s+:/, ':'));
+    return `${head}\n\n${lines.join('\n')}`;
+  }
+  function dropText(region, c) {
+    const cur = c.currency || (region === 'us' ? 'USD' : 'EUR');
+    const p = Math.round((1 - c.new / c.old) * 100);
+    return L(region,
+      `📉 Prijsdaling -${p}%\n\n${c.name}${c.variant ? ' (' + c.variant + ')' : ''}\n${money(c.old, cur)} ➜ ${money(c.new, cur)} bij ${c.shop}\n\n${c.url}`,
+      `📉 Price drop -${p}%\n\n${c.name}${c.variant ? ' (' + c.variant + ')' : ''}\n${money(c.old, cur)} ➜ ${money(c.new, cur)} at ${c.shop}\n\n${c.url}`);
+  }
+  function suggestions(region) {
+    const out = [];
+    const daily = dealsText(region, 5);
+    if (daily) out.push({ kind: 'Top 5 deals', text: daily, textX: dealsText(region, 3) });
+    const { list, cur } = bestDeals(region, 8);
+    for (const o of list.slice(0, 4)) {
+      out.push({ kind: 'Deal ' + o.peptide, text: L(region,
+        `💰 Goedkoopste ${o.peptide} nu: ${money(o.perMg, cur)}/mg\n\n${o.name}${o.variant ? ' (' + o.variant + ')' : ''} voor ${money(o.priceBase, cur)} bij ${o.shop}\n\n${o.url}`,
+        `💰 Cheapest ${o.peptide} right now: ${money(o.perMg, cur)}/mg\n\n${o.name}${o.variant ? ' (' + o.variant + ')' : ''} for ${money(o.priceBase, cur)} at ${o.shop}\n\n${o.url}`) });
+    }
+    const { changes } = pwData(region);
+    const weekAgo = Date.now() - 7 * 864e5;
+    const drops = changes.filter(c => c.old && c.new < c.old && c.t > weekAgo).sort((a, b) => (b.old - b.new) / b.old - (a.old - a.new) / a.old).slice(0, 4);
+    for (const c of drops) out.push({ kind: 'Prijsdaling', text: dropText(region, c) });
+    return out;
+  }
+
+  // ---------- Planner ----------
+  let busy = false;
+  async function tick() {
+    if (busy) return; busy = true;
+    try {
+      const now = Date.now();
+      for (const p of posts.filter(p => p.status === 'scheduled' && (!p.scheduleAt || p.scheduleAt <= now)).reverse()) await publish(p);
+
+      const d = settings.auto.daily;
+      if (d.enabled) {
+        // Tijd volgens de klok in Nederland (of de VS-oostkust bij de US-versie), ook als de server in UTC draait.
+        const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: d.region === 'us' ? 'America/New_York' : 'Europe/Amsterdam',
+          year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, x.value]));
+        const today = `${parts.year}-${parts.month}-${parts.day}`;
+        const [h, m] = String(d.time || '19:00').split(':').map(Number);
+        const hh = +parts.hour, mm = +parts.minute;
+        if (d.last !== today && (hh > h || (hh === h && mm >= m))) {
+          d.last = today; saveSettings();
+          const text = dealsText(d.region, d.count || 5);
+          if (text) await publish(newPost({ text, textX: dealsText(d.region, 3), targets: d.targets, source: 'auto: dagelijkse deals' }));
+        }
+      }
+      const dr = settings.auto.drops;
+      if (dr.enabled) {
+        const { changes } = pwData(dr.region);
+        if (!dr.lastSeen) { dr.lastSeen = changes[0] ? changes[0].t : now; saveSettings(); }
+        const fresh = changes.filter(c => c.t > dr.lastSeen && c.old && c.new < c.old && (1 - c.new / c.old) * 100 >= (dr.minPct || 15));
+        if (changes[0] && changes[0].t > dr.lastSeen) { dr.lastSeen = changes[0].t; saveSettings(); }
+        for (const c of fresh.slice(0, 3)) await publish(newPost({ text: dropText(dr.region, c), targets: dr.targets, source: 'auto: prijsdaling' }));
+      }
+    } catch (e) { console.error('Ghost Poster:', e.message); }
+    busy = false;
+  }
+  setInterval(tick, 30e3);
+  setTimeout(tick, 5000);
+
+  // ---------- API ----------
+  const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+  async function body(req, max = 8e6) { let b = ''; for await (const c of req) { b += c; if (b.length > max) throw new Error('Te groot'); } return JSON.parse(b || '{}'); }
+
+  return async function handle(req, res, p) {
+    try {
+      if (p === '/state') return json(res, 200, { settings: publicSettings(), posts: posts.slice(0, 200) });
+
+      if (p === '/settings' && req.method === 'POST') {
+        const b = await body(req);
+        if (b.x) for (const k of ['apiKey', 'apiSecret', 'accessToken', 'accessSecret']) {
+          const v = String(b.x[k] || '').trim();
+          if (v && !v.startsWith('••••')) settings.x[k] = v;
+          if (b.x.clear) settings.x[k] = '';
+        }
+        if (b.x) { settings.x.user = ''; if (hasX()) { try { settings.x.user = (await xMe()).username; } catch (e) { saveSettings(); return json(res, 400, { error: e.message, settings: publicSettings() }); } } }
+        if (b.telegram) {
+          const v = String(b.telegram.botToken || '').trim();
+          if (v && !v.startsWith('••••')) settings.telegram.botToken = v;
+          if (b.telegram.clear) settings.telegram.botToken = '';
+          if (Array.isArray(b.telegram.chats)) settings.telegram.chats = [...new Set(b.telegram.chats.map(c => String(c).trim()).filter(Boolean).map(c => /^-?\d+$/.test(c) || c.startsWith('@') ? c : '@' + c.replace(/^https?:\/\/t\.me\//, '')))];
+          settings.telegram.bot = '';
+          if (settings.telegram.botToken) { try { settings.telegram.bot = (await tg('getMe')).username; } catch (e) { saveSettings(); return json(res, 400, { error: e.message, settings: publicSettings() }); } }
+        }
+        if (b.auto) {
+          for (const k of ['daily', 'drops']) if (b.auto[k]) {
+            const a = b.auto[k];
+            const wasOn = settings.auto[k].enabled;
+            Object.assign(settings.auto[k], {
+              enabled: !!a.enabled, region: a.region === 'us' ? 'us' : 'nl',
+              targets: [].concat(a.targets || []).filter(t => ['x', 'telegram'].includes(t)),
+            });
+            if (k === 'daily') Object.assign(settings.auto.daily, { time: /^\d{1,2}:\d{2}$/.test(a.time) ? a.time : '19:00', count: Math.min(10, Math.max(1, +a.count || 5)) });
+            if (k === 'drops') { settings.auto.drops.minPct = Math.min(90, Math.max(1, +a.minPct || 15)); if (a.enabled && !wasOn) settings.auto.drops.lastSeen = 0; }
+          }
+        }
+        if (typeof b.footer === 'string') settings.footer = b.footer.slice(0, 200);
+        saveSettings();
+        return json(res, 200, { settings: publicSettings() });
+      }
+
+      if (p === '/test' && req.method === 'POST') {
+        const b = await body(req);
+        if (b.target === 'x') { const me = await xMe(); return json(res, 200, { ok: true, msg: `Gekoppeld als @${me.username}` }); }
+        if (b.target === 'telegram') {
+          const me = await tg('getMe');
+          const ok = [], bad = [];
+          for (const c of settings.telegram.chats) { try { const ch = await tg('getChat', { chat_id: c }); ok.push(ch.title || ch.username || c); } catch (e) { bad.push(`${c}: ${e.message.replace('Telegram: ', '')}`); } }
+          return json(res, 200, { ok: !bad.length, msg: `Bot @${me.username}` + (ok.length ? ` · kanalen: ${ok.join(', ')}` : '') + (bad.length ? ` · ⚠ ${bad.join(' · ')}` : ''), });
+        }
+        if (b.target === 'telegram-updates') {
+          // Toont de chats waar de bot recent een bericht kreeg, zodat je het chat-ID kunt vinden.
+          const ups = await tg('getUpdates', { limit: 50 });
+          const seen = new Map();
+          for (const u of ups) { const c = (u.message || u.channel_post || u.my_chat_member || {}).chat; if (c) seen.set(String(c.id), { id: String(c.id), title: c.title || c.username || [c.first_name, c.last_name].filter(Boolean).join(' '), type: c.type }); }
+          return json(res, 200, { ok: true, chats: [...seen.values()] });
+        }
+        return json(res, 400, { error: 'Onbekend' });
+      }
+
+      if (p === '/posts' && req.method === 'POST') {
+        const b = await body(req);
+        const media = b.image ? saveMedia(b.image) : null;
+        const post = newPost({ ...b, media });
+        if (!post.scheduleAt || post.scheduleAt <= Date.now()) await publish(post);
+        return json(res, 200, { post });
+      }
+
+      const pm = p.match(/^\/posts\/([a-f0-9]+)(\/retry)?$/);
+      if (pm) {
+        const post = posts.find(x => x.id === pm[1]);
+        if (!post) return json(res, 404, { error: 'Bericht niet gevonden' });
+        if (pm[2] && req.method === 'POST') { await publish(post); return json(res, 200, { post }); }
+        if (req.method === 'DELETE') {
+          posts = posts.filter(x => x !== post); savePosts();
+          if (post.media) try { fs.unlinkSync(path.join(MEDIA, post.media.file)); } catch {}
+          return json(res, 200, { ok: true });
+        }
+        if (req.method === 'PATCH' && post.status === 'scheduled') {
+          const b = await body(req);
+          if (b.text) post.text = String(b.text).trim();
+          if (b.textX != null) post.textX = String(b.textX).trim();
+          if (b.scheduleAt) post.scheduleAt = Number(b.scheduleAt);
+          savePosts();
+          return json(res, 200, { post });
+        }
+      }
+
+      const mm = p.match(/^\/media\/([a-f0-9]+\.(png|jpg|gif|webp))$/);
+      if (mm) return fs.readFile(path.join(MEDIA, mm[1]), (err, data) => {
+        if (err) return json(res, 404, { error: 'Niet gevonden' });
+        res.writeHead(200, { 'Content-Type': 'image/' + mm[2].replace('jpg', 'jpeg'), 'Cache-Control': 'max-age=86400' }); res.end(data);
+      });
+
+      if (p === '/suggest') {
+        const region = new URL(req.url, 'http://x').searchParams.get('region') === 'us' ? 'us' : 'nl';
+        return json(res, 200, { suggestions: suggestions(region) });
+      }
+
+      if (p === '/count' && req.method === 'POST') { const b = await body(req); return json(res, 200, { x: xLength(withFooter(String(b.text || ''))) }); }
+
+      return json(res, 404, { error: 'Niet gevonden' });
+    } catch (e) { return json(res, 400, { error: e.message }); }
+  };
+};
