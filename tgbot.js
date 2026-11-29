@@ -68,7 +68,9 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     if (!n) return [];
     const info = findInfo(q);
     const names = info ? new Set([norm(info.name), ...info.keys]) : null;
-    return list.filter(o => norm(o.peptide).includes(n) || norm(o.name).includes(n) ||
+    // Heel korte zoekwoorden (zoals "r") alleen via de bijnamenlijst, anders past alles.
+    const loose = n.length >= 3 || !names;
+    return list.filter(o => (loose && (norm(o.peptide).includes(n) || norm(o.name).includes(n))) ||
       (names && ([o.peptide, ...(o.peptides || [])].some(p => p && names.has(norm(p))))));
   }
   // "Bedoelde je …?" bij een tikfout.
