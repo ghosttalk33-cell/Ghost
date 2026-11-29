@@ -45,6 +45,7 @@ Op **http://localhost:3000/poster.html** plaats je berichten op **X (Twitter)** 
 - **één bericht naar beide** tegelijk, met een foto
 - **inplannen** op een datum en tijd
 - **tekenteller voor X** (280 tekens, links tellen als 23), plus een eigen kortere tekst voor X
+- **X Premium**: wordt vanzelf herkend, dan kun je lange berichten tot 25.000 tekens plaatsen
 - **deals uit de prijsvolger** als kant-en-klaar bericht: top-deals per mg, goedkoopste per peptide, prijsdalingen
 - **automatisch**: elke dag de top-deals op een vast tijdstip, en meteen een bericht bij een grote prijsdaling
 - **vaste afsluiter** onder elk bericht (bijv. je kanaal of hashtags)

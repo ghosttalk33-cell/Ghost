@@ -1,6 +1,6 @@
 // Ghost Poster: berichten plaatsen op X (Twitter) en Telegram.
 // - direct plaatsen of inplannen, met foto
-// - aparte tekst voor X (280 tekens) mogelijk
+// - aparte tekst voor X (280 tekens) mogelijk; met X Premium lange berichten tot 25.000 tekens
 // - deal-berichten maken uit de prijsvolger (beste prijs per mg, prijsdalingen)
 // - automatisch: dagelijkse top-deals en grote prijsdalingen
 //
@@ -37,10 +37,13 @@ module.exports = function createSocial({ dir }) {
   const savePosts = () => save('posts.json', posts.slice(0, 1000));
 
   const hasX = () => !!(settings.x.apiKey && settings.x.apiSecret && settings.x.accessToken && settings.x.accessSecret);
+  // Premium: zelf ingesteld, anders wat X zelf meldt (subscription_type).
+  const xPremium = () => settings.x.premium != null ? !!settings.x.premium : /premium/i.test(settings.x.premiumAuto || '');
+  const xLimit = () => xPremium() ? 25000 : 280;
   const hasTg = () => !!(settings.telegram.botToken && settings.telegram.chats.length);
   const mask = s => s ? '••••' + String(s).slice(-4) : '';
   const publicSettings = () => ({
-    x: { apiKey: mask(settings.x.apiKey), apiSecret: mask(settings.x.apiSecret), accessToken: mask(settings.x.accessToken), accessSecret: mask(settings.x.accessSecret), ready: hasX(), user: settings.x.user || '' },
+    x: { apiKey: mask(settings.x.apiKey), apiSecret: mask(settings.x.apiSecret), accessToken: mask(settings.x.accessToken), accessSecret: mask(settings.x.accessSecret), ready: hasX(), user: settings.x.user || '', premium: xPremium(), premiumAuto: settings.x.premiumAuto || '', premiumSet: settings.x.premium ?? null, limit: xLimit() },
     telegram: { botToken: mask(settings.telegram.botToken), chats: settings.telegram.chats, ready: hasTg(), bot: settings.telegram.bot || '' },
     auto: settings.auto, footer: settings.footer,
   });
@@ -71,8 +74,9 @@ module.exports = function createSocial({ dir }) {
     return new Error(`X: ${String(msg).slice(0, 300)}`);
   }
   async function xMe() {
-    const url = 'https://api.x.com/2/users/me';
-    const r = await fetch(url, { headers: { Authorization: oauthHeader('GET', url) } });
+    // subscription_type: None | Basic | Premium | PremiumPlus
+    const url = 'https://api.x.com/2/users/me', q = { 'user.fields': 'subscription_type' };
+    const r = await fetch(url + '?user.fields=subscription_type', { headers: { Authorization: oauthHeader('GET', url, q) } });
     if (!r.ok) throw await xErr(r);
     return (await r.json()).data;
   }
@@ -163,7 +167,7 @@ module.exports = function createSocial({ dir }) {
         try {
           if (!hasX()) throw new Error('X is nog niet gekoppeld');
           const t = post.textX ? withFooter(post.textX) : text;
-          if (xLength(t) > 280) throw new Error(`Tekst is te lang voor X (${xLength(t)}/280)`);
+          if (xLength(t) > xLimit()) throw new Error(`Tekst is te lang voor X (${xLength(t)}/${xLimit()})` + (xPremium() ? '' : '. Heb je X Premium? Zet het aan bij Koppelen.'));
           post.results.x = { ok: true, ...(await xPost(t, post.media)), t: Date.now() };
         } catch (e) { post.results.x = { ok: false, error: e.message, t: Date.now() }; }
       })());
@@ -260,7 +264,7 @@ module.exports = function createSocial({ dir }) {
   function suggestions(region) {
     const out = [];
     const daily = dealsText(region, 5);
-    if (daily) out.push({ kind: 'Top 5 deals', text: daily, textX: dealsText(region, 3) });
+    if (daily) out.push({ kind: 'Top 5 deals', text: daily, textX: xPremium() ? '' : dealsText(region, 3) });
     const { list, cur } = bestDeals(region, 8);
     for (const o of list.slice(0, 4)) {
       out.push({ kind: 'Deal ' + o.peptide, text: L(region,
@@ -293,7 +297,7 @@ module.exports = function createSocial({ dir }) {
         if (d.last !== today && (hh > h || (hh === h && mm >= m))) {
           d.last = today; saveSettings();
           const text = dealsText(d.region, d.count || 5);
-          if (text) await publish(newPost({ text, textX: dealsText(d.region, 3), targets: d.targets, source: 'auto: dagelijkse deals' }));
+          if (text) await publish(newPost({ text, textX: xPremium() ? '' : dealsText(d.region, 3), targets: d.targets, source: 'auto: dagelijkse deals' }));
         }
       }
       const dr = settings.auto.drops;
@@ -320,12 +324,14 @@ module.exports = function createSocial({ dir }) {
 
       if (p === '/settings' && req.method === 'POST') {
         const b = await body(req);
+        if (b.x && 'premium' in b.x) settings.x.premium = b.x.premium === null ? null : !!b.x.premium;
         if (b.x) for (const k of ['apiKey', 'apiSecret', 'accessToken', 'accessSecret']) {
           const v = String(b.x[k] || '').trim();
           if (v && !v.startsWith('••••')) settings.x[k] = v;
           if (b.x.clear) settings.x[k] = '';
+          if (b.x.clear) settings.x.premiumAuto = '';
         }
-        if (b.x) { settings.x.user = ''; if (hasX()) { try { settings.x.user = (await xMe()).username; } catch (e) { saveSettings(); return json(res, 400, { error: e.message, settings: publicSettings() }); } } }
+        if (b.x) { settings.x.user = ''; if (hasX()) { try { const me = await xMe(); settings.x.user = me.username; settings.x.premiumAuto = me.subscription_type || ''; } catch (e) { saveSettings(); return json(res, 400, { error: e.message, settings: publicSettings() }); } } }
         if (b.telegram) {
           const v = String(b.telegram.botToken || '').trim();
           if (v && !v.startsWith('••••')) settings.telegram.botToken = v;
@@ -353,7 +359,7 @@ module.exports = function createSocial({ dir }) {
 
       if (p === '/test' && req.method === 'POST') {
         const b = await body(req);
-        if (b.target === 'x') { const me = await xMe(); return json(res, 200, { ok: true, msg: `Gekoppeld als @${me.username}` }); }
+        if (b.target === 'x') { const me = await xMe(); return json(res, 200, { ok: true, msg: `Gekoppeld als @${me.username}` + (me.subscription_type ? ` (${me.subscription_type})` : '') }); }
         if (b.target === 'telegram') {
           const me = await tg('getMe');
           const ok = [], bad = [];

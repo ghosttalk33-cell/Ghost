@@ -104,7 +104,7 @@
       </div>
       <div class="counter" id="cnt"></div>
 
-      <label class="check"><input type="checkbox" id="ownX"> Andere (kortere) tekst voor X</label>
+      <label class="check" id="ownXLabel"><input type="checkbox" id="ownX"> Andere (kortere) tekst voor X</label>
       <div id="xBox" style="display:none">
         <div class="field">Tekst voor X
           <textarea id="textX" style="min-height:90px"></textarea>
@@ -157,7 +157,7 @@
         <div class="field grow">Aantal peptides<input type="number" id="dCount" min="1" max="10" value="5"></div>
       </div>
       <div><label class="check"><input type="checkbox" id="dX"> 𝕏 X</label><label class="check"><input type="checkbox" id="dTg" checked> ✈️ Telegram</label></div>
-      <small class="muted">Op X komen de top 3 (vanwege de 280 tekens).</small>
+      <small class="muted">Zonder X Premium komen op X de top 3 (vanwege de 280 tekens).</small>
     </div>
     <div class="card">
       <h3>📉 Grote prijsdalingen</h3>
@@ -171,7 +171,7 @@
     </div>
     <div class="card">
       <h3>✒️ Vaste afsluiter</h3>
-      <small class="muted">Komt onder elk bericht, bijvoorbeeld je kanaal of hashtags. Telt mee voor de 280 tekens van X.</small>
+      <small class="muted">Komt onder elk bericht, bijvoorbeeld je kanaal of hashtags. Telt mee voor het aantal tekens op X.</small>
       <div class="field"><input type="text" id="footer" placeholder="bijv. 👉 t.me/jouwkanaal #peptides"></div>
     </div>
     <button id="saveAuto" style="width:100%">💾 Opslaan</button>
@@ -191,6 +191,8 @@
         </ol>
         <small class="muted">Gratis kun je ongeveer 500 berichten per maand plaatsen.</small>
       </details>
+      <label class="check"><input type="checkbox" id="xPremium"> ⭐ Ik heb X Premium (lange berichten tot 25.000 tekens)</label>
+      <div><small class="muted" id="xPremiumInfo"></small></div>
       <div class="field">API Key<input type="password" id="xKey" autocomplete="off"></div>
       <div class="field">API Key Secret<input type="password" id="xSecret" autocomplete="off"></div>
       <div class="field">Access Token<input type="password" id="xToken" autocomplete="off"></div>
@@ -257,18 +259,19 @@ function xLength(text) {
   for (const ch of rest) { const c = ch.codePointAt(0); n += (c <= 0x10FF || (c >= 0x2000 && c <= 0x200D) || (c >= 0x2010 && c <= 0x201F) || (c >= 0x2032 && c <= 0x2037)) ? 1 : 2; }
   return n;
 }
+const xLimit = () => S.settings?.x?.limit || 280;
 const withFooter = t => { const f = (S.settings?.footer || '').trim(); return f && !t.includes(f) ? `${t}\n\n${f}` : t; };
 function counters() {
   const own = $('ownX').checked;
   const main = $('text').value, x = $('textX').value;
   const tg = withFooter(main).length;
   const parts = [];
-  if ($('tX').checked && !own) { const n = xLength(withFooter(main)); parts.push(`<span class="${n > 280 ? 'counter bad' : ''}">𝕏 ${n}/280</span>`); }
+  if ($('tX').checked && !own) { const n = xLength(withFooter(main)); parts.push(`<span class="${n > xLimit() ? 'counter bad' : ''}">𝕏 ${n}/${xLimit() > 280 ? '25.000 ⭐' : 280}</span>`); }
   if ($('tTg').checked) parts.push(`✈️ ${tg}/${image ? 1024 : 4096}`);
   $('cnt').innerHTML = parts.join(' · ');
   const nx = xLength(withFooter(x));
-  $('cntX').textContent = `𝕏 ${nx}/280`; $('cntX').className = 'counter' + (nx > 280 ? ' bad' : '');
-  const tooLong = $('tX').checked && xLength(withFooter(own ? x : main)) > 280;
+  $('cntX').textContent = `𝕏 ${nx}/${xLimit()}`; $('cntX').className = 'counter' + (nx > xLimit() ? ' bad' : '');
+  const tooLong = $('tX').checked && xLength(withFooter(own ? x : main)) > xLimit();
   $('send').disabled = !main.trim() || (!$('tX').checked && !$('tTg').checked) || tooLong;
 }
 ['text', 'textX'].forEach(id => $(id).addEventListener('input', counters));
@@ -380,7 +383,7 @@ $('sugg').onclick = e => {
   const el = e.target.closest('[data-s]'); if (!el) return;
   const s = window._sugg[+el.dataset.s];
   $('text').value = s.text;
-  const needX = s.textX || (xLength(withFooter(s.text)) > 280 ? '' : null);
+  const needX = s.textX || (xLength(withFooter(s.text)) > xLimit() ? '' : null);
   if (s.textX) { $('textX').value = s.textX; $('ownX').checked = true; } else { $('ownX').checked = false; }
   $('ownX').onchange(); counters(); window.scrollTo({ top: 0, behavior: 'smooth' });
   if (needX === '' && $('tX').checked) toast('Let op: te lang voor X. Kort het in of zet een eigen tekst voor X.');
@@ -391,6 +394,9 @@ function renderSettings() {
   const st = S.settings;
   $('xState').innerHTML = st.x.ready ? `<span class="b ok">✓ @${esc(st.x.user || 'gekoppeld')}</span>` : '<span class="b">niet gekoppeld</span>';
   $('tgState').innerHTML = st.telegram.ready ? `<span class="b ok">✓ @${esc(st.telegram.bot || 'bot')}</span>` : st.telegram.botToken ? '<span class="b warn">kanaal ontbreekt</span>' : '<span class="b">niet gekoppeld</span>';
+  $('xPremium').checked = st.x.premium;
+  $('xPremiumInfo').textContent = st.x.premiumAuto ? `X meldt abonnement: ${st.x.premiumAuto}` + (st.x.premiumSet != null ? ' (je hebt het zelf ingesteld)' : '') : '';
+  $('ownXLabel').style.display = st.x.premium && !$('ownX').checked ? 'none' : '';
   $('xKey').placeholder = st.x.apiKey; $('xSecret').placeholder = st.x.apiSecret; $('xToken').placeholder = st.x.accessToken; $('xTokenSecret').placeholder = st.x.accessSecret;
   $('tgToken').placeholder = st.telegram.botToken || '123456:ABC…';
   if (document.activeElement !== $('tgChats')) $('tgChats').value = st.telegram.chats.join('\n');
@@ -424,6 +430,7 @@ $('saveX').onclick = async () => {
     $('xMsg').innerHTML = S.settings.x.ready ? `✅ Gekoppeld als <b>@${esc(S.settings.x.user)}</b>` : 'Opgeslagen. Vul alle 4 de sleutels in.';
   }
 };
+$('xPremium').onchange = async () => { await saveSettings({ x: { premium: $('xPremium').checked } }, $('xMsg')); $('xMsg').textContent = $('xPremium').checked ? '⭐ Premium aan: berichten tot 25.000 tekens.' : 'Premium uit: maximaal 280 tekens.'; };
 $('clearX').onclick = async () => { if (confirm('X ontkoppelen?')) { await saveSettings({ x: { clear: true } }, $('xMsg')); $('xMsg').textContent = 'Ontkoppeld.'; } };
 $('saveTg').onclick = async () => {
   const body = { telegram: { botToken: $('tgToken').value, chats: $('tgChats').value.split(/[\n,]+/) } };
