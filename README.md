@@ -76,7 +76,9 @@ Zie **[GOOGLE.md](GOOGLE.md)** (Google Cloud) of **[ORACLE.md](ORACLE.md)** (Ora
 
 ## Bijwerken
 
-- **Op je telefoon (Termux):** stop Ghost met CTRL + C en typ `cd ~/Ghost && git pull && node server.js`
+- **Op je telefoon (Termux):** typ `ghost-update`
+  (eenmalig instellen, samen met automatisch starten als je telefoon aangaat via de app **Termux:Boot**: `cd ~/Ghost && git pull && bash scripts/termux-setup.sh`)
+  Daarna: `ghost-log` = meekijken · `ghost-stop` = stoppen · `ghost-start` = starten
 - **Op de server:** `sudo /opt/ghost/deploy/update.sh`
 
 ## Op je Android-telefoon (Termux)
