@@ -29,6 +29,11 @@ module.exports = function createSocial({ dir }) {
     // Onder elk bericht: wisselende link (elke keer de volgende) en hashtags.
     promos: ['🛒 nlpeptideshop.nl', '💬 peptidepraat.nl', '🔬 itidelabs.com'], promoIdx: 0,
     hashtags: '#peptides #peptiden', autoTags: true,
+    // De bot in je Telegram-groep: commando's (/deals, /prijs) met prijzen van één shop, welkom, nieuws vastpinnen.
+    bot: {
+      enabled: false, commands: true, shop: 'nlpeptideshop.nl', region: 'nl', pinNews: false, offset: 0,
+      welcome: { enabled: false, text: '👋 Welkom {naam}!\n\nTyp /deals voor de actuele prijzen van {shop}, of bijvoorbeeld /prijs bpc voor één peptide.' },
+    },
   };
   const merge = (a, b) => {
     const out = { ...a };
@@ -50,6 +55,7 @@ module.exports = function createSocial({ dir }) {
   const publicSettings = () => ({
     x: { apiKey: mask(settings.x.apiKey), apiSecret: mask(settings.x.apiSecret), accessToken: mask(settings.x.accessToken), accessSecret: mask(settings.x.accessSecret), ready: hasX(), user: settings.x.user || '', premium: xPremium(), premiumAuto: settings.x.premiumAuto || '', premiumSet: settings.x.premium ?? null, limit: xLimit() },
     telegram: { botToken: mask(settings.telegram.botToken), chats: settings.telegram.chats, ready: hasTg(), bot: settings.telegram.bot || '' },
+    bot: { ...settings.bot, offset: undefined },
     auto: settings.auto, footer: settings.footer, promos: settings.promos, promoIdx: settings.promoIdx, hashtags: settings.hashtags, autoTags: settings.autoTags,
   });
 
@@ -109,10 +115,11 @@ module.exports = function createSocial({ dir }) {
   }
 
   // ---------- Telegram ----------
-  async function tg(method, payload) {
+  async function tg(method, payload, ms = 60000) {
     const url = `https://api.telegram.org/bot${settings.telegram.botToken}/${method}`;
-    const r = payload instanceof FormData ? await fetch(url, { method: 'POST', body: payload })
-      : await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload || {}) });
+    const signal = AbortSignal.timeout(ms);
+    const r = payload instanceof FormData ? await fetch(url, { method: 'POST', body: payload, signal })
+      : await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload || {}), signal });
     const j = await r.json().catch(() => ({}));
     if (!j.ok) {
       let msg = j.description || `HTTP ${r.status}`;
@@ -337,6 +344,12 @@ module.exports = function createSocial({ dir }) {
     const textX = xPremium() ? '' : news.formatShort(items, t => xLength(withFooter(t, footer)) <= 280);
     const post = await publish(newPost({ text, textX, html, targets, source, footer }));
     if (post.status !== 'failed') news.markSeen(items);
+    // Nieuws bovenaan de groep vastpinnen (de bot moet daarvoor beheerder zijn met recht om te pinnen).
+    if (settings.bot.pinNews && post.results.telegram && post.results.telegram.chats) {
+      for (const [chat, r] of Object.entries(post.results.telegram.chats)) {
+        if (r.ok && r.id) await tg('pinChatMessage', { chat_id: chat, message_id: r.id, disable_notification: true }).catch(e => console.error('Vastpinnen:', e.message));
+      }
+    }
     return post;
   }
   let busy = false;
@@ -382,6 +395,10 @@ module.exports = function createSocial({ dir }) {
   const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
   async function body(req, max = 8e6) { let b = ''; for await (const c of req) { b += c; if (b.length > max) throw new Error('Te groot'); } return JSON.parse(b || '{}'); }
 
+  // ---------- Bot in de groep ----------
+  const bot = require('./tgbot')({ getSettings: () => settings, saveSettings, tg, pwData, money });
+  setTimeout(() => bot.sync(), 2000);
+
   return async function handle(req, res, p) {
     try {
       if (p === '/state') return json(res, 200, { settings: publicSettings(), posts: posts.slice(0, 200) });
@@ -423,11 +440,21 @@ module.exports = function createSocial({ dir }) {
             translate: a.translate !== false, targets: [].concat(a.targets || []).filter(t => ['x', 'telegram'].includes(t)), retryAt: 0,
           });
         }
+        if (b.bot) {
+          const a = b.bot, o = settings.bot;
+          if ('enabled' in a) o.enabled = !!a.enabled;
+          if ('commands' in a) o.commands = !!a.commands;
+          if ('pinNews' in a) o.pinNews = !!a.pinNews;
+          if (typeof a.shop === 'string') o.shop = a.shop.trim().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '').toLowerCase() || o.shop;
+          if (a.region) o.region = a.region === 'us' ? 'us' : 'nl';
+          if (a.welcome) { o.welcome.enabled = !!a.welcome.enabled; if (typeof a.welcome.text === 'string' && a.welcome.text.trim()) o.welcome.text = a.welcome.text.slice(0, 1000); }
+        }
         if (typeof b.footer === 'string') settings.footer = b.footer.slice(0, 200);
         if (Array.isArray(b.promos)) { settings.promos = b.promos.map(x => String(x).trim()).filter(Boolean).slice(0, 30).map(x => x.slice(0, 200)); settings.promoIdx = (settings.promoIdx || 0) % Math.max(1, settings.promos.length); }
         if (typeof b.hashtags === 'string') settings.hashtags = b.hashtags.slice(0, 200);
         if ('autoTags' in b) settings.autoTags = !!b.autoTags;
         saveSettings();
+        if (b.telegram) bot.restart(); else bot.sync();
         return json(res, 200, { settings: publicSettings() });
       }
 
@@ -442,6 +469,8 @@ module.exports = function createSocial({ dir }) {
         }
         if (b.target === 'telegram-updates') {
           // Toont de chats waar de bot recent een bericht kreeg, zodat je het chat-ID kunt vinden.
+          // Luistert de bot al mee, dan weet hij die chats zelf (getUpdates mag maar op één plek tegelijk).
+          if (bot.info().running) return json(res, 200, { ok: true, chats: bot.chats() });
           const ups = await tg('getUpdates', { limit: 50 });
           const seen = new Map();
           for (const u of ups) { const c = (u.message || u.channel_post || u.my_chat_member || {}).chat; if (c) seen.set(String(c.id), { id: String(c.id), title: c.title || c.username || [c.first_name, c.last_name].filter(Boolean).join(' '), type: c.type }); }
@@ -497,6 +526,11 @@ module.exports = function createSocial({ dir }) {
         const post = await postNews(targets, 'peptide-nieuws', n.count || 5, n.translate !== false);
         if (!post) throw new Error('Geen nieuwe berichten gevonden. Alles van de laatste dagen is al geplaatst.');
         return json(res, 200, { post });
+      }
+
+      if (p === '/bot') {
+        const q = new URL(req.url, 'http://x').searchParams.get('q');
+        return json(res, 200, { info: bot.info(), preview: q ? bot.preview.price(q) : bot.preview.deals() });
       }
 
       if (p === '/suggest') {

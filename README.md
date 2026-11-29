@@ -51,6 +51,7 @@ Op **http://localhost:3000/poster.html** plaats je berichten op **X (Twitter)** 
 - **📲 X-knop**: opent elk bericht met één tik in de X-app, ook zonder API-sleutels
 - **automatisch**: elke dag de top-deals op een vast tijdstip, en meteen een bericht bij een grote prijsdaling
 - **onder elk bericht**: een wisselende link (elke keer de volgende, bijv. nlpeptideshop.nl → peptidepraat.nl → itidelabs.com), vaste hashtags en automatische hashtags bij het onderwerp (#retatrutide, #BPC157 …)
+- **🤖 bot in je Telegram-groep**: leden typen `/deals`, `/prijs bpc` of `/peptides` en krijgen meteen de prijzen, alleen van de shop die jij kiest (standaard nlpeptideshop.nl). Ook: nieuwe leden welkom heten en het dagelijkse nieuws vastpinnen.
 - **geschiedenis** met links naar je berichten en een knop om opnieuw te proberen
 
 Koppelen gaat op het tabblad **🔗 Koppelen**, met uitleg per stap:

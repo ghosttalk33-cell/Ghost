@@ -251,6 +251,26 @@
       <div id="tgMsg" class="status"></div>
       <div id="tgFound"></div>
     </div>
+
+    <div class="card" id="botCard">
+      <h3>🤖 Bot in je groep <span id="botState"></span></h3>
+      <small class="muted">Leden typen een commando in de groep en de bot antwoordt meteen met de prijzen. Alleen van de shop die je hieronder kiest.</small>
+      <div><label class="check"><input type="checkbox" id="bOn"> Bot aan</label></div>
+      <div class="field">Prijzen van deze shop<input type="text" id="bShop" placeholder="nlpeptideshop.nl"></div>
+      <div id="bShopInfo" class="status"></div>
+      <h4>Commando's</h4>
+      <label class="check"><input type="checkbox" id="bCmd" checked> <span>Antwoorden op /deals, /prijs en /peptides</span></label>
+      <h4>Welkom</h4>
+      <label class="check"><input type="checkbox" id="bWel"> Nieuwe leden welkom heten</label>
+      <div class="field">Welkomstbericht <span>({naam} = naam van het nieuwe lid, {shop} = je shop)</span><textarea id="bWelText" style="min-height:80px"></textarea></div>
+      <h4>Nieuws</h4>
+      <label class="check"><input type="checkbox" id="bPin"> Het dagelijkse nieuws vastpinnen bovenaan de groep</label>
+      <div><small class="muted">Daarvoor moet de bot beheerder zijn met het recht <b>Berichten vastpinnen</b>.</small></div>
+      <div class="row" style="margin-top:12px">
+        <button class="secondary small" id="bPrev">👀 Voorbeeld van /deals</button>
+      </div>
+      <div id="bOut"></div>
+    </div>
   </section>
 </main>
 <div class="toast" id="toast"></div>
@@ -559,8 +579,53 @@ function autoBody() {
 $('saveAuto').onclick = async () => { if (await saveSettings(autoBody())) toast('✅ Opgeslagen'); };
 
 // ---------- Laden ----------
+// ---------- Bot ----------
+function botBody() {
+  return { bot: { enabled: $('bOn').checked, commands: $('bCmd').checked, shop: $('bShop').value, pinNews: $('bPin').checked,
+    welcome: { enabled: $('bWel').checked, text: $('bWelText').value } } };
+}
+let botFilled = false;
+async function refreshBot() {
+  const st = S.settings?.bot; if (!st) return;
+  if (!botFilled) {
+    botFilled = true;
+    $('bOn').checked = st.enabled; $('bCmd').checked = st.commands !== false; $('bShop').value = st.shop || '';
+    $('bWel').checked = st.welcome?.enabled; $('bWelText').value = st.welcome?.text || ''; $('bPin').checked = st.pinNews;
+  }
+  try {
+    const { info } = await api('/bot');
+    $('botState').innerHTML = !st.enabled ? '<span class="b">uit</span>' : info.running && !info.error ? '<span class="b ok">✓ luistert</span>' : `<span class="b warn">${info.running ? 'probleem' : 'start…'}</span>`;
+    let h = info.error && st.enabled ? `<div class="err">${esc(info.error)}</div>` : '';
+    if (!info.shopFound) h += `<span class="err">⚠ ${esc(info.shopHost)} staat nog niet in je prijsvolger, dus de bot heeft nog geen prijzen.</span><br><button class="small" id="bAddShop" style="margin-top:6px">➕ ${esc(info.shopHost)} toevoegen aan prijsvolger</button>`;
+    else if (!info.offers) h += `⏳ ${esc(info.shopHost)} staat in de prijsvolger, maar de prijzen worden nog opgehaald. Kijk over een paar minuten opnieuw.`;
+    else h += `✅ ${info.offers} prijzen van ${info.peptides} peptides bij ${esc(info.shopHost)}` + (info.shopScanned ? ` <span class="muted">(bijgewerkt ${new Date(info.shopScanned).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })})</span>` : '');
+    if (info.answered) h += `<div class="muted">💬 ${info.answered} vragen beantwoord sinds de start</div>`;
+    $('bShopInfo').innerHTML = h;
+    if ($('bAddShop')) $('bAddShop').onclick = async () => {
+      $('bAddShop').disabled = true;
+      try {
+        const r = await fetch('/api/pw/' + (st.region || 'nl') + '/shops', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: info.shopHost }) });
+        if (!r.ok) throw new Error('Toevoegen mislukt');
+        toast('✅ Toegevoegd. De prijzen worden nu opgehaald (een paar minuten).');
+        setTimeout(refreshBot, 4000);
+      } catch (e) { toast(e.message); $('bAddShop').disabled = false; }
+    };
+  } catch {}
+}
+['bOn', 'bCmd', 'bShop', 'bWel', 'bWelText', 'bPin'].forEach(id => $(id).addEventListener('change', async () => {
+  if (id === 'bPin' && $('bPin').checked && !S.settings.auto.news.enabled) toast('Tip: zet ook het dagelijkse nieuws aan bij 🤖 Automatisch');
+  if (await saveSettings(botBody())) { toast(id === 'bOn' ? ($('bOn').checked ? '✅ Bot staat aan' : 'Bot staat uit') : '✅ Opgeslagen'); setTimeout(refreshBot, 1500); }
+}));
+$('bPrev').onclick = async () => {
+  try {
+    const { preview } = await api('/bot');
+    // Telegram-opmaak (HTML) netjes tonen
+    $('bOut').innerHTML = `<div class="sugg" style="cursor:auto"><div style="color:var(--text);max-height:none;white-space:pre-wrap">${preview.replace(/<(?!\/?(b|i|a|code)\b)[^>]*>/g, '').replace(/<a /g, '<a target="_blank" rel="noopener" ')}</div></div>`;
+  } catch (e) { $('bOut').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+};
+
 async function load() {
-  try { S = await api('/state'); renderSettings(); renderPosts(); counters(); refreshFooter(); }
+  try { S = await api('/state'); renderSettings(); renderPosts(); counters(); refreshFooter(); refreshBot(); }
   catch (e) { toast(e.message); }
 }
 try { const t = localStorage.getItem('poster-tab'); if (t && $('p-' + t)) show(t); } catch {}
