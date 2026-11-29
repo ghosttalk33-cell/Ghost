@@ -15,8 +15,12 @@ const QUERIES_NL = ['peptiden', 'GLP-1', 'Wegovy OR Mounjaro OR Ozempic', 'afsla
 // Woorden die een bericht relevant maken (hoe meer, hoe beter).
 const STRONG = /retatrutide|tirzepatide|semaglutide|orforglipron|cagrilintide|cagrisema|survodutide|mazdutide|amycretin|bpc-?157|tb-?500|thymosin|ipamorelin|tesamorelin|cjc-?1295|ghk-?cu|epitalon|mots-?c|glp-?1|gip|glucagon|wegovy|ozempic|mounjaro|zepbound|peptide|peptiden/gi;
 const BONUS = /fda|ema|approv|goedkeur|trial|studie|study|phase|fase|results|resultaten|launch|research|onderzoek|new|nieuw/gi;
-// Reclame en cosmetica overslaan.
-const SKIP = /serum|skincare|skin care|huidverzorging|collagen|collageen|moisturi|cream|crème|shampoo|hair growth|haargroei|coupon|discount|promo code|kortingscode|horoscope|recipe|recept/i;
+// Reclame, cosmetica en verkooppraatjes overslaan.
+const SKIP = /serum|skincare|skin care|huidverzorging|collagen|collageen|moisturi|cream|crème|shampoo|hair growth|haargroei|coupon|discount|promo code|kortingscode|horoscope|recipe|recept|per month|per maand|a month|free trial|proefperiode|reviews? (and|&) complaints|complaints|klachten|scam or legit|legit or scam|is it worth|buy now|order now|best place to buy|where to buy|for sale|kopen bij|price list|\$\d+ ?(\/|per) ?mo|sponsored|advertorial|telehealth|weight loss program|afslankprogramma|stock|shares|aandeel|aandelen|price target|koersdoel/i;
+// Persberichten-diensten (vaak betaalde reclame) en sites zonder nieuwswaarde.
+const BAD_SOURCES = /newswire|presswire|press release|prnewswire|pr newswire|globe ?newswire|business ?wire|accesswire|einpresswire|openpr|newsfile|benzinga|marketbeat|zacks|seeking alpha|motley fool|yahoo finance|investing\.com|nasdaq|stocktitan|vinetur|tipranks|simply wall|insidermonkey|whatech|digital journal|einnews|medium|substack|blogspot|wordpress|tiktok|instagram|facebook|reddit|youtube/i;
+// Betrouwbare bronnen krijgen voorrang.
+const GOOD_SOURCES = /reuters|associated press|\bap\b|bloomberg|stat ?news|\bstat\b|fierce|endpoints|biopharma dive|medpage|medscape|nature|science|lancet|nejm|new england journal|bmj|jama|cnbc|financial times|wall street journal|new york times|washington post|guardian|bbc|nos|nu\.nl|rtl|volkskrant|nrc|trouw|telegraaf|ad\.nl|fd\.nl|skipr|zorgvisie|nederlands tijdschrift|pharmaceutisch weekblad|fda|ema|who|nih|eli lilly|lilly|novo nordisk|the scientist|healio|pharmaphorum|pharmaceutical technology|labiotech|drug discovery|biospace|axios|time|forbes/i;
 
 const decode = s => String(s || '')
   .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
@@ -88,14 +92,14 @@ module.exports = function createNews({ dir }) {
     const now = Date.now();
     const scored = [];
     for (const it of items) {
-      if (SKIP.test(it.title)) continue;
+      if (SKIP.test(it.title) || BAD_SOURCES.test(it.source || '') || BAD_SOURCES.test(it.url)) continue;
       if (it.date && now - it.date > 3 * 864e5) continue;
       const strong = (it.title.match(STRONG) || []).length;
       if (!strong) continue;
       if (seenUrls.has(it.url) || seenTitles.some(t => similar(t, it.title))) continue;
       const bonus = (it.title.match(BONUS) || []).length;
       const ageH = it.date ? (now - it.date) / 36e5 : 48;
-      it.score = strong * 3 + bonus + (it.lang === 'nl' ? 2 : 0) - ageH / 12;
+      it.score = strong * 3 + bonus + (it.lang === 'nl' ? 2 : 0) + (GOOD_SOURCES.test(it.source || '') ? 6 : 0) - ageH / 12;
       scored.push(it);
     }
     scored.sort((a, b) => b.score - a.score);
