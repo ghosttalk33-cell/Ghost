@@ -281,8 +281,14 @@
         <div class="field grow">Hoe lang dempen (uren)<input type="number" id="bMute" min="1" max="720"></div>
       </div>
       <div class="field">Toegestane websites (gescheiden door spaties). Je shop en de links onder je berichten zijn altijd toegestaan.<textarea id="bWhite" style="min-height:70px"></textarea></div>
+      <div class="field">🚫 Verboden woorden (één per regel of gescheiden door komma's). Berichten met zo'n woord worden verwijderd.<textarea id="bWords" style="min-height:60px" placeholder="bijv. goedkoper bij&#10;andere shop"></textarea></div>
+      <label class="check"><input type="checkbox" id="bFlood"> <span>🌊 Flood-bescherming: wie meer dan <input type="number" id="bFloodN" min="2" max="50" style="width:60px;padding:4px 6px;display:inline-block"> berichten in <input type="number" id="bFloodS" min="2" max="120" style="width:60px;padding:4px 6px;display:inline-block"> seconden stuurt, mag <input type="number" id="bFloodM" min="1" max="10080" style="width:70px;padding:4px 6px;display:inline-block"> minuten niets sturen</span></label>
       <small class="muted">Beheerders mogen altijd alles plaatsen.</small>
       <div class="field">📜 Groepsregels voor /regels<textarea id="bRules" style="min-height:150px"></textarea></div>
+
+      <h4>👮 Beheerderscommando's</h4>
+      <small class="muted">Voor jou en je beheerders: antwoord in de groep op een bericht van iemand en typ</small>
+      <div class="sugg" style="cursor:auto"><div style="color:var(--text);max-height:none">/warn – waarschuwing · /unwarn<br>/mute – 24 uur dempen, of <code>/mute 30m</code>, <code>/mute 2u</code>, <code>/mute 3d</code> · /unmute<br>/kick – uit de groep halen · /ban – verbannen · /unban<br>/del – bericht verwijderen<br><span class="muted">Overzicht in de groep: /adminhelp</span></div></div>
 
       <h4>⭐ Peptide van de week</h4>
       <label class="check"><input type="checkbox" id="bSpot"> <span>Elke week één peptide van je shop in de spotlight, met uitleg en prijs</span></label>
@@ -301,10 +307,14 @@
       <h4>👀 Voorbeelden</h4>
       <div class="chips" id="bPrevChips">
         <button data-pv="deals">/deals</button><button data-pv="price">/prijs bpc</button><button data-pv="info">/info bpc</button>
-        <button data-pv="calc">/reken</button><button data-pv="coa">/coa bpc</button><button data-pv="spotlight">⭐ Van de week</button><button data-pv="stats">📊 Overzicht</button><button data-pv="help">/help</button>
+        <button data-pv="calc">/reken</button><button data-pv="coa">/coa bpc</button><button data-pv="spotlight">⭐ Van de week</button><button data-pv="stats">📊 Overzicht</button><button data-pv="help">/help</button><button data-pv="pinhelp">📌 Helpbericht</button><button data-pv="adminhelp">/adminhelp</button>
       </div>
       <div id="bOut"></div>
-      <div class="row" style="margin-top:10px"><button class="secondary small" id="bSpotNow">⭐ Peptide van de week nu plaatsen</button></div>
+      <div class="row" style="margin-top:10px">
+        <button class="small" id="bPinHelp">📌 Helpbericht vastpinnen in de groep</button>
+        <button class="secondary small" id="bSpotNow">⭐ Peptide van de week nu plaatsen</button>
+      </div>
+      <small class="muted">Het helpbericht blijft bovenaan staan, zodat iedereen ziet welke commando's er zijn. Opnieuw tikken vervangt het oude bericht.</small>
     </div>
   </section>
 </main>
@@ -620,7 +630,8 @@ function botBody() {
     enabled: $('bOn').checked, commands: $('bCmd').checked, shop: $('bShop').value, pinNews: $('bPin').checked, cleanService: $('bClean').checked,
     welcome: { enabled: $('bWel').checked, text: $('bWelText').value },
     captcha: { enabled: $('bCap').checked, minutes: $('bCapMin').value },
-    antispam: { enabled: $('bSpam').checked, whitelist: $('bWhite').value, maxWarn: $('bWarn').value, muteHours: $('bMute').value },
+    flood: { enabled: $('bFlood').checked, messages: $('bFloodN').value, seconds: $('bFloodS').value, muteMinutes: $('bFloodM').value },
+    antispam: { enabled: $('bSpam').checked, words: $('bWords').value, whitelist: $('bWhite').value, maxWarn: $('bWarn').value, muteHours: $('bMute').value },
     rules: { text: $('bRules').value }, discount: { text: $('bDiscount').value }, alarms: { enabled: $('bAlarm').checked },
     spotlight: { enabled: $('bSpot').checked, day: $('bSpotDay').value, time: $('bSpotTime').value },
     summary: { enabled: $('bSum').checked, time: $('bSumTime').value },
@@ -636,7 +647,8 @@ async function refreshBot() {
     $('bCap').checked = st.captcha?.enabled; $('bCapMin').value = st.captcha?.minutes || 5;
     $('bWel').checked = st.welcome?.enabled; $('bWelText').value = st.welcome?.text || ''; $('bClean').checked = st.cleanService;
     $('bSpam').checked = st.antispam?.enabled; $('bWarn').value = st.antispam?.maxWarn || 3; $('bMute').value = st.antispam?.muteHours || 24; $('bWhite').value = st.antispam?.whitelist || '';
-    $('bRules').value = st.rules?.text || '';
+    $('bRules').value = st.rules?.text || ''; $('bWords').value = st.antispam?.words || '';
+    $('bFlood').checked = st.flood?.enabled; $('bFloodN').value = st.flood?.messages || 6; $('bFloodS').value = st.flood?.seconds || 10; $('bFloodM').value = st.flood?.muteMinutes || 10;
     $('bSpot').checked = st.spotlight?.enabled; $('bSpotDay').value = String(st.spotlight?.day ?? 1); $('bSpotTime').value = st.spotlight?.time || '12:00';
     $('bPin').checked = st.pinNews; $('bSum').checked = st.summary?.enabled; $('bSumTime').value = st.summary?.time || '21:00';
   }
@@ -677,6 +689,12 @@ $('bPrevChips').onclick = async e => {
     const { preview } = await api('/bot?what=' + b.dataset.pv);
     $('bOut').innerHTML = `<div class="sugg" style="cursor:auto"><div style="color:var(--text);max-height:none;white-space:pre-wrap">${tgHtml(preview)}</div></div>`;
   } catch (err) { $('bOut').innerHTML = `<div class="err">${esc(err.message)}</div>`; }
+};
+$('bPinHelp').onclick = async () => {
+  if (!confirm('Het helpbericht nu in je groep plaatsen en vastpinnen?')) return;
+  $('bPinHelp').disabled = true;
+  try { await api('/bot/pinhelp', { method: 'POST' }); toast('📌 Helpbericht staat vast bovenaan de groep'); } catch (e) { toast(e.message, 6000); }
+  $('bPinHelp').disabled = false;
 };
 $('bSpotNow').onclick = async () => {
   if (!confirm('De peptide van de week nu in je groep plaatsen?')) return;

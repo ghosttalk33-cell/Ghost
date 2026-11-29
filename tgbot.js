@@ -288,7 +288,10 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     if (m.sender_chat && m.sender_chat.id === m.chat.id) return false; // anoniem beheerder
     const text = m.text || m.caption || '';
     const link = badLink(m);
-    const scam = SCAM.test(text);
+    const words = String(s.words || '').split(/[\n,]+/).map(w => w.trim().toLowerCase()).filter(Boolean);
+    const lower = text.toLowerCase();
+    const badWord = words.find(w => lower.includes(w));
+    const scam = SCAM.test(text) || !!badWord;
     const fwd = !!(m.forward_from_chat || (m.forward_origin && m.forward_origin.type === 'channel')) && !!link;
     if (!link && !scam && !fwd) return false;
     if (await isAdmin(m.chat.id, m.from.id)) return false;
@@ -306,11 +309,137 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
         text2 = `🔇 ${mention(m.from)} mag ${hours} uur niets sturen (${max} waarschuwingen).`;
       } catch { text2 = `⚠️ ${mention(m.from)}, laatste waarschuwing.`; }
     } else {
-      text2 = `⚠️ ${mention(m.from)}, ${scam ? 'spam en reclame zijn' : 'links naar andere shops en groepen zijn'} hier niet toegestaan. Waarschuwing ${u.warn}/${max}. Zie /regels`;
+      text2 = `⚠️ ${mention(m.from)}, ${badWord ? 'dat woord is' : scam ? 'spam en reclame zijn' : 'links naar andere shops en groepen zijn'} hier niet toegestaan. Waarschuwing ${u.warn}/${max}. Zie /regels`;
     }
     save();
     try { const w = await tg('sendMessage', { chat_id: m.chat.id, text: text2, parse_mode: 'HTML' }); setTimeout(() => tg('deleteMessage', { chat_id: m.chat.id, message_id: w.message_id }).catch(() => {}), 60e3); } catch {}
     return true;
+  }
+
+  // ---------- Flood-bescherming: te veel berichten in korte tijd ----------
+  const floodLog = new Map();
+  async function flood(m) {
+    const f = st().flood || {};
+    if (!f.enabled || !isGroup(m.chat) || !m.from || m.from.is_bot) return false;
+    const k = `${m.chat.id}:${m.from.id}`, now = Date.now(), win = (f.seconds || 10) * 1000;
+    const list = (floodLog.get(k) || []).filter(t => now - t < win);
+    list.push(now); floodLog.set(k, list);
+    if (floodLog.size > 5000) floodLog.clear();
+    if (list.length <= (f.messages || 6)) return false;
+    if (await isAdmin(m.chat.id, m.from.id)) return false;
+    floodLog.delete(k);
+    const min = f.muteMinutes || 10;
+    tg('deleteMessage', { chat_id: m.chat.id, message_id: m.message_id }).catch(() => {});
+    try {
+      await tg('restrictChatMember', { chat_id: m.chat.id, user_id: m.from.id, until_date: Math.floor(now / 1000) + min * 60, permissions: { can_send_messages: false } });
+      stat('muted');
+      const w = await tg('sendMessage', { chat_id: m.chat.id, text: `🌊 ${mention(m.from)} stuurt te veel berichten achter elkaar en mag ${durText(min * 60)} niets sturen.`, parse_mode: 'HTML' });
+      setTimeout(() => tg('deleteMessage', { chat_id: m.chat.id, message_id: w.message_id }).catch(() => {}), 60e3);
+    } catch { status.error = 'Kan leden niet dempen: maak de bot beheerder met het recht "Gebruikers verbannen".'; }
+    return true;
+  }
+
+  // ---------- Beheerderscommando's (als antwoord op een bericht) ----------
+  function parseDur(a) {
+    const m = /(\d+)\s*(m|min|minuten?|u|h|uur|d|dag|dagen|w|week|weken)?\b/i.exec(String(a || ''));
+    if (!m) return 0;
+    const n = +m[1], u = (m[2] || 'm').toLowerCase()[0];
+    return n * ({ m: 60, u: 3600, h: 3600, d: 86400, w: 604800 }[u] || 60);
+  }
+  function durText(sec) {
+    if (sec % 604800 === 0) { const n = sec / 604800; return `${n} ${n === 1 ? 'week' : 'weken'}`; }
+    if (sec % 86400 === 0) { const n = sec / 86400; return `${n} ${n === 1 ? 'dag' : 'dagen'}`; }
+    if (sec % 3600 === 0) return `${sec / 3600} uur`;
+    const n = Math.round(sec / 60); return `${n} ${n === 1 ? 'minuut' : 'minuten'}`;
+  }
+  const ADMIN_CMDS = ['ban', 'unban', 'kick', 'mute', 'unmute', 'warn', 'unwarn', 'del', 'adminhelp'];
+  const adminHelp = () => '👮 <b>Beheerderscommando\'s</b>\n<i>Antwoord op een bericht van iemand en typ:</i>\n\n' +
+    '/warn – waarschuwing geven (na ' + ((st().antispam || {}).maxWarn || 3) + ' keer gedempt)\n/unwarn – waarschuwingen wissen\n' +
+    '/mute – dempen (24 uur), of bijv. <code>/mute 30m</code>, <code>/mute 2u</code>, <code>/mute 3d</code>\n/unmute – weer laten praten\n' +
+    '/kick – uit de groep halen (kan opnieuw lid worden)\n/ban – verbannen (kan niet terugkomen)\n/unban – verbanning opheffen\n/del – het bericht verwijderen';
+  async function permsOf(chatId) {
+    try { const c = await tg('getChat', { chat_id: chatId }); if (c.permissions) return c.permissions; } catch {}
+    return { can_send_messages: true, can_send_audios: true, can_send_documents: true, can_send_photos: true, can_send_videos: true, can_send_video_notes: true, can_send_voice_notes: true, can_send_polls: true, can_send_other_messages: true, can_add_web_page_previews: true };
+  }
+  async function adminCmd(m, cmd, arg) {
+    if (!isGroup(m.chat)) return 'Dit werkt alleen in de groep.';
+    if (!(await isAdmin(m.chat.id, m.from.id))) return '⛔ Alleen beheerders kunnen dit.';
+    if (cmd === 'adminhelp') return adminHelp();
+    const r = m.reply_to_message, target = r && r.from;
+    if (!target) return `Antwoord op een bericht van iemand en typ /${cmd}.\n\nAlle commando's: /adminhelp`;
+    const chatId = m.chat.id;
+    if (cmd === 'del') {
+      await tg('deleteMessage', { chat_id: chatId, message_id: r.message_id }).catch(() => {});
+      await tg('deleteMessage', { chat_id: chatId, message_id: m.message_id }).catch(() => {});
+      return '';
+    }
+    if (target.is_bot) return 'Dat is een bot. 🙂';
+    if (await isAdmin(chatId, target.id)) return 'Dat is een beheerder, die kan ik niets doen.';
+    const who = mention(target);
+    try {
+      switch (cmd) {
+        case 'ban':
+          await tg('banChatMember', { chat_id: chatId, user_id: target.id, revoke_messages: false });
+          await tg('deleteMessage', { chat_id: chatId, message_id: r.message_id }).catch(() => {});
+          return `🚫 ${who} is verbannen.${arg ? ' Reden: ' + esc(arg) : ''}`;
+        case 'unban':
+          await tg('unbanChatMember', { chat_id: chatId, user_id: target.id, only_if_banned: true });
+          return `✅ ${who} mag weer lid worden.`;
+        case 'kick':
+          await tg('banChatMember', { chat_id: chatId, user_id: target.id, until_date: Math.floor(Date.now() / 1000) + 60 });
+          await tg('unbanChatMember', { chat_id: chatId, user_id: target.id, only_if_banned: true });
+          return `👢 ${who} is uit de groep gehaald.${arg ? ' Reden: ' + esc(arg) : ''}`;
+        case 'mute': {
+          const sec = parseDur(arg) || 86400;
+          await tg('restrictChatMember', { chat_id: chatId, user_id: target.id, until_date: Math.floor(Date.now() / 1000) + sec, permissions: { can_send_messages: false } });
+          stat('muted');
+          return `🔇 ${who} mag ${durText(sec)} niets sturen.`;
+        }
+        case 'unmute':
+          await tg('restrictChatMember', { chat_id: chatId, user_id: target.id, permissions: await permsOf(chatId) });
+          return `🔊 ${who} mag weer praten.`;
+        case 'warn': {
+          const u = (D.users[target.id] ||= { name: target.first_name || '' });
+          u.warn = (u.warn || 0) + 1;
+          const max = (st().antispam || {}).maxWarn || 3, hours = (st().antispam || {}).muteHours || 24;
+          if (u.warn >= max) {
+            u.warn = 0; save();
+            await tg('restrictChatMember', { chat_id: chatId, user_id: target.id, until_date: Math.floor(Date.now() / 1000) + hours * 3600, permissions: { can_send_messages: false } });
+            stat('muted');
+            return `🔇 ${who} heeft ${max} waarschuwingen en mag ${durText(hours * 3600)} niets sturen.`;
+          }
+          save();
+          return `⚠️ ${who} krijgt een waarschuwing (${u.warn}/${max}).${arg ? ' Reden: ' + esc(arg) : ''}`;
+        }
+        case 'unwarn':
+          if (D.users[target.id]) { D.users[target.id].warn = 0; save(); }
+          return `✅ Waarschuwingen van ${who} zijn gewist.`;
+      }
+    } catch (e) { return '⚠️ Dat lukte niet: ' + esc(e.message.replace('Telegram: ', '')) + '\nHeeft de bot het recht "Gebruikers verbannen"?'; }
+    return '';
+  }
+
+  // ---------- Vastgepind helpbericht ----------
+  const pinHelpText = () => {
+    const s = st();
+    return `📌 <b>Zo gebruik je de bot</b>\n\nTyp een commando in de groep (of tik links naast het tekstvak op het menu):\n\n` +
+      `💰 /deals – alle prijzen van ${esc(s.shop)}\n💰 /prijs bpc – prijs van één peptide\n📚 /info bpc – uitleg over een peptide\n` +
+      `🧮 /reken 10mg 2ml 250mcg – rekenhulp\n🔬 /coa bpc – labrapport\n` +
+      (s.alarms?.enabled !== false ? `🔔 /alarm bpc 8 – bericht als de prijs zakt\n📦 /voorraad reta – bericht als het weer leverbaar is\n` : '') +
+      `🎁 /korting · 📜 /regels · ❓ /help\n\n<i>Vervang "bpc" door de peptide die je zoekt.</i>`;
+  };
+  async function pinHelp() {
+    const chats = getSettings().telegram.chats || [];
+    if (!chats.length) throw new Error('Er is nog geen groep gekoppeld.');
+    D.helpMsg ||= {};
+    for (const c of chats) {
+      const old = D.helpMsg[c];
+      if (old) { await tg('unpinChatMessage', { chat_id: c, message_id: old }).catch(() => {}); await tg('deleteMessage', { chat_id: c, message_id: old }).catch(() => {}); }
+      const m = await tg('sendMessage', { chat_id: c, text: pinHelpText(), parse_mode: 'HTML', disable_web_page_preview: true });
+      D.helpMsg[c] = m.message_id; save();
+      try { await tg('pinChatMessage', { chat_id: c, message_id: m.message_id, disable_notification: true }); }
+      catch (e) { throw new Error('Geplaatst, maar vastpinnen lukte niet. Geef de bot het recht "Berichten vastpinnen".'); }
+    }
   }
 
   // ---------- Nieuwe leden: knop "ik ben geen bot" en welkom ----------
@@ -425,7 +554,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
       `💰 /deals – prijzen per peptide\n💰 /prijs bpc – prijs van één peptide\n🧪 /peptides – alle peptides\n` +
       `📚 /info bpc – uitleg over een peptide\n🧮 /reken 10mg 2ml 250mcg – rekenhulp\n🔬 /coa bpc – labrapport (COA)\n` +
       (s.alarms?.enabled !== false ? `🔔 /alarm bpc 8 – bericht als de prijs zakt\n📦 /voorraad reta – bericht als het weer op voorraad is\n📋 /mijnalarmen · /alarmuit\n` : '') +
-      `🎁 /korting – kortingscode\n📜 /regels – groepsregels\n\nPrijzen van ${esc(s.shop)}.`;
+      `🎁 /korting – kortingscode\n📜 /regels – groepsregels\n\nPrijzen van ${esc(s.shop)}.\n👮 Beheerders: /adminhelp`;
   };
 
   // ---------- Berichten verwerken ----------
@@ -450,6 +579,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
       delete D.pending[`${chat.id}:${m.left_chat_member.id}`];
       return;
     }
+    if (await flood(m)) return;
     if (await antispam(m)) return;
 
     const t = String(m.text || '').trim();
@@ -485,6 +615,9 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
           reply = `✅ Gekoppeld! Je krijgt elke dag om ${esc(s.summary?.time || '21:00')} een overzicht. Typ /stats voor het overzicht van vandaag.`;
         } else if (priv) reply = 'Die code klopt niet. Je vindt de code in Ghost Poster bij 🔗 Koppelen → 🤖 Bot.';
         break;
+      case 'ban': case 'unban': case 'kick': case 'mute': case 'unmute': case 'warn': case 'unwarn': case 'del': case 'adminhelp':
+        reply = await adminCmd(m, cmd, arg.trim());
+        break;
       case 'stats':
         if (priv && s.adminId && from.id === s.adminId) reply = statsText();
         break;
@@ -496,7 +629,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     if (Date.now() - (lastReply.get(k) || 0) < 5000) return;
     lastReply.set(k, Date.now());
     if (lastReply.size > 2000) lastReply.clear();
-    if (!['start', 'help', 'hulp', 'koppel', 'stats'].includes(cmd)) stat('questions');
+    if (!['start', 'help', 'hulp', 'koppel', 'stats', ...ADMIN_CMDS].includes(cmd)) stat('questions');
     await tg('sendMessage', { chat_id: chat.id, text: reply, parse_mode: 'HTML', disable_web_page_preview: true, reply_to_message_id: m.message_id, allow_sending_without_reply: true });
     status.answered++;
   }
@@ -545,6 +678,10 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
         { command: 'regels', description: 'Groepsregels' },
         { command: 'help', description: 'Wat kan deze bot?' },
       ] }).catch(() => {});
+      // Beschrijving in het profiel van de bot (zie je als je op de bot tikt of hem voor het eerst opent).
+      const shop = st().shop;
+      await tg('setMyShortDescription', { short_description: `Prijzen van ${shop}, uitleg over peptides, rekenhulp en prijsalarmen.`.slice(0, 120) }).catch(() => {});
+      await tg('setMyDescription', { description: (`👋 Ik ben de bot van de groep.\n\n💰 /deals en /prijs bpc – prijzen van ${shop}\n📚 /info bpc – uitleg over een peptide\n🧮 /reken – rekenhulp\n🔬 /coa bpc – labrapport\n🔔 /alarm bpc 8 – bericht als de prijs zakt\n📦 /voorraad – bericht als iets weer leverbaar is\n\nTik op Start om te beginnen.`).slice(0, 512) }).catch(() => {});
     } catch (e) { status.error = e.message; }
     while (!stopFlag && id === loopId) {
       try {
@@ -582,7 +719,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
   }
 
   return {
-    sync, restart, info, chats: () => status.chats, postSpotlight,
-    preview: { deals: cmdDeals, price: cmdPrice, list: cmdList, info: cmdInfo, calc: cmdCalc, coa: cmdCoa, spotlight: () => { const i = D.spotIdx; const t = spotlightText(); D.spotIdx = i; save(); return t; }, stats: statsText, help },
+    sync, restart, info, chats: () => status.chats, postSpotlight, pinHelp,
+    preview: { deals: cmdDeals, price: cmdPrice, list: cmdList, info: cmdInfo, calc: cmdCalc, coa: cmdCoa, spotlight: () => { const i = D.spotIdx; const t = spotlightText(); D.spotIdx = i; save(); return t; }, stats: statsText, help, pinhelp: pinHelpText, adminhelp: adminHelp },
   };
 };

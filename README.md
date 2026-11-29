@@ -58,6 +58,9 @@ Op **http://localhost:3000/poster.html** plaats je berichten op **X (Twitter)** 
   - `/korting` en `/regels`
   - nieuwe leden: knop "✅ Ik ben geen bot", welkomstbericht, meldingen opruimen
   - anti-spam: links naar andere shops en groepen en scam-berichten worden verwijderd, met waarschuwingen en dempen
+  - flood-bescherming (te veel berichten achter elkaar → even gedempt) en verboden woorden
+  - beheerderscommando's als antwoord op een bericht: `/warn`, `/mute 30m`, `/unmute`, `/kick`, `/ban`, `/unban`, `/del` (`/adminhelp`)
+  - commando's in het menu van Telegram, een beschrijving in het profiel van de bot en een vastgepind helpbericht
   - peptide van de week, het dagelijkse nieuws vastpinnen, en elke dag een overzicht voor jou (`/koppel` en `/stats`)
 - **geschiedenis** met links naar je berichten en een knop om opnieuw te proberen
 
