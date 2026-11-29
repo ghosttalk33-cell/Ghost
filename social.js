@@ -41,6 +41,7 @@ module.exports = function createSocial({ dir }) {
       alarms: { enabled: true },
       spotlight: { enabled: true, day: 1, time: '12:00' },
       summary: { enabled: true, time: '21:00' },
+      xdrafts: { enabled: true, news: '09:30', tip: '14:00', deal: '19:00', drops: true },
       adminId: 0, adminName: '', adminCode: '',
     },
   };
@@ -52,6 +53,8 @@ module.exports = function createSocial({ dir }) {
   const news = require('./news')({ dir });
   let settings = merge(DEFAULTS, load('settings.json', {}));
   // Eenmalig: het dagelijkse peptide-nieuws aanzetten (09:00, Telegram). Wie het daarna zelf uitzet, houdt het uit.
+  // Eenmalig: X Premium aan (lange berichten tot 25.000 tekens), want het account heeft Premium.
+  if (!settings.autoOn2) { if (settings.x.premium == null) settings.x.premium = true; settings.autoOn2 = true; save('settings.json', settings); }
   if (!settings.autoOn1) {
     Object.assign(settings.auto.news, { enabled: true, targets: settings.auto.news.targets.length ? settings.auto.news.targets : ['telegram'] });
     settings.autoOn1 = true;
@@ -359,6 +362,7 @@ module.exports = function createSocial({ dir }) {
     const textX = xPremium() ? '' : news.formatShort(items, t => xLength(withFooter(t, footer)) <= 280);
     const post = await publish(newPost({ text, textX, html, targets, source, footer }));
     if (post.status !== 'failed') news.markSeen(items);
+    bot.setNews(items);
     // Nieuws bovenaan de groep vastpinnen (de bot moet daarvoor beheerder zijn met recht om te pinnen).
     if (settings.bot.pinNews && post.results.telegram && post.results.telegram.chats) {
       for (const [chat, r] of Object.entries(post.results.telegram.chats)) {
@@ -412,7 +416,8 @@ module.exports = function createSocial({ dir }) {
 
   // ---------- Bot in de groep ----------
   if (!settings.bot.adminCode) { settings.bot.adminCode = String(crypto.randomInt(100000, 999999)); saveSettings(); }
-  const bot = require('./tgbot')({ dir, getSettings: () => settings, saveSettings, tg, pwData, money, footer: t => makeFooter(t) });
+  const bot = require('./tgbot')({ dir, getSettings: () => settings, saveSettings, tg, pwData, money, footer: t => makeFooter(t),
+    xLimit, xLength, fetchNews: () => news.collect({ count: 5, translate: settings.auto.news.translate !== false }) });
   setTimeout(() => bot.sync(), 2000);
 
   return async function handle(req, res, p) {
@@ -477,6 +482,10 @@ module.exports = function createSocial({ dir }) {
           if (a.alarms) o.alarms.enabled = !!a.alarms.enabled;
           if (a.flood) { o.flood.enabled = !!a.flood.enabled; o.flood.messages = Math.min(50, Math.max(2, +a.flood.messages || 6)); o.flood.seconds = Math.min(120, Math.max(2, +a.flood.seconds || 10)); o.flood.muteMinutes = Math.min(10080, Math.max(1, +a.flood.muteMinutes || 10)); }
           if (a.spotlight) { o.spotlight.enabled = !!a.spotlight.enabled; o.spotlight.day = Math.min(6, Math.max(0, +a.spotlight.day || 0)); if (/^\d{1,2}:\d{2}$/.test(a.spotlight.time)) o.spotlight.time = a.spotlight.time; }
+          if (a.xdrafts) {
+            const x = o.xdrafts; x.enabled = !!a.xdrafts.enabled; x.drops = !!a.xdrafts.drops;
+            for (const k of ['news', 'tip', 'deal']) if (k in a.xdrafts) x[k] = /^\d{1,2}:\d{2}$/.test(a.xdrafts[k]) ? a.xdrafts[k] : '';
+          }
           if (a.summary) { o.summary.enabled = !!a.summary.enabled; if (/^\d{1,2}:\d{2}$/.test(a.summary.time)) o.summary.time = a.summary.time; }
           if (a.unlinkAdmin) { o.adminId = 0; o.adminName = ''; }
         }
@@ -565,6 +574,12 @@ module.exports = function createSocial({ dir }) {
         const pv = { deals: () => bot.preview.deals(), price: () => bot.preview.price(q || 'bpc'), info: () => bot.preview.info(q || 'bpc'), calc: () => bot.preview.calc(q || '10mg 2ml 250mcg'),
           coa: () => bot.preview.coa(q || 'bpc'), pinhelp: () => bot.preview.pinhelp(), adminhelp: () => bot.preview.adminhelp(), spotlight: () => bot.preview.spotlight() || 'Nog geen prijzen van de shop.', stats: () => bot.preview.stats(), help: () => bot.preview.help() }[what] || (() => '');
         return json(res, 200, { info: bot.info(), preview: pv() });
+      }
+      if (p === '/bot/xnow' && req.method === 'POST') {
+        if (!settings.bot.adminId) throw new Error('Koppel eerst jezelf: stuur je bot privé /start.');
+        const n = await bot.sendXNow();
+        if (!n) throw new Error('Nog niets om te sturen (nog geen nieuws of prijzen).');
+        return json(res, 200, { ok: true, n });
       }
       if (p === '/bot/pinhelp' && req.method === 'POST') { await bot.pinHelp(); return json(res, 200, { ok: true }); }
       if (p === '/bot/spotlight' && req.method === 'POST') {

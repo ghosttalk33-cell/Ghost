@@ -300,6 +300,17 @@
       <h4>📌 Nieuws</h4>
       <label class="check"><input type="checkbox" id="bPin"> <span>Het dagelijkse nieuws vastpinnen bovenaan de groep</span></label>
 
+      <h4>𝕏 Berichten voor X</h4>
+      <label class="check"><input type="checkbox" id="bX"> <span>Elke dag kant-en-klare X-berichten in je privéchat met de bot, met een knop <b>"𝕏 Plaatsen op X"</b></span></label>
+      <div class="row">
+        <div class="field grow">🧬 Nieuws<input type="time" id="bXNews"></div>
+        <div class="field grow">📚 Weetje<input type="time" id="bXTip"></div>
+        <div class="field grow">💰 Deal<input type="time" id="bXDeal"></div>
+      </div>
+      <small class="muted">Laat een tijd leeg om dat bericht over te slaan.</small>
+      <label class="check"><input type="checkbox" id="bXDrops"> <span>📉 Ook meteen een X-bericht bij een prijsdaling bij je shop</span></label>
+      <div class="row" style="margin-top:8px"><button class="secondary small" id="bXNow">𝕏 Stuur me nu de berichten van vandaag</button></div>
+
       <h4>📊 Overzicht voor jou</h4>
       <label class="check"><input type="checkbox" id="bSum"> <span>Elke dag om <input type="time" id="bSumTime" style="width:110px;padding:4px 6px;display:inline-block"> een privébericht met nieuwe leden, vragen, alarmen en verwijderde spam</span></label>
       <div id="bAdmin" class="status"></div>
@@ -635,6 +646,7 @@ function botBody() {
     rules: { text: $('bRules').value }, discount: { text: $('bDiscount').value }, alarms: { enabled: $('bAlarm').checked },
     spotlight: { enabled: $('bSpot').checked, day: $('bSpotDay').value, time: $('bSpotTime').value },
     summary: { enabled: $('bSum').checked, time: $('bSumTime').value },
+    xdrafts: { enabled: $('bX').checked, news: $('bXNews').value, tip: $('bXTip').value, deal: $('bXDeal').value, drops: $('bXDrops').checked },
   } };
 }
 let botFilled = false;
@@ -650,6 +662,7 @@ async function refreshBot() {
     $('bRules').value = st.rules?.text || ''; $('bWords').value = st.antispam?.words || '';
     $('bFlood').checked = st.flood?.enabled; $('bFloodN').value = st.flood?.messages || 6; $('bFloodS').value = st.flood?.seconds || 10; $('bFloodM').value = st.flood?.muteMinutes || 10;
     $('bSpot').checked = st.spotlight?.enabled; $('bSpotDay').value = String(st.spotlight?.day ?? 1); $('bSpotTime').value = st.spotlight?.time || '12:00';
+    $('bX').checked = st.xdrafts?.enabled; $('bXNews').value = st.xdrafts?.news || ''; $('bXTip').value = st.xdrafts?.tip || ''; $('bXDeal').value = st.xdrafts?.deal || ''; $('bXDrops').checked = st.xdrafts?.drops;
     $('bPin').checked = st.pinNews; $('bSum').checked = st.summary?.enabled; $('bSumTime').value = st.summary?.time || '21:00';
   }
   try {
@@ -689,6 +702,11 @@ $('bPrevChips').onclick = async e => {
     const { preview } = await api('/bot?what=' + b.dataset.pv);
     $('bOut').innerHTML = `<div class="sugg" style="cursor:auto"><div style="color:var(--text);max-height:none;white-space:pre-wrap">${tgHtml(preview)}</div></div>`;
   } catch (err) { $('bOut').innerHTML = `<div class="err">${esc(err.message)}</div>`; }
+};
+$('bXNow').onclick = async () => {
+  $('bXNow').disabled = true;
+  try { const r = await api('/bot/xnow', { method: 'POST' }); toast(`✅ ${r.n} berichten gestuurd. Kijk in je privéchat met de bot.`); } catch (e) { toast(e.message, 6000); }
+  $('bXNow').disabled = false;
 };
 $('bPinHelp').onclick = async () => {
   if (!confirm('Het helpbericht nu in je groep plaatsen en vastpinnen?')) return;
