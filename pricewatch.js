@@ -109,6 +109,13 @@ module.exports = function createPriceWatch({ get, readLimited, decodeEntities, s
   function parseDose(...texts) {
     for (const t of texts) {
       if (!t) continue;
+      // "10+10 mg" of "5 + 5 mg" (mengsels): de getallen optellen.
+      const plus = t.match(/(\d+(?:[.,]\d+)?(?:\s?\+\s?\d+(?:[.,]\d+)?)+)\s?(mg|mcg|µg|ug)\b/i);
+      if (plus) {
+        const total = plus[1].split('+').reduce((a, x) => a + parseFloat(x.replace(',', '.')), 0);
+        const cm2 = t.match(/(\d+)\s?(?:x|×)\s?\d/i) || t.match(/(\d+)\s?(?:vials?|flesjes?|flacons?|pcs|stuks)\b/i);
+        return { mg: plus[2].toLowerCase() === 'mg' ? total : total / 1000, iu: null, count: cm2 ? Math.min(100, parseInt(cm2[1])) : 1 };
+      }
       const doses = [...t.matchAll(/(\d+(?:[.,]\d+)?)\s?(mg|mcg|µg|ug|iu)\b/gi)].map(m => {
         const v = parseFloat(m[1].replace(',', '.'));
         const unit = m[2].toLowerCase();
@@ -720,7 +727,7 @@ module.exports = function createPriceWatch({ get, readLimited, decodeEntities, s
   // Leert Ghost nieuwe namen (bijv. "GLP-2 TZ" = Tirzepatide), dan worden de opgeslagen producten
   // bij het starten meteen opnieuw herkend. Zonder te scannen en zonder dat je iets hoeft te doen.
   (function reidentify() {
-    const version = crypto.createHash('sha1').update(PEPTIDES.map(([n, re]) => n + re.source).join('|') + LETTER_RE.source + BLENDS.map(([re]) => re.source).join()).digest('hex').slice(0, 12);
+    const version = crypto.createHash('sha1').update(PEPTIDES.map(([n, re]) => n + re.source).join('|') + LETTER_RE.source + BLENDS.map(([re]) => re.source).join() + 'dose2').digest('hex').slice(0, 12);
     if (settings.idVersion === version) return;
     let changed = 0;
     for (const shop of shops) {
