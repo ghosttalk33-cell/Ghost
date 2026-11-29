@@ -162,7 +162,7 @@ function sWeek(ctx, t) {
   });
 }
 const BARS = V === 'cagri'
-  ? [[['PLACEBO', 2.3], ['CAGRILINTIDE', 11.8]], [['PLACEBO', 2.3], ['CAGRILINTIDE', 11.8], ['SEMAGLUTIDE', 16.1], ['CAGRISEMA', 22.7]]]
+  ? [[['PLACEBO', 2.3], ['CAGRILINTIDE', 11.8]], [['PLACEBO', 2.3], ['CAGRI', 11.8], ['SEMA', 16.1], ['CAGRISEMA', 22.7]]]
   : [[['LAAGSTE', 9], ['', 12], ['', 18], ['HOOGSTE', 20]], [['PLACEBO', 0.4], ['LAAGSTE', 9], ['', 12], ['', 18], ['HOOGSTE', 20]]];
 function sBars(ctx, t, idx) {
   const bars = BARS[idx], hl = V === 'cagri' ? bars.length - 1 : idx === 1 ? 0 : bars.length - 1;
