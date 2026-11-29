@@ -706,6 +706,23 @@ module.exports = function createPriceWatch({ get, readLimited, decodeEntities, s
     }
   }, 60e3);
 
+  // ---------- Namen opnieuw herkennen na een update ----------
+  // Leert Ghost nieuwe namen (bijv. "GLP-2 TZ" = Tirzepatide), dan worden de opgeslagen producten
+  // bij het starten meteen opnieuw herkend. Zonder te scannen en zonder dat je iets hoeft te doen.
+  (function reidentify() {
+    const version = crypto.createHash('sha1').update(PEPTIDES.map(([n, re]) => n + re.source).join('|')).digest('hex').slice(0, 12);
+    if (settings.idVersion === version) return;
+    let changed = 0;
+    for (const shop of shops) {
+      const list = load(`offers-${shop.id}.json`, null);
+      if (!Array.isArray(list)) continue;
+      const fresh = list.map(o => { const e = enrich(o, shop); if (e.peptide !== o.peptide || e.perMg !== o.perMg) changed++; return e; });
+      save(`offers-${shop.id}.json`, fresh);
+    }
+    settings.idVersion = version; save('settings.json', settings);
+    if (changed) console.log(`  ${L('Prijsvolger', 'Price tracker')} ${region.toUpperCase()}: ${changed} ${L('producten opnieuw herkend', 'products re-identified')}`);
+  })();
+
   // ---------- API ----------
   const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
   async function body(req) { let b = ''; for await (const c of req) { b += c; if (b.length > 1e6) break; } try { return JSON.parse(b || '{}'); } catch { return {}; } }
