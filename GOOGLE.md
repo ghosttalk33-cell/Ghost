@@ -82,6 +82,19 @@ Na ± 5 minuten zie je:
 
 Open de link in Brave. Je ziet het inlogscherm. 🎉
 
+## Stap 4b: verhuizen van je telefoon (bot, Poster en instellingen)
+
+Draaide Ghost al op je telefoon (Termux)? Neem dan alles in één keer mee: bot-token, groep, alarmen van leden, nieuws en prijzen.
+
+1. **Op je telefoon** (Ghost draait nog in Termux): open **localhost:3000/poster.html** → **🔗 Koppelen** → **📦 Back-up en verhuizen** → **⬇️ Back-up downloaden**. Het bestand (`ghost-backup-….json`) komt in je **Downloads**.
+2. **Stop Ghost op je telefoon**: ga naar Termux en druk op **CTRL** + **C**. Start het daar daarna **niet** meer.
+   ⚠️ De bot mag maar op één plek tegelijk draaien. Anders krijg je de melding *"Deze bot draait al ergens anders"*.
+3. **Op de server**: open **http://JOUW-IP/poster.html** (het adres uit stap 4) en log in met jouw gebruikersnaam en wachtwoord.
+4. Ga naar **🔗 Koppelen** → **📦 Back-up en verhuizen** → **⬆️ Back-up terugzetten** en kies het bestand uit je Downloads.
+5. Na ± 10 seconden herlaadt de pagina. Bij **🤖 Bot in je groep** staat nu **✓ luistert**. Typ in je groep **/help** om te testen.
+
+Vanaf nu draait alles op de server, dag en nacht. Je telefoon mag uit.
+
 ## Stap 5: delen met je vriend
 
 Stuur je vriend:
@@ -115,6 +128,7 @@ Inloggen op de server: console.cloud.google.com → **Compute Engine** → **VM-
 | Wat | Commando (op de server) |
 |---|---|
 | Nieuwste versie installeren | `sudo /opt/ghost/deploy/update.sh` |
+| Back-up maken | Poster → 🔗 Koppelen → 📦 **Back-up downloaden** |
 | Gebruiker toevoegen, wachtwoord wijzigen of gebruiker verwijderen | `sudo /opt/ghost/deploy/user.sh` |
 | Kijken of alles draait | `sudo systemctl status ghost` |
 | Logboek bekijken | `sudo journalctl -u ghost -n 50` |

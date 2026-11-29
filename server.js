@@ -889,6 +889,40 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { ok: true });
   }
 
+  // ---------- Back-up en verhuizen (alleen admin) ----------
+  // Alles uit data/ behalve de inloggegevens (users.json, secret.key): die heeft elke server zelf.
+  if (url.pathname === '/api/backup' && req.method === 'GET') {
+    const DATA = path.join(__dirname, 'data'), files = {};
+    const walk = d => { for (const f of fs.readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, f.name), rel = path.relative(DATA, full);
+      if (f.isDirectory()) walk(full);
+      else if (!['users.json', 'secret.key'].includes(rel)) files[rel] = fs.readFileSync(full).toString('base64');
+    } };
+    try { walk(DATA); } catch {}
+    const name = `ghost-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Disposition': `attachment; filename="${name}"` });
+    return res.end(JSON.stringify({ ghostBackup: 1, created: new Date().toISOString(), files }));
+  }
+  if (url.pathname === '/api/restore' && req.method === 'POST') {
+    try {
+      const b = JSON.parse(await readBody(req));
+      if (!b || b.ghostBackup !== 1 || typeof b.files !== 'object') throw new Error('Dit is geen Ghost-back-up');
+      const DATA = path.join(__dirname, 'data');
+      let n = 0;
+      for (const [rel, b64] of Object.entries(b.files)) {
+        const full = path.join(DATA, path.normalize(rel));
+        if (!full.startsWith(DATA + path.sep) || ['users.json', 'secret.key'].includes(path.relative(DATA, full))) continue;
+        fs.mkdirSync(path.dirname(full), { recursive: true });
+        fs.writeFileSync(full, Buffer.from(String(b64), 'base64'));
+        n++;
+      }
+      json(res, 200, { ok: true, files: n });
+      // Herstarten zodat alles de nieuwe gegevens inleest (op de server start Ghost vanzelf opnieuw).
+      setTimeout(() => process.exit(0), 800);
+      return;
+    } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+
   if (url.pathname === '/api/history' && req.method === 'GET') return json(res, 200, listHistory());
 
   if (url.pathname === '/api/history' && req.method === 'POST') {

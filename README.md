@@ -74,6 +74,11 @@ De sleutels staan alleen op je server in `data/social/` en worden nooit naar de 
 
 Zie **[GOOGLE.md](GOOGLE.md)** (Google Cloud) of **[ORACLE.md](ORACLE.md)** (Oracle Cloud): stap voor stap op een gratis server, met inloggen (jij ziet alles, je vriend alleen de 🇺🇸 prijzen), automatisch herstarten en optioneel je eigen domein met https.
 
+## Bijwerken
+
+- **Op je telefoon (Termux):** stop Ghost met CTRL + C en typ `cd ~/Ghost && git pull && node server.js`
+- **Op de server:** `sudo /opt/ghost/deploy/update.sh`
+
 ## Op je Android-telefoon (Termux)
 
 1. Installeer **Termux** via F-Droid: https://f-droid.org/packages/com.termux/

@@ -252,6 +252,17 @@
       <div id="tgFound"></div>
     </div>
 
+    <div class="card" id="moveCard">
+      <h3>📦 Back-up en verhuizen</h3>
+      <small class="muted">Alles meenemen naar een andere telefoon of naar een server: koppelingen, bot-instellingen, alarmen van leden, berichten en prijzen. Je wachtwoorden om in te loggen gaan niet mee.</small>
+      <div class="row" style="margin-top:10px">
+        <a href="/api/backup" class="grow" style="text-decoration:none"><button class="secondary" style="width:100%">⬇️ Back-up downloaden</button></a>
+        <button class="secondary grow" id="restoreBtn">⬆️ Back-up terugzetten</button>
+        <input type="file" id="restoreFile" accept="application/json,.json" hidden>
+      </div>
+      <div id="restoreMsg" class="status"></div>
+    </div>
+
     <div class="card" id="botCard">
       <h3>🤖 Bot in je groep <span id="botState"></span></h3>
       <small class="muted">De bot helpt in je Telegram-groep: prijzen, uitleg, alarmen, welkom en spam weren. Prijzen komen alleen van de shop die je hieronder kiest.</small>
@@ -703,6 +714,20 @@ $('bPrevChips').onclick = async e => {
     const { preview } = await api('/bot?what=' + b.dataset.pv);
     $('bOut').innerHTML = `<div class="sugg" style="cursor:auto"><div style="color:var(--text);max-height:none;white-space:pre-wrap">${tgHtml(preview)}</div></div>`;
   } catch (err) { $('bOut').innerHTML = `<div class="err">${esc(err.message)}</div>`; }
+};
+$('restoreBtn').onclick = () => $('restoreFile').click();
+$('restoreFile').onchange = async () => {
+  const f = $('restoreFile').files[0]; if (!f) return;
+  if (!confirm('Deze back-up terugzetten? De instellingen hier worden vervangen.')) { $('restoreFile').value = ''; return; }
+  $('restoreMsg').textContent = 'Bezig met terugzetten…';
+  try {
+    const r = await fetch('/api/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: await f.text() });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'Mislukt');
+    $('restoreMsg').innerHTML = `✅ ${j.files} bestanden teruggezet. Ghost herstart nu…`;
+    setTimeout(() => location.reload(), 6000);
+  } catch (e) { $('restoreMsg').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  $('restoreFile').value = '';
 };
 $('bXNow').onclick = async () => {
   $('bXNow').disabled = true;
