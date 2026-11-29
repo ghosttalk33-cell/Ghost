@@ -31,8 +31,16 @@ module.exports = function createSocial({ dir }) {
     hashtags: '#peptides #peptiden', autoTags: true,
     // De bot in je Telegram-groep: commando's (/deals, /prijs) met prijzen van één shop, welkom, nieuws vastpinnen.
     bot: {
-      enabled: false, commands: true, shop: 'nlpeptideshop.nl', region: 'nl', pinNews: false, offset: 0,
-      welcome: { enabled: false, text: '👋 Welkom {naam}!\n\nTyp /deals voor de actuele prijzen van {shop}, of bijvoorbeeld /prijs bpc voor één peptide.' },
+      enabled: true, commands: true, shop: 'nlpeptideshop.nl', region: 'nl', pinNews: true, cleanService: true, offset: 0,
+      welcome: { enabled: true, text: '👋 Welkom {naam}!\n\n💰 /deals – de actuele prijzen van {shop}\n📚 /info bpc – uitleg over een peptide\n🧮 /reken – rekenhulp\n🔔 /alarm bpc 8 – bericht als de prijs zakt\n\nLees ook even de /regels. Alles wat ik kan: /help' },
+      captcha: { enabled: true, minutes: 5 },
+      antispam: { enabled: true, maxWarn: 3, muteHours: 24, whitelist: 'peptidepraat.nl itidelabs.com nlpeptideshop.nl pubmed.ncbi.nlm.nih.gov ncbi.nlm.nih.gov nih.gov clinicaltrials.gov wikipedia.org janoshik.com fda.gov ema.europa.eu' },
+      rules: { text: '📜 Groepsregels\n\n1. Wees respectvol tegen elkaar.\n2. Geen reclame en geen links naar andere shops of groepen.\n3. Geen spam, scams of crypto-aanbiedingen.\n4. Alles hier is informatie, geen medisch advies.\n\nWie de regels breekt, krijgt een waarschuwing. Na 3 waarschuwingen mag je 24 uur niets sturen.' },
+      discount: { text: '' },
+      alarms: { enabled: true },
+      spotlight: { enabled: true, day: 1, time: '12:00' },
+      summary: { enabled: true, time: '21:00' },
+      adminId: 0, adminName: '', adminCode: '',
     },
   };
   const merge = (a, b) => {
@@ -396,7 +404,8 @@ module.exports = function createSocial({ dir }) {
   async function body(req, max = 8e6) { let b = ''; for await (const c of req) { b += c; if (b.length > max) throw new Error('Te groot'); } return JSON.parse(b || '{}'); }
 
   // ---------- Bot in de groep ----------
-  const bot = require('./tgbot')({ getSettings: () => settings, saveSettings, tg, pwData, money });
+  if (!settings.bot.adminCode) { settings.bot.adminCode = String(crypto.randomInt(100000, 999999)); saveSettings(); }
+  const bot = require('./tgbot')({ dir, getSettings: () => settings, saveSettings, tg, pwData, money, footer: t => makeFooter(t) });
   setTimeout(() => bot.sync(), 2000);
 
   return async function handle(req, res, p) {
@@ -448,6 +457,19 @@ module.exports = function createSocial({ dir }) {
           if (typeof a.shop === 'string') o.shop = a.shop.trim().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '').toLowerCase() || o.shop;
           if (a.region) o.region = a.region === 'us' ? 'us' : 'nl';
           if (a.welcome) { o.welcome.enabled = !!a.welcome.enabled; if (typeof a.welcome.text === 'string' && a.welcome.text.trim()) o.welcome.text = a.welcome.text.slice(0, 1000); }
+          if ('cleanService' in a) o.cleanService = !!a.cleanService;
+          if (a.captcha) { o.captcha.enabled = !!a.captcha.enabled; o.captcha.minutes = Math.min(60, Math.max(1, +a.captcha.minutes || 5)); }
+          if (a.antispam) {
+            o.antispam.enabled = !!a.antispam.enabled;
+            if (typeof a.antispam.whitelist === 'string') o.antispam.whitelist = a.antispam.whitelist.slice(0, 2000);
+            o.antispam.maxWarn = Math.min(10, Math.max(1, +a.antispam.maxWarn || 3)); o.antispam.muteHours = Math.min(720, Math.max(1, +a.antispam.muteHours || 24));
+          }
+          if (a.rules && typeof a.rules.text === 'string' && a.rules.text.trim()) o.rules.text = a.rules.text.slice(0, 3000);
+          if (a.discount && typeof a.discount.text === 'string') o.discount.text = a.discount.text.slice(0, 500);
+          if (a.alarms) o.alarms.enabled = !!a.alarms.enabled;
+          if (a.spotlight) { o.spotlight.enabled = !!a.spotlight.enabled; o.spotlight.day = Math.min(6, Math.max(0, +a.spotlight.day || 0)); if (/^\d{1,2}:\d{2}$/.test(a.spotlight.time)) o.spotlight.time = a.spotlight.time; }
+          if (a.summary) { o.summary.enabled = !!a.summary.enabled; if (/^\d{1,2}:\d{2}$/.test(a.summary.time)) o.summary.time = a.summary.time; }
+          if (a.unlinkAdmin) { o.adminId = 0; o.adminName = ''; }
         }
         if (typeof b.footer === 'string') settings.footer = b.footer.slice(0, 200);
         if (Array.isArray(b.promos)) { settings.promos = b.promos.map(x => String(x).trim()).filter(Boolean).slice(0, 30).map(x => x.slice(0, 200)); settings.promoIdx = (settings.promoIdx || 0) % Math.max(1, settings.promos.length); }
@@ -530,7 +552,14 @@ module.exports = function createSocial({ dir }) {
 
       if (p === '/bot') {
         const q = new URL(req.url, 'http://x').searchParams.get('q');
-        return json(res, 200, { info: bot.info(), preview: q ? bot.preview.price(q) : bot.preview.deals() });
+        const what = new URL(req.url, 'http://x').searchParams.get('what') || 'deals';
+        const pv = { deals: () => bot.preview.deals(), price: () => bot.preview.price(q || 'bpc'), info: () => bot.preview.info(q || 'bpc'), calc: () => bot.preview.calc(q || '10mg 2ml 250mcg'),
+          coa: () => bot.preview.coa(q || 'bpc'), spotlight: () => bot.preview.spotlight() || 'Nog geen prijzen van de shop.', stats: () => bot.preview.stats(), help: () => bot.preview.help() }[what] || (() => '');
+        return json(res, 200, { info: bot.info(), preview: pv() });
+      }
+      if (p === '/bot/spotlight' && req.method === 'POST') {
+        if (!(await bot.postSpotlight())) throw new Error('Nog geen prijzen van de shop.');
+        return json(res, 200, { ok: true });
       }
 
       if (p === '/suggest') {

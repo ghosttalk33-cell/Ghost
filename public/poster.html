@@ -254,22 +254,57 @@
 
     <div class="card" id="botCard">
       <h3>🤖 Bot in je groep <span id="botState"></span></h3>
-      <small class="muted">Leden typen een commando in de groep en de bot antwoordt meteen met de prijzen. Alleen van de shop die je hieronder kiest.</small>
-      <div><label class="check"><input type="checkbox" id="bOn"> Bot aan</label></div>
+      <small class="muted">De bot helpt in je Telegram-groep: prijzen, uitleg, alarmen, welkom en spam weren. Prijzen komen alleen van de shop die je hieronder kiest.</small>
+      <div><label class="check"><input type="checkbox" id="bOn"> <b>Bot aan</b></label></div>
       <div class="field">Prijzen van deze shop<input type="text" id="bShop" placeholder="nlpeptideshop.nl"></div>
       <div id="bShopInfo" class="status"></div>
-      <h4>Commando's</h4>
-      <label class="check"><input type="checkbox" id="bCmd" checked> <span>Antwoorden op /deals, /prijs en /peptides</span></label>
-      <h4>Welkom</h4>
-      <label class="check"><input type="checkbox" id="bWel"> Nieuwe leden welkom heten</label>
-      <div class="field">Welkomstbericht <span>({naam} = naam van het nieuwe lid, {shop} = je shop)</span><textarea id="bWelText" style="min-height:80px"></textarea></div>
-      <h4>Nieuws</h4>
-      <label class="check"><input type="checkbox" id="bPin"> Het dagelijkse nieuws vastpinnen bovenaan de groep</label>
-      <div><small class="muted">Daarvoor moet de bot beheerder zijn met het recht <b>Berichten vastpinnen</b>.</small></div>
-      <div class="row" style="margin-top:12px">
-        <button class="secondary small" id="bPrev">👀 Voorbeeld van /deals</button>
+      <div id="bRights" class="sugg" style="cursor:auto">
+        <b>⚙️ Rechten van de bot</b>
+        <div style="color:var(--text);max-height:none">Maak de bot in Telegram <b>beheerder</b> van je groep, met deze rechten aan:<br>✅ Berichten verwijderen<br>✅ Gebruikers verbannen<br>✅ Berichten vastpinnen<br>Zonder die rechten werken anti-spam, de "ik ben geen bot"-knop en vastpinnen niet.</div>
+      </div>
+
+      <h4>💰 Vragen van leden</h4>
+      <label class="check"><input type="checkbox" id="bCmd"> <span>Prijzen, uitleg, rekenhulp en COA: /deals, /prijs, /peptides, /info, /reken, /coa</span></label>
+      <label class="check"><input type="checkbox" id="bAlarm"> <span>Alarmen: /alarm (prijs zakt) en /voorraad (weer leverbaar), via een privébericht</span></label>
+      <div class="field">🎁 Kortingscode voor /korting (leeg = geen code)<input type="text" id="bDiscount" placeholder="bijv. Gebruik code PRAAT10 voor 10% korting"></div>
+
+      <h4>👋 Nieuwe leden</h4>
+      <label class="check"><input type="checkbox" id="bCap"> <span>Knop "✅ Ik ben geen bot". Wie niet binnen <input type="number" id="bCapMin" min="1" max="60" style="width:64px;padding:4px 6px;display:inline-block"> minuten tikt, wordt uit de groep gehaald.</span></label>
+      <label class="check"><input type="checkbox" id="bWel"> <span>Welkomstbericht (alleen het laatste blijft staan)</span></label>
+      <div class="field">Welkomstbericht <span>({naam} = het nieuwe lid, {shop} = je shop)</span><textarea id="bWelText" style="min-height:150px"></textarea></div>
+      <label class="check"><input type="checkbox" id="bClean"> <span>Meldingen als "… is lid geworden" en "… heeft de groep verlaten" opruimen</span></label>
+
+      <h4>🛡️ Anti-spam</h4>
+      <label class="check"><input type="checkbox" id="bSpam"> <span>Berichten met links naar andere shops of groepen, en scam- en crypto-spam, meteen verwijderen</span></label>
+      <div class="row">
+        <div class="field grow">Waarschuwingen voordat iemand wordt gedempt<input type="number" id="bWarn" min="1" max="10"></div>
+        <div class="field grow">Hoe lang dempen (uren)<input type="number" id="bMute" min="1" max="720"></div>
+      </div>
+      <div class="field">Toegestane websites (gescheiden door spaties). Je shop en de links onder je berichten zijn altijd toegestaan.<textarea id="bWhite" style="min-height:70px"></textarea></div>
+      <small class="muted">Beheerders mogen altijd alles plaatsen.</small>
+      <div class="field">📜 Groepsregels voor /regels<textarea id="bRules" style="min-height:150px"></textarea></div>
+
+      <h4>⭐ Peptide van de week</h4>
+      <label class="check"><input type="checkbox" id="bSpot"> <span>Elke week één peptide van je shop in de spotlight, met uitleg en prijs</span></label>
+      <div class="row">
+        <div class="field grow">Dag<select id="bSpotDay"><option value="1">maandag</option><option value="2">dinsdag</option><option value="3">woensdag</option><option value="4">donderdag</option><option value="5">vrijdag</option><option value="6">zaterdag</option><option value="0">zondag</option></select></div>
+        <div class="field grow">Tijd<input type="time" id="bSpotTime"></div>
+      </div>
+
+      <h4>📌 Nieuws</h4>
+      <label class="check"><input type="checkbox" id="bPin"> <span>Het dagelijkse nieuws vastpinnen bovenaan de groep</span></label>
+
+      <h4>📊 Overzicht voor jou</h4>
+      <label class="check"><input type="checkbox" id="bSum"> <span>Elke dag om <input type="time" id="bSumTime" style="width:110px;padding:4px 6px;display:inline-block"> een privébericht met nieuwe leden, vragen, alarmen en verwijderde spam</span></label>
+      <div id="bAdmin" class="status"></div>
+
+      <h4>👀 Voorbeelden</h4>
+      <div class="chips" id="bPrevChips">
+        <button data-pv="deals">/deals</button><button data-pv="price">/prijs bpc</button><button data-pv="info">/info bpc</button>
+        <button data-pv="calc">/reken</button><button data-pv="coa">/coa bpc</button><button data-pv="spotlight">⭐ Van de week</button><button data-pv="stats">📊 Overzicht</button><button data-pv="help">/help</button>
       </div>
       <div id="bOut"></div>
+      <div class="row" style="margin-top:10px"><button class="secondary small" id="bSpotNow">⭐ Peptide van de week nu plaatsen</button></div>
     </div>
   </section>
 </main>
@@ -581,8 +616,15 @@ $('saveAuto').onclick = async () => { if (await saveSettings(autoBody())) toast(
 // ---------- Laden ----------
 // ---------- Bot ----------
 function botBody() {
-  return { bot: { enabled: $('bOn').checked, commands: $('bCmd').checked, shop: $('bShop').value, pinNews: $('bPin').checked,
-    welcome: { enabled: $('bWel').checked, text: $('bWelText').value } } };
+  return { bot: {
+    enabled: $('bOn').checked, commands: $('bCmd').checked, shop: $('bShop').value, pinNews: $('bPin').checked, cleanService: $('bClean').checked,
+    welcome: { enabled: $('bWel').checked, text: $('bWelText').value },
+    captcha: { enabled: $('bCap').checked, minutes: $('bCapMin').value },
+    antispam: { enabled: $('bSpam').checked, whitelist: $('bWhite').value, maxWarn: $('bWarn').value, muteHours: $('bMute').value },
+    rules: { text: $('bRules').value }, discount: { text: $('bDiscount').value }, alarms: { enabled: $('bAlarm').checked },
+    spotlight: { enabled: $('bSpot').checked, day: $('bSpotDay').value, time: $('bSpotTime').value },
+    summary: { enabled: $('bSum').checked, time: $('bSumTime').value },
+  } };
 }
 let botFilled = false;
 async function refreshBot() {
@@ -590,17 +632,29 @@ async function refreshBot() {
   if (!botFilled) {
     botFilled = true;
     $('bOn').checked = st.enabled; $('bCmd').checked = st.commands !== false; $('bShop').value = st.shop || '';
-    $('bWel').checked = st.welcome?.enabled; $('bWelText').value = st.welcome?.text || ''; $('bPin').checked = st.pinNews;
+    $('bAlarm').checked = st.alarms?.enabled !== false; $('bDiscount').value = st.discount?.text || '';
+    $('bCap').checked = st.captcha?.enabled; $('bCapMin').value = st.captcha?.minutes || 5;
+    $('bWel').checked = st.welcome?.enabled; $('bWelText').value = st.welcome?.text || ''; $('bClean').checked = st.cleanService;
+    $('bSpam').checked = st.antispam?.enabled; $('bWarn').value = st.antispam?.maxWarn || 3; $('bMute').value = st.antispam?.muteHours || 24; $('bWhite').value = st.antispam?.whitelist || '';
+    $('bRules').value = st.rules?.text || '';
+    $('bSpot').checked = st.spotlight?.enabled; $('bSpotDay').value = String(st.spotlight?.day ?? 1); $('bSpotTime').value = st.spotlight?.time || '12:00';
+    $('bPin').checked = st.pinNews; $('bSum').checked = st.summary?.enabled; $('bSumTime').value = st.summary?.time || '21:00';
   }
   try {
-    const { info } = await api('/bot');
-    $('botState').innerHTML = !st.enabled ? '<span class="b">uit</span>' : info.running && !info.error ? '<span class="b ok">✓ luistert</span>' : `<span class="b warn">${info.running ? 'probleem' : 'start…'}</span>`;
-    let h = info.error && st.enabled ? `<div class="err">${esc(info.error)}</div>` : '';
+    const { info } = await api('/bot?what=none');
+    $('botState').innerHTML = !st.enabled ? '<span class="b">uit</span>' : info.running && !info.error ? '<span class="b ok">✓ luistert</span>' : `<span class="b warn">${info.running ? 'let op' : 'start…'}</span>`;
+    let h = info.error && st.enabled ? `<div class="err">⚠ ${esc(info.error)}</div>` : '';
     if (!info.shopFound) h += `<span class="err">⚠ ${esc(info.shopHost)} staat nog niet in je prijsvolger, dus de bot heeft nog geen prijzen.</span><br><button class="small" id="bAddShop" style="margin-top:6px">➕ ${esc(info.shopHost)} toevoegen aan prijsvolger</button>`;
     else if (!info.offers) h += `⏳ ${esc(info.shopHost)} staat in de prijsvolger, maar de prijzen worden nog opgehaald. Kijk over een paar minuten opnieuw.`;
     else h += `✅ ${info.offers} prijzen van ${info.peptides} peptides bij ${esc(info.shopHost)}` + (info.shopScanned ? ` <span class="muted">(bijgewerkt ${new Date(info.shopScanned).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })})</span>` : '');
-    if (info.answered) h += `<div class="muted">💬 ${info.answered} vragen beantwoord sinds de start</div>`;
+    const td = info.today || {};
+    const bits = [info.answered && `💬 ${info.answered} vragen beantwoord sinds de start`, info.alarms && `🔔 ${info.alarms} actieve alarmen`, td.spam && `🛡️ ${td.spam} spam verwijderd vandaag`, td.joins && `👋 ${td.joins} nieuwe leden vandaag`].filter(Boolean);
+    if (bits.length) h += `<div class="muted">${bits.join(' · ')}</div>`;
     $('bShopInfo').innerHTML = h;
+    $('bAdmin').innerHTML = st.adminId
+      ? `✅ Gekoppeld aan <b>${esc(st.adminName || 'jou')}</b>. Typ <code>/stats</code> in je privéchat met de bot voor het overzicht van vandaag. <button class="secondary small" id="bUnlink">Ontkoppelen</button>`
+      : `Nog niet gekoppeld. Open je bot in Telegram${info.username ? ` (<a href="https://t.me/${esc(info.username)}" target="_blank" rel="noopener">@${esc(info.username)}</a>)` : ''}, tik op <b>Start</b> en stuur:<br><code style="font-size:16px">/koppel ${esc(st.adminCode)}</code>`;
+    if ($('bUnlink')) $('bUnlink').onclick = async () => { await saveSettings({ bot: { unlinkAdmin: true } }); refreshBot(); };
     if ($('bAddShop')) $('bAddShop').onclick = async () => {
       $('bAddShop').disabled = true;
       try {
@@ -612,16 +666,21 @@ async function refreshBot() {
     };
   } catch {}
 }
-['bOn', 'bCmd', 'bShop', 'bWel', 'bWelText', 'bPin'].forEach(id => $(id).addEventListener('change', async () => {
-  if (id === 'bPin' && $('bPin').checked && !S.settings.auto.news.enabled) toast('Tip: zet ook het dagelijkse nieuws aan bij 🤖 Automatisch');
-  if (await saveSettings(botBody())) { toast(id === 'bOn' ? ($('bOn').checked ? '✅ Bot staat aan' : 'Bot staat uit') : '✅ Opgeslagen'); setTimeout(refreshBot, 1500); }
+document.querySelectorAll('#botCard input, #botCard textarea, #botCard select').forEach(el => el.addEventListener('change', async () => {
+  if (await saveSettings(botBody())) { toast(el.id === 'bOn' ? (el.checked ? '✅ Bot staat aan' : 'Bot staat uit') : '✅ Opgeslagen'); setTimeout(refreshBot, 1500); }
 }));
-$('bPrev').onclick = async () => {
+const tgHtml = h => h.replace(/<(?!\/?(b|i|a|code)\b)[^>]*>/g, '').replace(/<a /g, '<a target="_blank" rel="noopener" ');
+$('bPrevChips').onclick = async e => {
+  const b = e.target.closest('[data-pv]'); if (!b) return;
+  document.querySelectorAll('#bPrevChips button').forEach(x => x.classList.toggle('active', x === b));
   try {
-    const { preview } = await api('/bot');
-    // Telegram-opmaak (HTML) netjes tonen
-    $('bOut').innerHTML = `<div class="sugg" style="cursor:auto"><div style="color:var(--text);max-height:none;white-space:pre-wrap">${preview.replace(/<(?!\/?(b|i|a|code)\b)[^>]*>/g, '').replace(/<a /g, '<a target="_blank" rel="noopener" ')}</div></div>`;
-  } catch (e) { $('bOut').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+    const { preview } = await api('/bot?what=' + b.dataset.pv);
+    $('bOut').innerHTML = `<div class="sugg" style="cursor:auto"><div style="color:var(--text);max-height:none;white-space:pre-wrap">${tgHtml(preview)}</div></div>`;
+  } catch (err) { $('bOut').innerHTML = `<div class="err">${esc(err.message)}</div>`; }
+};
+$('bSpotNow').onclick = async () => {
+  if (!confirm('De peptide van de week nu in je groep plaatsen?')) return;
+  try { await api('/bot/spotlight', { method: 'POST' }); toast('✅ Geplaatst'); } catch (e) { toast(e.message); }
 };
 
 async function load() {
