@@ -77,8 +77,8 @@ module.exports = function createPriceWatch({ get, readLimited, decodeEntities, s
   // ---------- Peptiden herkennen ----------
   const PEPTIDES = [
     ['BPC-157', /bpc[\s-]?157/i], ['TB-500', /tb[\s-]?500|thymosin[\s-]?beta|\btb[\s-]?4\b/i],
-    ['Semaglutide', /semaglutide|\bsema\b|glp[\s-]?1[\s-]?s(ema)?\b|ozempic|wegovy/i], ['Tirzepatide', /tirzepatide|\btirz(e|ep)?\b|glp[\s-]?2[\s-]?(t|tz|trz|tirz)?\b|\b(tzp|trz)\b|mounjaro|zepbound/i],
-    ['Retatrutide', /retatrutide|\breta\b|glp[\s-]?3[\s-]?(r|rt|ret|reta)?\b|\brtt\b|^\s*rt\b(?![\s-]?pcr)/i], ['Cagrilintide', /cagrilintide|\bcagri\b/i], ['Survodutide', /survodutide/i],
+    ['Semaglutide', /semaglutide|\bsema\b|glp[\s-]?1[\s-]?s(ema)?\b|ozempic|wegovy/i], ['Tirzepatide', /tirzepatide|\btirz(e|ep)?\b|glp[\s-]?2[\s-]?(t|tz|trz|tirz)?\b|\b(tzp|trz)\b|mounjaro|zepbound|\bbig[\s-]?t\b/i],
+    ['Retatrutide', /retatrutide|\breta\b|glp[\s-]?3[\s-]?(r|rt|ret|reta)?\b|\brtt\b|^\s*rt\b(?![\s-]?pcr)|\bbig[\s-]?r\b/i], ['Cagrilintide', /cagrilintide|\bcagri\b/i], ['Eloralintide', /eloralintide/i], ['ARA-290', /ara[\s-]?290|cibinetide/i], ['Survodutide', /survodutide/i],
     ['Mazdutide', /mazdutide/i], ['Liraglutide', /liraglutide/i], ['Ipamorelin', /ipamorelin/i], ['CJC-1295', /cjc[\s-]?1295/i],
     ['Sermorelin', /sermorelin/i], ['Tesamorelin', /tesamorelin/i], ['GHRP-2', /ghrp[\s-]?2/i], ['GHRP-6', /ghrp[\s-]?6/i], ['Hexarelin', /hexarelin/i],
     ['GHK-Cu', /ghk[\s-]?cu|copper[\s-]?peptide/i], ['AHK-Cu', /ahk[\s-]?cu/i], ['MOTS-c', /mots[\s-]?c/i], ['SS-31', /ss[\s-]?31|elamipretide/i],
@@ -95,9 +95,13 @@ module.exports = function createPriceWatch({ get, readLimited, decodeEntities, s
   // Alleen als de hele productnaam uit die letter (en eventueel GLP en een dosis) bestaat, om vergissingen te voorkomen.
   const LETTERS = { r: 'Retatrutide', t: 'Tirzepatide', s: 'Semaglutide' };
   const LETTER_RE = /^\s*(?:glp[\s-]?\d?[\s-]*)?\(?([rts])\)?[\s-]*(?:\d+(?:[.,]\d+)?\s?(?:mg|mcg)?)?(?:\s*(?:x|×)\s*\d+)?\s*(?:vial|flesje|flacon)?s?\s*$/i;
+  // Bekende mengsels met een eigen naam.
+  const BLENDS = [[/\bklow\b/i, ['GHK-Cu', 'KPV', 'BPC-157', 'TB-500']], [/\bglow\b/i, ['GHK-Cu', 'BPC-157', 'TB-500']]];
   function identify(text) {
     const lm = LETTER_RE.exec(String(text || '').split(/\s[-–|]\s|,/)[0]);
     if (lm) return [LETTERS[lm[1].toLowerCase()]];
+    const blend = BLENDS.find(([re]) => re.test(text));
+    if (blend) return blend[1];
     const found = PEPTIDES.filter(([, re]) => re.test(text)).map(([n]) => n);
     return found.filter(n => !(n === 'Melanotan I' && found.includes('Melanotan II')));
   }
@@ -716,7 +720,7 @@ module.exports = function createPriceWatch({ get, readLimited, decodeEntities, s
   // Leert Ghost nieuwe namen (bijv. "GLP-2 TZ" = Tirzepatide), dan worden de opgeslagen producten
   // bij het starten meteen opnieuw herkend. Zonder te scannen en zonder dat je iets hoeft te doen.
   (function reidentify() {
-    const version = crypto.createHash('sha1').update(PEPTIDES.map(([n, re]) => n + re.source).join('|') + LETTER_RE.source).digest('hex').slice(0, 12);
+    const version = crypto.createHash('sha1').update(PEPTIDES.map(([n, re]) => n + re.source).join('|') + LETTER_RE.source + BLENDS.map(([re]) => re.source).join()).digest('hex').slice(0, 12);
     if (settings.idVersion === version) return;
     let changed = 0;
     for (const shop of shops) {

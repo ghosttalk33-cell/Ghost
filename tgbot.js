@@ -58,7 +58,10 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const dose = o.dose || o.variant || '';
     const per = o.perMg ? ` · ${money(o.perMg, cur())}/mg` : '';
     const stock = o.inStock === false ? ' · <i>uitverkocht</i>' : '';
-    return `• <a href="${esc(o.url)}">${esc(o.peptide || o.name)}${dose ? ' ' + esc(dose) : ''}</a>: <b>${esc(price(o))}</b>${per}${stock}`;
+    // Heet het product in de shop anders (bijv. "Big T"), dan die naam erbij: "Big T (Tirzepatide)".
+    const shopName = String(o.name || '').replace(/\s*\d+(?:[.,]\d+)?\s?(mg|mcg|ml|iu)\b.*$/i, '').trim();
+    const label = o.peptide && shopName && o.peptides && o.peptides.length === 1 && !norm(shopName).includes(norm(o.peptide)) ? `${shopName} (${o.peptide})` : (o.peptide || o.name);
+    return `• <a href="${esc(o.url)}">${esc(label)}${dose ? ' ' + esc(dose) : ''}</a>: <b>${esc(price(o))}</b>${per}${stock}`;
   };
   const shopLink = shop => `\n\n🛒 <a href="${esc(shop.url)}">${esc(host(shop.url))}</a>`;
   const noPrices = want => `De prijzen van ${esc(want)} zijn nu even niet beschikbaar. Probeer het later nog eens.`;
@@ -101,8 +104,20 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
       if (better(o, best.get(o.peptide))) best.set(o.peptide, o);
     }
     const rows = [...best.values()].sort((a, b) => a.peptide.localeCompare(b.peptide)).slice(0, 30);
-    if (!rows.length) return noPrices(want);
-    return `🔥 <b>Prijzen bij ${esc(host(shop.url))}</b>\n<i>Per peptide de voordeligste verpakking</i>\n\n${rows.map(line).join('\n')}\n\nZoek een peptide met /prijs, bijvoorbeeld <code>/prijs bpc</code>${shopLink(shop)}`;
+    // Mengsels (Glow, Klow, Wolverine, CJC + Ipamorelin …): per product de voordeligste verpakking.
+    const blends = new Map();
+    for (const o of list) {
+      if (!(o.peptides && o.peptides.length > 1)) continue;
+      const k = norm(o.name);
+      const b = blends.get(k);
+      if (!b || better(o, b) || (!o.perMg && (o.priceBase ?? o.price) < (b.priceBase ?? b.price))) blends.set(k, o);
+    }
+    const blendRows = [...blends.values()].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 15)
+      .map(o => line({ ...o, peptide: o.name.replace(/\s*\d+(?:[.,]\d+)?\s?mg.*$/i, '') || o.name }) + ` <i>(${esc(o.peptides.join(' + '))})</i>`);
+    if (!rows.length && !blendRows.length) return noPrices(want);
+    return `🔥 <b>Prijzen bij ${esc(host(shop.url))}</b>\n<i>Per peptide de voordeligste verpakking</i>\n\n${rows.map(line).join('\n')}` +
+      (blendRows.length ? `\n\n🧪 <b>Combinaties</b>\n${blendRows.join('\n')}` : '') +
+      `\n\nZoek een peptide met /prijs, bijvoorbeeld <code>/prijs bpc</code>${shopLink(shop)}`;
   }
 
   function cmdPrice(q) {
