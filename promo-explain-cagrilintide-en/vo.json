@@ -1,0 +1,475 @@
+{
+ "lines": [
+  {
+   "t0": 0.45,
+   "dur": 2.27,
+   "text": "What does cagrilintide actually do?",
+   "words": [
+    {
+     "w": "What",
+     "t": 0.45
+    },
+    {
+     "w": "does",
+     "t": 0.746
+    },
+    {
+     "w": "cagrilintide",
+     "t": 1.043
+    },
+    {
+     "w": "actually",
+     "t": 1.77
+    },
+    {
+     "w": "do?",
+     "t": 2.281
+    }
+   ]
+  },
+  {
+   "t0": 3.04,
+   "dur": 5.71,
+   "text": "It's a synthetic version of amylin, a hormone your pancreas releases together with insulin.",
+   "words": [
+    {
+     "w": "It's",
+     "t": 3.04
+    },
+    {
+     "w": "a",
+     "t": 3.35
+    },
+    {
+     "w": "synthetic",
+     "t": 3.49
+    },
+    {
+     "w": "version",
+     "t": 4.081
+    },
+    {
+     "w": "of",
+     "t": 4.56
+    },
+    {
+     "w": "amylin,",
+     "t": 4.757
+    },
+    {
+     "w": "a",
+     "t": 5.179
+    },
+    {
+     "w": "hormone",
+     "t": 5.32
+    },
+    {
+     "w": "your",
+     "t": 5.798
+    },
+    {
+     "w": "pancreas",
+     "t": 6.108
+    },
+    {
+     "w": "releases",
+     "t": 6.642
+    },
+    {
+     "w": "together",
+     "t": 7.177
+    },
+    {
+     "w": "with",
+     "t": 7.712
+    },
+    {
+     "w": "insulin.",
+     "t": 8.022
+    }
+   ]
+  },
+  {
+   "t0": 9.07,
+   "dur": 5.45,
+   "text": "Amylin tells your brain: I'm full. And it slows down how fast your stomach empties.",
+   "words": [
+    {
+     "w": "Amylin",
+     "t": 9.07
+    },
+    {
+     "w": "tells",
+     "t": 9.511
+    },
+    {
+     "w": "your",
+     "t": 9.893
+    },
+    {
+     "w": "brain:",
+     "t": 10.216
+    },
+    {
+     "w": "I'm",
+     "t": 10.598
+    },
+    {
+     "w": "full.",
+     "t": 10.862
+    },
+    {
+     "w": "And",
+     "t": 11.185
+    },
+    {
+     "w": "it",
+     "t": 11.45
+    },
+    {
+     "w": "slows",
+     "t": 11.655
+    },
+    {
+     "w": "down",
+     "t": 12.037
+    },
+    {
+     "w": "how",
+     "t": 12.36
+    },
+    {
+     "w": "fast",
+     "t": 12.625
+    },
+    {
+     "w": "your",
+     "t": 12.948
+    },
+    {
+     "w": "stomach",
+     "t": 13.271
+    },
+    {
+     "w": "empties.",
+     "t": 13.771
+    }
+   ]
+  },
+  {
+   "t0": 14.84,
+   "dur": 3.68,
+   "text": "Cagrilintide stays active in the body for about a week.",
+   "words": [
+    {
+     "w": "Cagrilintide",
+     "t": 15.48
+    },
+    {
+     "w": "stays",
+     "t": 16.11
+    },
+    {
+     "w": "active",
+     "t": 16.413
+    },
+    {
+     "w": "in",
+     "t": 16.763
+    },
+    {
+     "w": "the",
+     "t": 16.927
+    },
+    {
+     "w": "body",
+     "t": 17.137
+    },
+    {
+     "w": "for",
+     "t": 17.393
+    },
+    {
+     "w": "about",
+     "t": 17.603
+    },
+    {
+     "w": "a",
+     "t": 17.907
+    },
+    {
+     "w": "week.",
+     "t": 18.023
+    }
+   ]
+  },
+  {
+   "t0": 18.84,
+   "dur": 6.87,
+   "text": "In a large study, people lost almost 12% of their body weight on average, over 68 weeks.",
+   "words": [
+    {
+     "w": "In",
+     "t": 18.84
+    },
+    {
+     "w": "a",
+     "t": 19.085
+    },
+    {
+     "w": "large",
+     "t": 19.26
+    },
+    {
+     "w": "study,",
+     "t": 19.716
+    },
+    {
+     "w": "people",
+     "t": 20.171
+    },
+    {
+     "w": "lost",
+     "t": 20.696
+    },
+    {
+     "w": "almost",
+     "t": 21.082
+    },
+    {
+     "w": "12%",
+     "t": 21.607
+    },
+    {
+     "w": "of",
+     "t": 21.922
+    },
+    {
+     "w": "their",
+     "t": 22.168
+    },
+    {
+     "w": "body",
+     "t": 22.623
+    },
+    {
+     "w": "weight",
+     "t": 23.008
+    },
+    {
+     "w": "on",
+     "t": 23.534
+    },
+    {
+     "w": "average,",
+     "t": 23.779
+    },
+    {
+     "w": "over",
+     "t": 24.374
+    },
+    {
+     "w": "68",
+     "t": 24.759
+    },
+    {
+     "w": "weeks.",
+     "t": 25.005
+    }
+   ]
+  },
+  {
+   "t0": 26.03,
+   "dur": 5.52,
+   "text": "Combined with semaglutide, as CagriSema, that was almost 23%.",
+   "words": [
+    {
+     "w": "Combined",
+     "t": 26.03
+    },
+    {
+     "w": "with",
+     "t": 26.835
+    },
+    {
+     "w": "semaglutide,",
+     "t": 27.301
+    },
+    {
+     "w": "as",
+     "t": 28.36
+    },
+    {
+     "w": "CagriSema,",
+     "t": 28.656
+    },
+    {
+     "w": "that",
+     "t": 29.546
+    },
+    {
+     "w": "was",
+     "t": 30.012
+    },
+    {
+     "w": "almost",
+     "t": 30.393
+    },
+    {
+     "w": "23%.",
+     "t": 31.029
+    }
+   ]
+  },
+  {
+   "t0": 31.87,
+   "dur": 4.23,
+   "text": "The most reported side effects: nausea, vomiting and diarrhea.",
+   "words": [
+    {
+     "w": "The",
+     "t": 31.87
+    },
+    {
+     "w": "most",
+     "t": 32.148
+    },
+    {
+     "w": "reported",
+     "t": 32.487
+    },
+    {
+     "w": "side",
+     "t": 33.073
+    },
+    {
+     "w": "effects:",
+     "t": 33.413
+    },
+    {
+     "w": "nausea,",
+     "t": 33.937
+    },
+    {
+     "w": "vomiting",
+     "t": 34.4
+    },
+    {
+     "w": "and",
+     "t": 34.986
+    },
+    {
+     "w": "diarrhea.",
+     "t": 35.264
+    }
+   ]
+  },
+  {
+   "t0": 36.42,
+   "dur": 5.64,
+   "text": "It's not approved yet. The FDA is expected to decide by the end of 2026.",
+   "words": [
+    {
+     "w": "It's",
+     "t": 36.42
+    },
+    {
+     "w": "not",
+     "t": 36.808
+    },
+    {
+     "w": "approved",
+     "t": 37.126
+    },
+    {
+     "w": "yet.",
+     "t": 37.796
+    },
+    {
+     "w": "The",
+     "t": 38.114
+    },
+    {
+     "w": "FDA",
+     "t": 38.431
+    },
+    {
+     "w": "is",
+     "t": 38.749
+    },
+    {
+     "w": "expected",
+     "t": 38.996
+    },
+    {
+     "w": "to",
+     "t": 39.666
+    },
+    {
+     "w": "decide",
+     "t": 39.913
+    },
+    {
+     "w": "by",
+     "t": 40.443
+    },
+    {
+     "w": "the",
+     "t": 40.69
+    },
+    {
+     "w": "end",
+     "t": 41.007
+    },
+    {
+     "w": "of",
+     "t": 41.325
+    },
+    {
+     "w": "2026.",
+     "t": 41.572
+    }
+   ]
+  },
+  {
+   "t0": 42.38,
+   "dur": 3.53,
+   "text": "This is not medical advice. Save this video.",
+   "words": [
+    {
+     "w": "This",
+     "t": 42.38
+    },
+    {
+     "w": "is",
+     "t": 42.764
+    },
+    {
+     "w": "not",
+     "t": 43.008
+    },
+    {
+     "w": "medical",
+     "t": 43.322
+    },
+    {
+     "w": "advice.",
+     "t": 43.915
+    },
+    {
+     "w": "Save",
+     "t": 44.439
+    },
+    {
+     "w": "this",
+     "t": 44.823
+    },
+    {
+     "w": "video.",
+     "t": 45.206
+    }
+   ]
+  }
+ ]
+}
