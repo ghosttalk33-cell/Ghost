@@ -308,6 +308,7 @@
         <div class="field grow">💰 Deal<input type="time" id="bXDeal"></div>
       </div>
       <small class="muted">Laat een tijd leeg om dat bericht over te slaan.</small>
+      <label class="check"><input type="checkbox" id="bXGroup"> <span>✈️ Het weetje, de deal en prijsdalingen ook automatisch in je Telegram-groep plaatsen</span></label>
       <label class="check"><input type="checkbox" id="bXDrops"> <span>📉 Ook meteen een X-bericht bij een prijsdaling bij je shop</span></label>
       <div class="row" style="margin-top:8px"><button class="secondary small" id="bXNow">𝕏 Stuur me nu de berichten van vandaag</button></div>
 
@@ -646,7 +647,7 @@ function botBody() {
     rules: { text: $('bRules').value }, discount: { text: $('bDiscount').value }, alarms: { enabled: $('bAlarm').checked },
     spotlight: { enabled: $('bSpot').checked, day: $('bSpotDay').value, time: $('bSpotTime').value },
     summary: { enabled: $('bSum').checked, time: $('bSumTime').value },
-    xdrafts: { enabled: $('bX').checked, news: $('bXNews').value, tip: $('bXTip').value, deal: $('bXDeal').value, drops: $('bXDrops').checked },
+    xdrafts: { enabled: $('bX').checked, news: $('bXNews').value, tip: $('bXTip').value, deal: $('bXDeal').value, drops: $('bXDrops').checked, group: $('bXGroup').checked },
   } };
 }
 let botFilled = false;
@@ -662,7 +663,7 @@ async function refreshBot() {
     $('bRules').value = st.rules?.text || ''; $('bWords').value = st.antispam?.words || '';
     $('bFlood').checked = st.flood?.enabled; $('bFloodN').value = st.flood?.messages || 6; $('bFloodS').value = st.flood?.seconds || 10; $('bFloodM').value = st.flood?.muteMinutes || 10;
     $('bSpot').checked = st.spotlight?.enabled; $('bSpotDay').value = String(st.spotlight?.day ?? 1); $('bSpotTime').value = st.spotlight?.time || '12:00';
-    $('bX').checked = st.xdrafts?.enabled; $('bXNews').value = st.xdrafts?.news || ''; $('bXTip').value = st.xdrafts?.tip || ''; $('bXDeal').value = st.xdrafts?.deal || ''; $('bXDrops').checked = st.xdrafts?.drops;
+    $('bX').checked = st.xdrafts?.enabled; $('bXNews').value = st.xdrafts?.news || ''; $('bXTip').value = st.xdrafts?.tip || ''; $('bXDeal').value = st.xdrafts?.deal || ''; $('bXDrops').checked = st.xdrafts?.drops; $('bXGroup').checked = st.xdrafts?.group;
     $('bPin').checked = st.pinNews; $('bSum').checked = st.summary?.enabled; $('bSumTime').value = st.summary?.time || '21:00';
   }
   try {

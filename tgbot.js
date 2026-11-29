@@ -651,11 +651,19 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
       reply_markup: { inline_keyboard: [[{ text: '𝕏 Plaatsen op X', url }]] } });
     return true;
   }
-  async function makeX(kind) {
+  // Hetzelfde bericht ook in de groep zetten (het nieuws gaat daar al apart naartoe).
+  async function toGroup(text) {
+    if (!text || !(st().xdrafts || {}).group) return;
+    text = text.replace(/\n\n💬 Vragen\? Praat mee in onze groep: \S+/, ''); // in de groep zelf overbodig
+    const html = esc(text).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>');
+    for (const c of getSettings().telegram.chats || []) await tg('sendMessage', { chat_id: c, text: html, parse_mode: 'HTML', disable_web_page_preview: false }).catch(e => { status.error = e.message; });
+  }
+  async function makeX(kind, { group = true } = {}) {
     if (kind === 'news') return sendXDraft('news', await xNews());
-    if (kind === 'tip') return sendXDraft('tip', xTip());
-    if (kind === 'deal') return sendXDraft('deal', xDeal());
-    return false;
+    const text = kind === 'tip' ? xTip() : kind === 'deal' ? xDeal() : '';
+    if (!text) return false;
+    if (group) await toGroup(text);
+    return st().adminId ? sendXDraft(kind, text) : true;
   }
   // Zet social.js na het nieuws in de groep, zodat de X-versie hetzelfde nieuws gebruikt.
   function setNews(items) { D.lastNews = { day: nl().day, items: (items || []).slice(0, 10) }; save(); }
@@ -781,7 +789,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
         await postSpotlight();
       }
       const xd = s.xdrafts || {};
-      if (xd.enabled && s.adminId) {
+      if (xd.enabled && (s.adminId || xd.group)) {
         D.xLast ||= {};
         for (const kind of ['news', 'tip', 'deal']) {
           if (!xd[kind] || D.xLast[kind] === t.day || !past(t, xd[kind])) continue;
@@ -790,7 +798,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
         }
         if (xd.drops && Date.now() - (D.xDropCheck || 0) > 10 * 60e3) {
           D.xDropCheck = Date.now();
-          for (const text of xDrops()) await sendXDraft('drop', text).catch(() => {});
+          for (const text of xDrops()) { await toGroup(text); await sendXDraft('drop', text).catch(() => {}); }
         }
       }
       const su = s.summary || {};
@@ -871,7 +879,8 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
 
   return {
     sync, restart, info, chats: () => status.chats, postSpotlight, pinHelp, setNews,
-    sendXNow: async () => { let n = 0; for (const k of ['news', 'tip', 'deal']) if (await makeX(k).catch(() => false)) n++; return n; },
+    // "Nu sturen" in de Poster: alleen naar jou, niet ook in de groep.
+    sendXNow: async () => { let n = 0; for (const k of ['news', 'tip', 'deal']) if (await makeX(k, { group: false }).catch(() => false)) n++; return n; },
     preview: { deals: cmdDeals, price: cmdPrice, list: cmdList, info: cmdInfo, calc: cmdCalc, coa: cmdCoa, spotlight: () => { const i = D.spotIdx; const t = spotlightText(); D.spotIdx = i; save(); return t; }, stats: statsText, help, pinhelp: pinHelpText, adminhelp: adminHelp },
   };
 };

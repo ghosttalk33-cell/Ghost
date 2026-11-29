@@ -41,7 +41,7 @@ module.exports = function createSocial({ dir }) {
       alarms: { enabled: true },
       spotlight: { enabled: true, day: 1, time: '12:00' },
       summary: { enabled: true, time: '21:00' },
-      xdrafts: { enabled: true, news: '09:30', tip: '14:00', deal: '19:00', drops: true },
+      xdrafts: { enabled: true, group: true, news: '09:30', tip: '14:00', deal: '19:00', drops: true },
       adminId: 0, adminName: '', adminCode: '',
     },
   };
@@ -483,7 +483,7 @@ module.exports = function createSocial({ dir }) {
           if (a.flood) { o.flood.enabled = !!a.flood.enabled; o.flood.messages = Math.min(50, Math.max(2, +a.flood.messages || 6)); o.flood.seconds = Math.min(120, Math.max(2, +a.flood.seconds || 10)); o.flood.muteMinutes = Math.min(10080, Math.max(1, +a.flood.muteMinutes || 10)); }
           if (a.spotlight) { o.spotlight.enabled = !!a.spotlight.enabled; o.spotlight.day = Math.min(6, Math.max(0, +a.spotlight.day || 0)); if (/^\d{1,2}:\d{2}$/.test(a.spotlight.time)) o.spotlight.time = a.spotlight.time; }
           if (a.xdrafts) {
-            const x = o.xdrafts; x.enabled = !!a.xdrafts.enabled; x.drops = !!a.xdrafts.drops;
+            const x = o.xdrafts; x.enabled = !!a.xdrafts.enabled; x.drops = !!a.xdrafts.drops; if ('group' in a.xdrafts) x.group = !!a.xdrafts.group;
             for (const k of ['news', 'tip', 'deal']) if (k in a.xdrafts) x[k] = /^\d{1,2}:\d{2}$/.test(a.xdrafts[k]) ? a.xdrafts[k] : '';
           }
           if (a.summary) { o.summary.enabled = !!a.summary.enabled; if (/^\d{1,2}:\d{2}$/.test(a.summary.time)) o.summary.time = a.summary.time; }
