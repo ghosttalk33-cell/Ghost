@@ -152,6 +152,22 @@
   <!-- Automatisch -->
   <section class="panel" id="p-auto">
     <div class="card">
+      <h3>🧬 Dagelijks peptide-nieuws</h3>
+      <small class="muted">Elke dag het nieuwste nieuws over peptides: nieuwe studies, goedkeuringen, retatrutide, tirzepatide, GLP-1, BPC-157 en meer. Uit Google News en Bing News, nooit twee keer hetzelfde.</small>
+      <div><label class="check"><input type="checkbox" id="nOn"> Aan</label><label class="check"><input type="checkbox" id="nTr" checked> Koppen vertalen naar Nederlands</label></div>
+      <div class="row">
+        <div class="field grow">Tijd (Nederlandse tijd)<input type="time" id="nTime" value="09:00"></div>
+        <div class="field grow">Aantal berichten<input type="number" id="nCount" min="1" max="10" value="5"></div>
+      </div>
+      <div><label class="check"><input type="checkbox" id="nTg" checked> ✈️ Telegram</label><label class="check"><input type="checkbox" id="nX"> 𝕏 X <small class="muted">(alleen met sleutels)</small></label></div>
+      <small class="muted">Zonder X-sleutels: open daarna <b>📜 Geplaatst</b> en tik op <b>📲 X</b>, dan staat het nieuws klaar in de X-app.</small>
+      <div class="row" style="margin-top:12px">
+        <button class="secondary small" id="nPreview">👀 Voorbeeld van nu</button>
+        <button class="small" id="nPostNow">🚀 Nu plaatsen</button>
+      </div>
+      <div id="nOut"></div>
+    </div>
+    <div class="card">
       <h3>🔥 Dagelijkse top-deals</h3>
       <small class="muted">Elke dag op een vast tijdstip een bericht met de goedkoopste prijs per mg van de populairste peptides.</small>
       <div><label class="check"><input type="checkbox" id="dOn"> Aan</label></div>
@@ -352,7 +368,7 @@ function postHtml(p) {
     <div class="txt">${esc(p.text)}</div>${p.textX ? `<details><summary>Tekst voor X</summary><div class="txt">${esc(p.textX)}</div></details>` : ''}${img}
     <div class="meta">${when} ${st} ${p.source && p.source !== 'handmatig' ? `<span class="b info">🤖 ${esc(p.source.replace('auto: ', ''))}</span>` : ''}</div>
     <div class="meta">${resultHtml(p)}</div>
-    <div class="row" style="margin-top:8px">${now}${retry}<button class="secondary small" data-copy="${p.id}">📋 Kopiëren</button><button class="danger small" data-del="${p.id}">🗑️</button></div>
+    <div class="row" style="margin-top:8px">${now}${retry}<button class="secondary small" data-x="${p.id}">📲 X</button><button class="secondary small" data-copy="${p.id}">📋 Kopiëren</button><button class="danger small" data-del="${p.id}">🗑️</button></div>
   </div>`;
 }
 function renderPosts() {
@@ -380,6 +396,41 @@ document.addEventListener('click', async e => {
     await load();
   } catch (err) { toast(err.message); await load(); }
 });
+
+// ---------- 📲 X: bericht openen in de X-app ----------
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-x]'); if (!b) return;
+  const p = S.posts.find(x => x.id === b.dataset.x); if (!p) return;
+  window.open('https://x.com/intent/post?text=' + encodeURIComponent(withFooter(p.textX || p.text)), '_blank');
+});
+
+// ---------- Nieuws ----------
+async function saveAutoQuiet() { return saveSettings(autoBody()); }
+['nOn', 'nTr', 'nTime', 'nCount', 'nTg', 'nX'].forEach(id => $(id).addEventListener('change', async () => {
+  if (await saveAutoQuiet()) toast(id === 'nOn' ? ($('nOn').checked ? `✅ Nieuws staat aan: elke dag om ${$('nTime').value}` : 'Nieuws staat uit') : '✅ Opgeslagen');
+}));
+$('nPreview').onclick = async () => {
+  await saveAutoQuiet();
+  $('nOut').innerHTML = '<div class="muted" style="margin-top:8px">Nieuws ophalen… (kan 10 seconden duren)</div>';
+  try {
+    const r = await api('/news');
+    $('nOut').innerHTML = r.items.length ? '<h4>Zo ziet het bericht eruit</h4>' + r.items.map(i => `<div class="sugg" style="cursor:auto"><b>${esc(i.source)}</b> <small class="muted">${i.date ? new Date(i.date).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</small><div style="color:var(--text)"><a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.titleNl || i.title)}</a></div>${i.titleNl && i.titleNl !== i.title ? `<div>${esc(i.title)}</div>` : ''}</div>`).join('')
+      : '<div class="muted" style="margin-top:8px">Geen nieuwe berichten gevonden. Alles van de laatste dagen is al geplaatst.</div>';
+  } catch (e) { $('nOut').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+};
+$('nPostNow').onclick = async () => {
+  const targets = [$('nX').checked && 'x', $('nTg').checked && 'telegram'].filter(Boolean);
+  if (!targets.length) return toast('Kies Telegram en/of X');
+  if (!confirm('Het nieuws nu plaatsen' + (targets.includes('telegram') ? ' in je Telegram-groep' : '') + '?')) return;
+  $('nPostNow').disabled = true; $('nOut').innerHTML = '<div class="muted" style="margin-top:8px">Nieuws ophalen en plaatsen…</div>';
+  try {
+    await saveAutoQuiet();
+    const { post } = await api('/news/post', { method: 'POST', body: { targets } });
+    $('nOut').innerHTML = '<div style="margin-top:8px">' + resultHtml(post) + '</div>';
+    await load();
+  } catch (e) { $('nOut').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  $('nPostNow').disabled = false;
+};
 
 // ---------- Voorstellen ----------
 $('loadSugg').onclick = async () => {
@@ -418,6 +469,8 @@ function renderSettings() {
   // X nog niet gekoppeld: standaard niet via de server naar X sturen (gebruik dan de knop "Open in X-app").
   if (!st.x.ready && $('tX').checked) { $('tX').checked = false; platLabels(); counters(); }
   const a = st.auto;
+  if (a.news) { $('nOn').checked = a.news.enabled; $('nTime').value = a.news.time; $('nCount').value = a.news.count; $('nTr').checked = a.news.translate !== false;
+    $('nTg').checked = a.news.targets.includes('telegram'); $('nX').checked = a.news.targets.includes('x'); }
   $('dOn').checked = a.daily.enabled; $('dTime').value = a.daily.time; $('dRegion').value = a.daily.region; $('dCount').value = a.daily.count;
   $('dX').checked = a.daily.targets.includes('x'); $('dTg').checked = a.daily.targets.includes('telegram');
   $('rOn').checked = a.drops.enabled; $('rRegion').value = a.drops.region; $('rPct').value = a.drops.minPct;
@@ -470,13 +523,14 @@ $('tgFound').onclick = e => {
   if (!list.includes(el.dataset.chat)) list.push(el.dataset.chat);
   $('tgChats').value = list.join('\n'); toast('Toegevoegd. Klik op Opslaan en testen.');
 };
-$('saveAuto').onclick = async () => {
-  const ok = await saveSettings({ footer: $('footer').value, auto: {
+function autoBody() {
+  return { footer: $('footer').value, auto: {
     daily: { enabled: $('dOn').checked, time: $('dTime').value, region: $('dRegion').value, count: $('dCount').value, targets: [$('dX').checked && 'x', $('dTg').checked && 'telegram'].filter(Boolean) },
+    news: { enabled: $('nOn').checked, time: $('nTime').value, count: $('nCount').value, translate: $('nTr').checked, targets: [$('nX').checked && 'x', $('nTg').checked && 'telegram'].filter(Boolean) },
     drops: { enabled: $('rOn').checked, region: $('rRegion').value, minPct: $('rPct').value, targets: [$('rX').checked && 'x', $('rTg').checked && 'telegram'].filter(Boolean) },
-  } });
-  if (ok) toast('✅ Opgeslagen');
-};
+  } };
+}
+$('saveAuto').onclick = async () => { if (await saveSettings(autoBody())) toast('✅ Opgeslagen'); };
 
 // ---------- Laden ----------
 async function load() {

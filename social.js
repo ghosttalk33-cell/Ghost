@@ -23,6 +23,7 @@ module.exports = function createSocial({ dir }) {
     auto: {
       daily: { enabled: false, time: '19:00', region: 'nl', count: 5, targets: ['x', 'telegram'], last: '' },
       drops: { enabled: false, region: 'nl', minPct: 15, targets: ['telegram'], lastSeen: 0 },
+      news: { enabled: false, time: '09:00', count: 5, translate: true, targets: ['telegram'], last: '' },
     },
     footer: '',
   };
@@ -31,6 +32,7 @@ module.exports = function createSocial({ dir }) {
     for (const k of Object.keys(b || {})) out[k] = a[k] && typeof a[k] === 'object' && !Array.isArray(a[k]) ? merge(a[k], b[k]) : b[k];
     return out;
   };
+  const news = require('./news')({ dir });
   let settings = merge(DEFAULTS, load('settings.json', {}));
   let posts = load('posts.json', []);
   const saveSettings = () => save('settings.json', settings);
@@ -123,11 +125,14 @@ module.exports = function createSocial({ dir }) {
     const id = String(m.chat ? m.chat.id : chat);
     return id.startsWith('-100') ? `https://t.me/c/${id.slice(4)}/${m.message_id}` : '';
   };
-  async function tgPost(chat, text, media) {
+  async function tgPost(chat, text, media, html) {
     let m;
+    const mode = html ? { parse_mode: 'HTML' } : {};
+    if (html) text = html;
     if (media && text.length <= 1024) {
       const fd = new FormData();
       fd.append('chat_id', chat); fd.append('caption', text);
+      if (html) fd.append('parse_mode', 'HTML');
       fd.append('photo', new Blob([fs.readFileSync(path.join(MEDIA, media.file))], { type: media.type }), media.file);
       m = await tg('sendPhoto', fd);
     } else {
@@ -137,7 +142,7 @@ module.exports = function createSocial({ dir }) {
         fd.append('photo', new Blob([fs.readFileSync(path.join(MEDIA, media.file))], { type: media.type }), media.file);
         await tg('sendPhoto', fd);
       }
-      m = await tg('sendMessage', { chat_id: chat, text, disable_web_page_preview: false });
+      m = await tg('sendMessage', { chat_id: chat, text, ...mode, disable_web_page_preview: !!html });
     }
     return { id: m.message_id, url: tgLink(chat, m) };
   }
@@ -157,6 +162,8 @@ module.exports = function createSocial({ dir }) {
 
   // ---------- Plaatsen ----------
   const withFooter = t => settings.footer && !t.includes(settings.footer.trim()) ? `${t}\n\n${settings.footer.trim()}` : t;
+  const escHtml = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const withFooterHtml = h => settings.footer ? `${h}\n\n${escHtml(settings.footer.trim())}` : h;
   async function publish(post) {
     post.status = 'sending'; savePosts();
     post.results = post.results || {};
@@ -179,7 +186,7 @@ module.exports = function createSocial({ dir }) {
         const per = (post.results.telegram && post.results.telegram.chats) || {};
         for (const c of chats) {
           if (per[c] && per[c].ok) continue;
-          try { per[c] = { ok: true, ...(await tgPost(c, text, post.media)) }; } catch (e) { per[c] = { ok: false, error: e.message }; }
+          try { per[c] = { ok: true, ...(await tgPost(c, text, post.media, post.html ? withFooterHtml(post.html) : '')) }; } catch (e) { per[c] = { ok: false, error: e.message }; }
         }
         const vals = Object.values(per);
         const bad = vals.filter(v => !v.ok);
@@ -205,7 +212,7 @@ module.exports = function createSocial({ dir }) {
     return { file: name, type: m[1] };
   }
 
-  function newPost({ text, textX, targets, chats, scheduleAt, media, source }) {
+  function newPost({ text, textX, html, targets, chats, scheduleAt, media, source }) {
     text = String(text || '').trim();
     if (!text) throw new Error('Tekst is leeg');
     targets = [].concat(targets || []).filter(t => ['x', 'telegram'].includes(t));
@@ -213,7 +220,7 @@ module.exports = function createSocial({ dir }) {
     const post = {
       id: crypto.randomBytes(6).toString('hex'), created: Date.now(), text, textX: String(textX || '').trim(), targets,
       chats: [].concat(chats || []).filter(Boolean), scheduleAt: scheduleAt ? Number(scheduleAt) : 0,
-      media: media || null, source: source || 'handmatig', status: 'scheduled', results: {},
+      media: media || null, html: html || '', source: source || 'handmatig', status: 'scheduled', results: {},
     };
     posts.unshift(post); savePosts();
     return post;
@@ -279,6 +286,25 @@ module.exports = function createSocial({ dir }) {
   }
 
   // ---------- Planner ----------
+  // Geeft de datum van vandaag terug als het tijdstip voorbij is en er vandaag nog niets geplaatst is.
+  // Tijd volgens de klok in Nederland (of de VS-oostkust), ook als de server in UTC draait.
+  function due(a, timeZone) {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone,
+      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, x.value]));
+    const today = `${parts.year}-${parts.month}-${parts.day}`;
+    const [h, m] = String(a.time || '09:00').split(':').map(Number);
+    const hh = +parts.hour, mm = +parts.minute;
+    return a.last !== today && (hh > h || (hh === h && mm >= m)) ? today : '';
+  }
+  async function postNews(targets, source, count, tr) {
+    const items = await news.collect({ count, translate: tr });
+    if (!items.length) return null;
+    const { text, html } = news.format(items);
+    const textX = xPremium() ? '' : news.formatShort(items, t => xLength(withFooter(t)) <= 280);
+    const post = await publish(newPost({ text, textX, html, targets, source }));
+    if (post.status !== 'failed') news.markSeen(items);
+    return post;
+  }
   let busy = false;
   async function tick() {
     if (busy) return; busy = true;
@@ -288,16 +314,20 @@ module.exports = function createSocial({ dir }) {
 
       const d = settings.auto.daily;
       if (d.enabled) {
-        // Tijd volgens de klok in Nederland (of de VS-oostkust bij de US-versie), ook als de server in UTC draait.
-        const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: d.region === 'us' ? 'America/New_York' : 'Europe/Amsterdam',
-          year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, x.value]));
-        const today = `${parts.year}-${parts.month}-${parts.day}`;
-        const [h, m] = String(d.time || '19:00').split(':').map(Number);
-        const hh = +parts.hour, mm = +parts.minute;
-        if (d.last !== today && (hh > h || (hh === h && mm >= m))) {
+        const today = due(d, d.region === 'us' ? 'America/New_York' : 'Europe/Amsterdam');
+        if (today) {
           d.last = today; saveSettings();
           const text = dealsText(d.region, d.count || 5);
           if (text) await publish(newPost({ text, textX: xPremium() ? '' : dealsText(d.region, 3), targets: d.targets, source: 'auto: dagelijkse deals' }));
+        }
+      }
+      const n = settings.auto.news;
+      if (n.enabled && n.targets.length && !(n.retryAt > Date.now())) {
+        const today = due(n, 'Europe/Amsterdam');
+        if (today) {
+          n.last = today; saveSettings();
+          try { await postNews(n.targets, 'auto: peptide-nieuws', n.count || 5, n.translate !== false); }
+          catch (e) { console.error('Ghost Poster nieuws:', e.message); n.last = ''; n.retryAt = Date.now() + 15 * 60e3; saveSettings(); }
         }
       }
       const dr = settings.auto.drops;
@@ -351,6 +381,13 @@ module.exports = function createSocial({ dir }) {
             if (k === 'daily') Object.assign(settings.auto.daily, { time: /^\d{1,2}:\d{2}$/.test(a.time) ? a.time : '19:00', count: Math.min(10, Math.max(1, +a.count || 5)) });
             if (k === 'drops') { settings.auto.drops.minPct = Math.min(90, Math.max(1, +a.minPct || 15)); if (a.enabled && !wasOn) settings.auto.drops.lastSeen = 0; }
           }
+        }
+        if (b.auto && b.auto.news) {
+          const a = b.auto.news;
+          Object.assign(settings.auto.news, {
+            enabled: !!a.enabled, time: /^\d{1,2}:\d{2}$/.test(a.time) ? a.time : '09:00', count: Math.min(10, Math.max(1, +a.count || 5)),
+            translate: a.translate !== false, targets: [].concat(a.targets || []).filter(t => ['x', 'telegram'].includes(t)), retryAt: 0,
+          });
         }
         if (typeof b.footer === 'string') settings.footer = b.footer.slice(0, 200);
         saveSettings();
@@ -409,6 +446,21 @@ module.exports = function createSocial({ dir }) {
         if (err) return json(res, 404, { error: 'Niet gevonden' });
         res.writeHead(200, { 'Content-Type': 'image/' + mm[2].replace('jpg', 'jpeg'), 'Cache-Control': 'max-age=86400' }); res.end(data);
       });
+
+      if (p === '/news' && req.method === 'GET') {
+        const n = settings.auto.news;
+        const items = await news.collect({ count: n.count || 5, translate: n.translate !== false });
+        return json(res, 200, { items, ...(items.length ? news.format(items) : { text: '', html: '' }) });
+      }
+      if (p === '/news/post' && req.method === 'POST') {
+        const b = await body(req);
+        const n = settings.auto.news;
+        const targets = [].concat(b.targets || n.targets).filter(t => ['x', 'telegram'].includes(t));
+        if (!targets.length) throw new Error('Kies minstens één platform');
+        const post = await postNews(targets, 'peptide-nieuws', n.count || 5, n.translate !== false);
+        if (!post) throw new Error('Geen nieuwe berichten gevonden. Alles van de laatste dagen is al geplaatst.');
+        return json(res, 200, { post });
+      }
 
       if (p === '/suggest') {
         const region = new URL(req.url, 'http://x').searchParams.get('region') === 'us' ? 'us' : 'nl';
