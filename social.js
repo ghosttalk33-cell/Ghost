@@ -51,6 +51,12 @@ module.exports = function createSocial({ dir }) {
   };
   const news = require('./news')({ dir });
   let settings = merge(DEFAULTS, load('settings.json', {}));
+  // Eenmalig: het dagelijkse peptide-nieuws aanzetten (09:00, Telegram). Wie het daarna zelf uitzet, houdt het uit.
+  if (!settings.autoOn1) {
+    Object.assign(settings.auto.news, { enabled: true, targets: settings.auto.news.targets.length ? settings.auto.news.targets : ['telegram'] });
+    settings.autoOn1 = true;
+    save('settings.json', settings);
+  }
   let posts = load('posts.json', []);
   const saveSettings = () => save('settings.json', settings);
   const savePosts = () => save('posts.json', posts.slice(0, 1000));

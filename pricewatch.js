@@ -65,6 +65,9 @@ module.exports = function createPriceWatch({ get, readLimited, decodeEntities, s
 
   let shops = load('shops.json', []);
   let settings = Object.assign({ autoHours: 0, lastAuto: 0, autoDiscoverDays: 0, lastDiscover: 0, autoAdd: true, braveKey: '', extraQueries: [], alerts: [] }, load('settings.json', {}));
+  // Eenmalig: prijzen automatisch elke 6 uur bijwerken (NL), zodat de Telegram-bot actuele prijzen heeft.
+  // Wie het daarna zelf uitzet, houdt het uit.
+  if (region === 'nl' && !settings.autoOn1) { if (!settings.autoHours) settings.autoHours = 6; settings.autoOn1 = true; fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(file('settings.json'), JSON.stringify(settings)); }
   let discovered = load('discovered.json', []);
   let job = { running: false, queue: [], current: null, phase: '', done: 0, total: 0, log: [] };
   let rates = { EUR: 1, USD: 1.08, GBP: 0.85, CAD: 1.48, AUD: 1.65, CHF: 0.95, SEK: 11.4, NOK: 11.6, DKK: 7.46, PLN: 4.3, CZK: 25, HUF: 395, RON: 4.97 };

@@ -419,6 +419,14 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     return '';
   }
 
+  // Is deze persoon beheerder (of eigenaar) van een van de gekoppelde groepen?
+  async function isGroupAdmin(userId) {
+    for (const c of getSettings().telegram.chats || []) {
+      try { const m = await tg('getChatMember', { chat_id: c, user_id: userId }); if (['creator', 'administrator'].includes(m.status)) return true; } catch {}
+    }
+    return false;
+  }
+
   // ---------- Vastgepind helpbericht ----------
   const pinHelpText = () => {
     const s = st();
@@ -595,7 +603,14 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     let reply = '';
     const cmds = s.commands !== false;
     switch (cmd) {
-      case 'start': reply = priv && /alarm/.test(arg) ? '✅ Top, nu kan ik je een bericht sturen als je alarm afgaat.\n\n' + cmdMyAlarms(from) : help(); break;
+      case 'start':
+        reply = priv && /alarm/.test(arg) ? '✅ Top, nu kan ik je een bericht sturen als je alarm afgaat.\n\n' + cmdMyAlarms(from) : help();
+        // Nog niemand gekoppeld voor het overzicht? Een beheerder van de groep die de bot privé start, wordt automatisch gekoppeld.
+        if (priv && !s.adminId && await isGroupAdmin(from.id)) {
+          s.adminId = from.id; s.adminName = from.first_name || from.username || ''; saveSettings();
+          reply += `\n\n✅ <b>Je bent gekoppeld als beheerder.</b> Je krijgt elke dag om ${esc(s.summary?.time || '21:00')} een overzicht. Typ /stats voor het overzicht van vandaag.`;
+        }
+        break;
       case 'help': case 'hulp': reply = help(); break;
       case 'deals': case 'prijzen': if (cmds) reply = cmdDeals(); break;
       case 'prijs': case 'price': if (cmds) reply = cmdPrice(arg); break;
@@ -683,6 +698,11 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
       await tg('setMyShortDescription', { short_description: `Prijzen van ${shop}, uitleg over peptides, rekenhulp en prijsalarmen.`.slice(0, 120) }).catch(() => {});
       await tg('setMyDescription', { description: (`👋 Ik ben de bot van de groep.\n\n💰 /deals en /prijs bpc – prijzen van ${shop}\n📚 /info bpc – uitleg over een peptide\n🧮 /reken – rekenhulp\n🔬 /coa bpc – labrapport\n🔔 /alarm bpc 8 – bericht als de prijs zakt\n📦 /voorraad – bericht als iets weer leverbaar is\n\nTik op Start om te beginnen.`).slice(0, 512) }).catch(() => {});
     } catch (e) { status.error = e.message; }
+    // Eenmalig: het helpbericht vastpinnen in de groep, zodat iedereen de commando's ziet.
+    if (!D.helpPinnedOnce && (getSettings().telegram.chats || []).length) {
+      D.helpPinnedOnce = true; save();
+      pinHelp().catch(e => { status.error = 'Kan berichten niet vastpinnen: ' + e.message; });
+    }
     while (!stopFlag && id === loopId) {
       try {
         const s = getSettings();
