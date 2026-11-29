@@ -26,6 +26,9 @@ module.exports = function createSocial({ dir }) {
       news: { enabled: false, time: '09:00', count: 5, translate: true, targets: ['telegram'], last: '' },
     },
     footer: '',
+    // Onder elk bericht: wisselende link (elke keer de volgende) en hashtags.
+    promos: ['🛒 nlpeptideshop.nl', '💬 peptidepraat.nl', '🔬 itidelabs.com'], promoIdx: 0,
+    hashtags: '#peptides #peptiden', autoTags: true,
   };
   const merge = (a, b) => {
     const out = { ...a };
@@ -47,7 +50,7 @@ module.exports = function createSocial({ dir }) {
   const publicSettings = () => ({
     x: { apiKey: mask(settings.x.apiKey), apiSecret: mask(settings.x.apiSecret), accessToken: mask(settings.x.accessToken), accessSecret: mask(settings.x.accessSecret), ready: hasX(), user: settings.x.user || '', premium: xPremium(), premiumAuto: settings.x.premiumAuto || '', premiumSet: settings.x.premium ?? null, limit: xLimit() },
     telegram: { botToken: mask(settings.telegram.botToken), chats: settings.telegram.chats, ready: hasTg(), bot: settings.telegram.bot || '' },
-    auto: settings.auto, footer: settings.footer,
+    auto: settings.auto, footer: settings.footer, promos: settings.promos, promoIdx: settings.promoIdx, hashtags: settings.hashtags, autoTags: settings.autoTags,
   });
 
   // ---------- X (Twitter) ----------
@@ -161,19 +164,48 @@ module.exports = function createSocial({ dir }) {
   }
 
   // ---------- Plaatsen ----------
-  const withFooter = t => settings.footer && !t.includes(settings.footer.trim()) ? `${t}\n\n${settings.footer.trim()}` : t;
+  // ---------- Afsluiter: vaste tekst, wisselende link en hashtags ----------
+  const TAGS = [[/retatrutide/i, '#retatrutide'], [/tirzepatide|mounjaro|zepbound/i, '#tirzepatide'], [/semaglutide|ozempic|wegovy/i, '#semaglutide'],
+    [/glp-?1/i, '#GLP1'], [/bpc-?157/i, '#BPC157'], [/tb-?500/i, '#TB500'], [/ghk-?cu/i, '#GHKCu'], [/ipamorelin/i, '#ipamorelin'], [/cjc-?1295/i, '#CJC1295'],
+    [/mots-?c/i, '#MOTSc'], [/epitalon/i, '#epitalon'], [/orforglipron/i, '#orforglipron'], [/cagrilintide|cagrisema/i, '#cagrilintide'], [/\bNAD\+/, '#NAD'],
+    [/tesamorelin/i, '#tesamorelin'], [/\bFDA\b/, '#FDA']];
+  function tagsFor(text) {
+    const fixed = String(settings.hashtags || '').split(/[\s,]+/).filter(Boolean).map(t => t.startsWith('#') ? t : '#' + t);
+    const auto = settings.autoTags !== false ? TAGS.filter(([re]) => re.test(text)).map(([, t]) => t) : [];
+    const inText = new Set((text.match(/#[\p{L}\p{N}_]+/gu) || []).map(t => t.toLowerCase()));
+    const out = [];
+    for (const t of [...auto, ...fixed]) if (!inText.has(t.toLowerCase()) && !out.some(o => o.toLowerCase() === t.toLowerCase())) out.push(t);
+    return out.slice(0, 6);
+  }
+  // peek = alleen kijken (de wisselende link schuift dan niet door).
+  function makeFooter(text, peek) {
+    const parts = [];
+    if ((settings.footer || '').trim()) parts.push(settings.footer.trim());
+    const promos = settings.promos || [];
+    if (promos.length) {
+      const i = (settings.promoIdx || 0) % promos.length;
+      if (!text.includes(promos[i])) parts.push(promos[i]);
+      if (!peek) { settings.promoIdx = (i + 1) % promos.length; saveSettings(); }
+    }
+    const tags = tagsFor(text);
+    if (tags.length) parts.push(tags.join(' '));
+    return parts.join('\n\n');
+  }
+  const footerOf = post => post.footer != null ? post.footer : (settings.footer || '').trim();
+  const withFooter = (t, f = (settings.footer || '').trim()) => f && !t.includes(f) ? `${t}\n\n${f}` : t;
   const escHtml = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const withFooterHtml = h => settings.footer ? `${h}\n\n${escHtml(settings.footer.trim())}` : h;
+  const withFooterHtml = (h, f) => f ? `${h}\n\n${escHtml(f)}` : h;
   async function publish(post) {
     post.status = 'sending'; savePosts();
     post.results = post.results || {};
-    const text = withFooter(post.text);
+    const foot = footerOf(post);
+    const text = withFooter(post.text, foot);
     const jobs = [];
     if (post.targets.includes('x') && !(post.results.x && post.results.x.ok)) {
       jobs.push((async () => {
         try {
           if (!hasX()) throw new Error('X is nog niet gekoppeld');
-          const t = post.textX ? withFooter(post.textX) : text;
+          const t = post.textX ? withFooter(post.textX, foot) : text;
           if (xLength(t) > xLimit()) throw new Error(`Tekst is te lang voor X (${xLength(t)}/${xLimit()})` + (xPremium() ? '' : '. Heb je X Premium? Zet het aan bij Koppelen.'));
           post.results.x = { ok: true, ...(await xPost(t, post.media)), t: Date.now() };
         } catch (e) { post.results.x = { ok: false, error: e.message, t: Date.now() }; }
@@ -186,7 +218,7 @@ module.exports = function createSocial({ dir }) {
         const per = (post.results.telegram && post.results.telegram.chats) || {};
         for (const c of chats) {
           if (per[c] && per[c].ok) continue;
-          try { per[c] = { ok: true, ...(await tgPost(c, text, post.media, post.html ? withFooterHtml(post.html) : '')) }; } catch (e) { per[c] = { ok: false, error: e.message }; }
+          try { per[c] = { ok: true, ...(await tgPost(c, text, post.media, post.html ? withFooterHtml(post.html, foot) : '')) }; } catch (e) { per[c] = { ok: false, error: e.message }; }
         }
         const vals = Object.values(per);
         const bad = vals.filter(v => !v.ok);
@@ -212,7 +244,7 @@ module.exports = function createSocial({ dir }) {
     return { file: name, type: m[1] };
   }
 
-  function newPost({ text, textX, html, targets, chats, scheduleAt, media, source }) {
+  function newPost({ text, textX, html, targets, chats, scheduleAt, media, source, footer }) {
     text = String(text || '').trim();
     if (!text) throw new Error('Tekst is leeg');
     targets = [].concat(targets || []).filter(t => ['x', 'telegram'].includes(t));
@@ -220,6 +252,7 @@ module.exports = function createSocial({ dir }) {
     const post = {
       id: crypto.randomBytes(6).toString('hex'), created: Date.now(), text, textX: String(textX || '').trim(), targets,
       chats: [].concat(chats || []).filter(Boolean), scheduleAt: scheduleAt ? Number(scheduleAt) : 0,
+      footer: footer != null ? footer : makeFooter(text + '\n' + (textX || '')),
       media: media || null, html: html || '', source: source || 'handmatig', status: 'scheduled', results: {},
     };
     posts.unshift(post); savePosts();
@@ -300,8 +333,9 @@ module.exports = function createSocial({ dir }) {
     const items = await news.collect({ count, translate: tr });
     if (!items.length) return null;
     const { text, html } = news.format(items);
-    const textX = xPremium() ? '' : news.formatShort(items, t => xLength(withFooter(t)) <= 280);
-    const post = await publish(newPost({ text, textX, html, targets, source }));
+    const footer = makeFooter(text);
+    const textX = xPremium() ? '' : news.formatShort(items, t => xLength(withFooter(t, footer)) <= 280);
+    const post = await publish(newPost({ text, textX, html, targets, source, footer }));
     if (post.status !== 'failed') news.markSeen(items);
     return post;
   }
@@ -390,6 +424,9 @@ module.exports = function createSocial({ dir }) {
           });
         }
         if (typeof b.footer === 'string') settings.footer = b.footer.slice(0, 200);
+        if (Array.isArray(b.promos)) { settings.promos = b.promos.map(x => String(x).trim()).filter(Boolean).slice(0, 30).map(x => x.slice(0, 200)); settings.promoIdx = (settings.promoIdx || 0) % Math.max(1, settings.promos.length); }
+        if (typeof b.hashtags === 'string') settings.hashtags = b.hashtags.slice(0, 200);
+        if ('autoTags' in b) settings.autoTags = !!b.autoTags;
         saveSettings();
         return json(res, 200, { settings: publicSettings() });
       }
@@ -467,7 +504,7 @@ module.exports = function createSocial({ dir }) {
         return json(res, 200, { suggestions: suggestions(region) });
       }
 
-      if (p === '/count' && req.method === 'POST') { const b = await body(req); return json(res, 200, { x: xLength(withFooter(String(b.text || ''))) }); }
+      if (p === '/footer' && req.method === 'POST') { const b = await body(req); return json(res, 200, { footer: makeFooter(String(b.text || ''), !b.advance) }); }
 
       return json(res, 404, { error: 'Niet gevonden' });
     } catch (e) { return json(res, 400, { error: e.message }); }

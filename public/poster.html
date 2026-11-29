@@ -103,6 +103,7 @@
         <textarea id="text" placeholder="Wat wil je delen?"></textarea>
       </div>
       <div class="counter" id="cnt"></div>
+      <div id="footNote" class="muted" style="font-size:12px;white-space:pre-wrap"></div>
 
       <label class="check" id="ownXLabel"><input type="checkbox" id="ownX"> Andere (kortere) tekst voor X</label>
       <div id="xBox" style="display:none">
@@ -189,10 +190,15 @@
       </div>
       <div><label class="check"><input type="checkbox" id="rX"> 𝕏 X</label><label class="check"><input type="checkbox" id="rTg" checked> ✈️ Telegram</label></div>
     </div>
-    <div class="card">
-      <h3>✒️ Vaste afsluiter</h3>
-      <small class="muted">Komt onder elk bericht, bijvoorbeeld je kanaal of hashtags. Telt mee voor het aantal tekens op X.</small>
-      <div class="field"><input type="text" id="footer" placeholder="bijv. 👉 t.me/jouwkanaal #peptides"></div>
+    <div class="card" id="footerCard">
+      <h3>🏷️ Onder elk bericht</h3>
+      <small class="muted">Komt automatisch onder elk bericht, ook onder het nieuws en de deals. Telt mee voor het aantal tekens op X.</small>
+      <div class="field">Wisselende links (één per regel, elk bericht krijgt de volgende)
+        <textarea id="promos" style="min-height:90px" placeholder="🛒 nlpeptideshop.nl&#10;💬 peptidepraat.nl&#10;🔬 itidelabs.com"></textarea></div>
+      <div class="field">Vaste hashtags (altijd erbij)<input type="text" id="hashtags" placeholder="#peptides #peptiden"></div>
+      <label class="check"><input type="checkbox" id="autoTags" checked> Automatische hashtags bij het onderwerp (#retatrutide, #BPC157, #GLP1 …)</label>
+      <div class="field">Vaste tekst (optioneel, komt bovenaan)<input type="text" id="footer" placeholder="bijv. 👉 Volg ons voor meer nieuws"></div>
+      <div id="nextFoot" class="sugg" style="cursor:auto"></div>
     </div>
     <button id="saveAuto" style="width:100%">💾 Opslaan</button>
   </section>
@@ -280,7 +286,23 @@ function xLength(text) {
   return n;
 }
 const xLimit = () => S.settings?.x?.limit || 280;
-const withFooter = t => { const f = (S.settings?.footer || '').trim(); return f && !t.includes(f) ? `${t}\n\n${f}` : t; };
+// De afsluiter (wisselende link + hashtags) die onder het volgende bericht komt; de server bepaalt hem.
+let footPreview = '';
+const withFooter = (t, f = footPreview) => f && !t.includes(f) ? `${t}\n\n${f}` : t;
+let footTimer;
+function refreshFooter() {
+  clearTimeout(footTimer);
+  footTimer = setTimeout(async () => {
+    try {
+      const { footer } = await api('/footer', { method: 'POST', body: { text: $('text').value + '\n' + $('textX').value } });
+      footPreview = footer;
+      $('footNote').textContent = footer ? 'Komt eronder:\n' + footer : '';
+      if ($('nextFoot')) $('nextFoot').innerHTML = footer ? `<b>Onder het volgende bericht komt</b><div style="color:var(--text)">${esc(footer)}</div>` : '';
+      counters();
+    } catch {}
+  }, 300);
+}
+['text', 'textX'].forEach(id => $(id).addEventListener('input', refreshFooter));
 function counters() {
   const own = $('ownX').checked;
   const main = $('text').value, x = $('textX').value;
@@ -314,6 +336,8 @@ $('openX').onclick = () => {
   if (!t) return toast('Typ eerst een bericht');
   // Opent de X-app (of x.com) met de tekst al ingevuld. Een foto voeg je daar zelf toe.
   window.open('https://x.com/intent/post?text=' + encodeURIComponent(t), '_blank');
+  // Volgende keer de volgende link.
+  api('/footer', { method: 'POST', body: { text: '', advance: true } }).then(refreshFooter, () => {});
 };
 
 // ---------- Foto ----------
@@ -401,11 +425,12 @@ document.addEventListener('click', async e => {
 document.addEventListener('click', e => {
   const b = e.target.closest('button[data-x]'); if (!b) return;
   const p = S.posts.find(x => x.id === b.dataset.x); if (!p) return;
-  window.open('https://x.com/intent/post?text=' + encodeURIComponent(withFooter(p.textX || p.text)), '_blank');
+  window.open('https://x.com/intent/post?text=' + encodeURIComponent(withFooter(p.textX || p.text, p.footer ?? (S.settings?.footer || ''))), '_blank');
 });
 
 // ---------- Nieuws ----------
 async function saveAutoQuiet() { return saveSettings(autoBody()); }
+['promos', 'hashtags', 'autoTags', 'footer'].forEach(id => $(id).addEventListener('change', async () => { if (await saveAutoQuiet()) { toast('✅ Opgeslagen'); refreshFooter(); } }));
 ['nOn', 'nTr', 'nTime', 'nCount', 'nTg', 'nX'].forEach(id => $(id).addEventListener('change', async () => {
   if (await saveAutoQuiet()) toast(id === 'nOn' ? ($('nOn').checked ? `✅ Nieuws staat aan: elke dag om ${$('nTime').value}` : 'Nieuws staat uit') : '✅ Opgeslagen');
 }));
@@ -476,6 +501,7 @@ function renderSettings() {
   $('rOn').checked = a.drops.enabled; $('rRegion').value = a.drops.region; $('rPct').value = a.drops.minPct;
   $('rX').checked = a.drops.targets.includes('x'); $('rTg').checked = a.drops.targets.includes('telegram');
   if (document.activeElement !== $('footer')) $('footer').value = st.footer || '';
+  $('promos').value = (st.promos || []).join('\n'); $('hashtags').value = st.hashtags || ''; $('autoTags').checked = st.autoTags !== false;
   platLabels();
 }
 async function saveSettings(body, msgEl) {
@@ -524,7 +550,7 @@ $('tgFound').onclick = e => {
   $('tgChats').value = list.join('\n'); toast('Toegevoegd. Klik op Opslaan en testen.');
 };
 function autoBody() {
-  return { footer: $('footer').value, auto: {
+  return { footer: $('footer').value, promos: $('promos').value.split('\n'), hashtags: $('hashtags').value, autoTags: $('autoTags').checked, auto: {
     daily: { enabled: $('dOn').checked, time: $('dTime').value, region: $('dRegion').value, count: $('dCount').value, targets: [$('dX').checked && 'x', $('dTg').checked && 'telegram'].filter(Boolean) },
     news: { enabled: $('nOn').checked, time: $('nTime').value, count: $('nCount').value, translate: $('nTr').checked, targets: [$('nX').checked && 'x', $('nTg').checked && 'telegram'].filter(Boolean) },
     drops: { enabled: $('rOn').checked, region: $('rRegion').value, minPct: $('rPct').value, targets: [$('rX').checked && 'x', $('rTg').checked && 'telegram'].filter(Boolean) },
@@ -534,7 +560,7 @@ $('saveAuto').onclick = async () => { if (await saveSettings(autoBody())) toast(
 
 // ---------- Laden ----------
 async function load() {
-  try { S = await api('/state'); renderSettings(); renderPosts(); counters(); }
+  try { S = await api('/state'); renderSettings(); renderPosts(); counters(); refreshFooter(); }
   catch (e) { toast(e.message); }
 }
 try { const t = localStorage.getItem('poster-tab'); if (t && $('p-' + t)) show(t); } catch {}

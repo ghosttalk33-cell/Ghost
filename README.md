@@ -50,7 +50,7 @@ Op **http://localhost:3000/poster.html** plaats je berichten op **X (Twitter)** 
 - **dagelijks peptide-nieuws**: nieuwe studies, goedkeuringen en ontwikkelingen (retatrutide, tirzepatide, GLP-1, BPC-157 …) uit Google News en Bing News, met Nederlandse koppen, elke dag op jouw tijdstip in je Telegram-groep
 - **📲 X-knop**: opent elk bericht met één tik in de X-app, ook zonder API-sleutels
 - **automatisch**: elke dag de top-deals op een vast tijdstip, en meteen een bericht bij een grote prijsdaling
-- **vaste afsluiter** onder elk bericht (bijv. je kanaal of hashtags)
+- **onder elk bericht**: een wisselende link (elke keer de volgende, bijv. nlpeptideshop.nl → peptidepraat.nl → itidelabs.com), vaste hashtags en automatische hashtags bij het onderwerp (#retatrutide, #BPC157 …)
 - **geschiedenis** met links naar je berichten en een knop om opnieuw te proberen
 
 Koppelen gaat op het tabblad **🔗 Koppelen**, met uitleg per stap:
