@@ -62,7 +62,29 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
   };
   const shopLink = shop => `\n\n🛒 <a href="${esc(shop.url)}">${esc(host(shop.url))}</a>`;
   const noPrices = want => `De prijzen van ${esc(want)} zijn nu even niet beschikbaar. Probeer het later nog eens.`;
-  const match = (list, q) => { const n = norm(q); return n ? list.filter(o => norm(o.peptide).includes(n) || norm(o.name).includes(n)) : []; };
+  // Zoeken op naam, maar ook op merknamen en bijnamen (Mounjaro → Tirzepatide, GLP-3 → Retatrutide …).
+  function match(list, q) {
+    const n = norm(q);
+    if (!n) return [];
+    const info = findInfo(q);
+    const names = info ? new Set([norm(info.name), ...info.keys]) : null;
+    return list.filter(o => norm(o.peptide).includes(n) || norm(o.name).includes(n) ||
+      (names && ([o.peptide, ...(o.peptides || [])].some(p => p && names.has(norm(p))))));
+  }
+  // "Bedoelde je …?" bij een tikfout.
+  function lev(a, b) {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[a.length][b.length];
+  }
+  function suggest(list, q) {
+    const n = norm(q);
+    const peps = [...new Set(list.map(o => o.peptide).filter(Boolean))];
+    const scored = peps.map(p => { const k = norm(p); return { p, d: Math.min(lev(n, k), lev(n, k.slice(0, n.length))) }; })
+      .filter(x => x.d <= Math.max(1, Math.floor(n.length / 3))).sort((a, b) => a.d - b.d).slice(0, 3);
+    return scored.length ? `\n\nBedoelde je ${scored.map(x => `<code>/prijs ${esc(x.p)}</code>`).join(' of ')}?` : '';
+  }
   const findInfo = q => { const n = norm(q); return n ? INFO.find(p => p.keys.includes(n) || norm(p.name) === n) || INFO.find(p => p.keys.some(k => k.startsWith(n) && n.length >= 3)) : null; };
 
   // ---------- Commando's ----------
@@ -86,7 +108,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     if (!shop || !list.length) return noPrices(want);
     if (!norm(q)) return 'Typ achter /prijs welke peptide je zoekt, bijvoorbeeld:\n<code>/prijs bpc</code>\n<code>/prijs retatrutide</code>\n\nAlle peptides: /peptides';
     const hits = match(list, q).sort((a, b) => (a.inStock === false) - (b.inStock === false) || (a.totalMg || 0) - (b.totalMg || 0) || a.priceBase - b.priceBase).slice(0, 20);
-    if (!hits.length) return `"${esc(q)}" heb ik niet gevonden bij ${esc(host(shop.url))}.\n\nBekijk alle peptides met /peptides`;
+    if (!hits.length) return `"${esc(q)}" heb ik niet gevonden bij ${esc(host(shop.url))}.${suggest(list, q)}\n\nBekijk alle peptides met /peptides`;
     const peps = [...new Set(hits.map(o => o.peptide).filter(Boolean))];
     stat(null, peps[0] || q);
     const extra = findInfo(peps[0] || q) ? `\n\nMeer weten? <code>/info ${esc(q)}</code>` : '';

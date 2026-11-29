@@ -77,8 +77,8 @@ module.exports = function createPriceWatch({ get, readLimited, decodeEntities, s
   // ---------- Peptiden herkennen ----------
   const PEPTIDES = [
     ['BPC-157', /bpc[\s-]?157/i], ['TB-500', /tb[\s-]?500|thymosin[\s-]?beta|\btb[\s-]?4\b/i],
-    ['Semaglutide', /semaglutide|\bsema\b|glp[\s-]?1[\s-]?s\b/i], ['Tirzepatide', /tirzepatide|\btirz(e|ep)?\b|glp[\s-]?2[\s-]?t\b/i],
-    ['Retatrutide', /retatrutide|\breta\b|glp[\s-]?3[\s-]?r?\b/i], ['Cagrilintide', /cagrilintide|\bcagri\b/i], ['Survodutide', /survodutide/i],
+    ['Semaglutide', /semaglutide|\bsema\b|glp[\s-]?1[\s-]?s(ema)?\b|ozempic|wegovy/i], ['Tirzepatide', /tirzepatide|\btirz(e|ep)?\b|glp[\s-]?2[\s-]?(t|tz|trz|tirz)?\b|\b(tzp|trz)\b|mounjaro|zepbound/i],
+    ['Retatrutide', /retatrutide|\breta\b|glp[\s-]?3[\s-]?(r|rt|ret|reta)?\b|\brtt\b/i], ['Cagrilintide', /cagrilintide|\bcagri\b/i], ['Survodutide', /survodutide/i],
     ['Mazdutide', /mazdutide/i], ['Liraglutide', /liraglutide/i], ['Ipamorelin', /ipamorelin/i], ['CJC-1295', /cjc[\s-]?1295/i],
     ['Sermorelin', /sermorelin/i], ['Tesamorelin', /tesamorelin/i], ['GHRP-2', /ghrp[\s-]?2/i], ['GHRP-6', /ghrp[\s-]?6/i], ['Hexarelin', /hexarelin/i],
     ['GHK-Cu', /ghk[\s-]?cu|copper[\s-]?peptide/i], ['AHK-Cu', /ahk[\s-]?cu/i], ['MOTS-c', /mots[\s-]?c/i], ['SS-31', /ss[\s-]?31|elamipretide/i],
