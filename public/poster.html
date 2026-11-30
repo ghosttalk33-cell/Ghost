@@ -281,6 +281,30 @@
       <label class="check"><input type="checkbox" id="bAlarm"> <span>Alarmen: /alarm (prijs zakt) en /voorraad (weer leverbaar), via een privébericht</span></label>
       <div class="field">🎁 Kortingscode voor /korting (leeg = geen code)<input type="text" id="bDiscount" placeholder="bijv. Gebruik code PRAAT10 voor 10% korting"></div>
 
+      <h4>🤖 AI-chat (Google Gemini, gratis)</h4>
+      <small class="muted">Leden kunnen de bot vragen stellen in gewone taal. Privé: gewoon een bericht sturen. In de groep: de bot <b>noemen</b> (@bot …), op de bot <b>reageren</b>, of <b>/vraag …</b> typen. De bot kent je prijzen, de uitleg over peptides en de FAQ, noemt alleen je eigen shop en geeft nooit doserings- of medisch advies.</small>
+      <label class="check"><input type="checkbox" id="bAi"> <span>AI-chat aan</span> <span id="aiState"></span></label>
+      <details>
+        <summary>Hoe kom ik aan een gratis sleutel?</summary>
+        <ol class="steps">
+          <li>Ga naar <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> en log in met je Google-account.</li>
+          <li>Tik op <b>Create API key</b> (API-sleutel maken). Kies eventueel een project, bijvoorbeeld "Default".</li>
+          <li>Kopieer de sleutel (begint met <code>AIza…</code>) en plak hem hieronder.</li>
+        </ol>
+        <small class="muted">Gratis, zonder betaalgegevens. Er is een daglimiet, daarom kun je hieronder instellen hoeveel vragen de bot per dag beantwoordt.</small>
+      </details>
+      <div class="field">Gemini-sleutel<input type="password" id="bAiKey" autocomplete="off" placeholder="AIza…"></div>
+      <div class="row">
+        <div class="field grow">Max. vragen per dag (totaal)<input type="number" id="bAiDaily" min="10" max="5000"></div>
+        <div class="field grow">Max. per persoon per dag<input type="number" id="bAiUser" min="1" max="500"></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="small" id="bAiSave">Opslaan en testen</button>
+        <button class="danger small" id="bAiClear">Sleutel verwijderen</button>
+      </div>
+      <div class="field">Proefvraag<input type="text" id="bAiQ" value="Wat is het verschil tussen Big R en Big T, en wat kosten ze?"></div>
+      <div id="bAiOut"></div>
+
       <h4>👋 Nieuwe leden</h4>
       <label class="check"><input type="checkbox" id="bCap"> <span>Knop "✅ Ik ben geen bot". Wie niet binnen <input type="number" id="bCapMin" min="1" max="60" style="width:64px;padding:4px 6px;display:inline-block"> minuten tikt, wordt uit de groep gehaald.</span></label>
       <label class="check"><input type="checkbox" id="bWel"> <span>Welkomstbericht (alleen het laatste blijft staan)</span></label>
@@ -709,6 +733,7 @@ function botBody() {
     spotlight: { enabled: $('bSpot').checked, day: $('bSpotDay').value, time: $('bSpotTime').value },
     summary: { enabled: $('bSum').checked, time: $('bSumTime').value },
     images: $('bImg').checked,
+    ai: { enabled: $('bAi').checked, daily: $('bAiDaily').value, perUser: $('bAiUser').value },
     poll: { enabled: $('bPoll').checked, day: $('bPollDay').value, time: $('bPollTime').value },
     quiz: { enabled: $('bQuiz').checked, days: [...document.querySelectorAll('#bQuizDays input:checked')].map(x => +x.value), time: $('bQuizTime').value },
     compete: { enabled: $('bComp').checked, time: $('bCompTime').value, minPct: $('bCompPct').value },
@@ -733,6 +758,7 @@ async function refreshBot() {
     $('bX').checked = st.xdrafts?.enabled; $('bXNews').value = st.xdrafts?.news || ''; $('bXTip').value = st.xdrafts?.tip || ''; $('bXDeal').value = st.xdrafts?.deal || ''; $('bXDrops').checked = st.xdrafts?.drops; $('bXGroup').checked = st.xdrafts?.group;
     $('bPin').checked = st.pinNews;
     $('bImg').checked = st.images !== false;
+    $('bAi').checked = st.ai?.enabled; $('bAiDaily').value = st.ai?.daily || 400; $('bAiUser').value = st.ai?.perUser || 30;
     $('bPoll').checked = st.poll?.enabled; $('bPollDay').value = String(st.poll?.day ?? 4); $('bPollTime').value = st.poll?.time || '19:30';
     $('bQuiz').checked = st.quiz?.enabled; $('bQuizTime').value = st.quiz?.time || '20:00';
     document.querySelectorAll('#bQuizDays input').forEach(x => x.checked = (st.quiz?.days || [3, 0]).includes(+x.value));
@@ -793,6 +819,28 @@ $('bImgPrev').onclick = async () => {
   if (!r.ok) { const j = await r.json().catch(() => ({})); $('bImgOut').innerHTML = `<div class="err">${esc(j.error || 'Mislukt')}</div>`; return; }
   $('bImgOut').innerHTML = `<img src="${URL.createObjectURL(await r.blob())}" style="width:100%;max-width:360px;border-radius:12px;margin-top:8px" alt="">`;
 };
+function aiState() {
+  const a = S.settings?.bot?.ai || {};
+  $('aiState').innerHTML = a.hasKey ? (a.enabled ? '<span class="b ok">✓ aan</span>' : '<span class="b">uit</span>') : '<span class="b warn">sleutel nodig</span>';
+  $('bAiKey').placeholder = a.hasKey ? a.key : 'AIza…';
+}
+async function aiTest() {
+  $('bAiOut').innerHTML = '<div class="muted" style="margin-top:8px">🤖 Bot denkt na…</div>';
+  try {
+    const r = await api('/bot/aitest', { method: 'POST', body: { q: $('bAiQ').value } });
+    $('bAiOut').innerHTML = `<div class="sugg" style="cursor:auto"><b>🤖 Antwoord van de bot</b><div style="color:var(--text);max-height:none;white-space:pre-wrap">${esc(r.answer)}</div></div>`;
+  } catch (e) { $('bAiOut').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+$('bAiSave').onclick = async e => {
+  e.preventDefault();
+  const key = $('bAiKey').value.trim();
+  if (!(await saveSettings({ bot: { ai: { key, enabled: true, daily: $('bAiDaily').value, perUser: $('bAiUser').value } } }))) return;
+  $('bAiKey').value = ''; $('bAi').checked = true; aiState();
+  if (!S.settings.bot.ai.hasKey) { $('bAiOut').innerHTML = '<div class="err">Vul eerst je sleutel in.</div>'; return; }
+  aiTest();
+};
+$('bAiClear').onclick = async e => { e.preventDefault(); if (!confirm('Gemini-sleutel verwijderen?')) return; await saveSettings({ bot: { ai: { clear: true } } }); aiState(); $('bAiOut').textContent = ''; };
+$('bAiQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); aiTest(); } });
 $('bPollNow').onclick = async () => { if (!confirm('Nu een peiling in je groep plaatsen?')) return; try { await api('/bot/poll', { method: 'POST' }); toast('📊 Peiling geplaatst'); } catch (e) { toast(e.message); } };
 $('bQuizNow').onclick = async () => { if (!confirm('Nu een quizvraag in je groep plaatsen?')) return; try { await api('/bot/quiz', { method: 'POST' }); toast('🧠 Quizvraag geplaatst'); } catch (e) { toast(e.message); } };
 const tgHtml = h => h.replace(/<(?!\/?(b|i|a|code)\b)[^>]*>/g, '').replace(/<a /g, '<a target="_blank" rel="noopener" ');
@@ -835,7 +883,7 @@ $('bSpotNow').onclick = async () => {
 };
 
 async function load() {
-  try { S = await api('/state'); renderSettings(); renderPosts(); counters(); refreshFooter(); refreshBot(); }
+  try { S = await api('/state'); renderSettings(); renderPosts(); counters(); refreshFooter(); refreshBot(); aiState(); }
   catch (e) { toast(e.message); }
 }
 try { const t = localStorage.getItem('poster-tab'); if (t && $('p-' + t)) show(t); } catch {}

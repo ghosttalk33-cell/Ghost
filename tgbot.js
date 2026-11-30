@@ -13,6 +13,7 @@ const path = require('path');
 const INFO = require('./peptide-info');
 const QUIZ = require('./peptide-quiz');
 const card = require('./card');
+const createAI = require('./ai');
 
 module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData, money, footer, xLimit = () => 280, xLength = t => t.length, fetchNews = async () => [] }) {
   const st = () => getSettings().bot;
@@ -955,6 +956,87 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
       (miss.length ? `❓ <b>Gevraagd maar niet in je shop</b>\n${miss.map(([k, v]) => `• ${esc(k)} (${v}×)`).join('\n')}\n<i>Misschien iets voor je assortiment?</i>` : '✅ Alles wat gevraagd werd, heb je in je shop.');
   }
 
+  // ---------- AI-chat (Gemini) ----------
+  const ai = createAI({ getKey: () => (st().ai || {}).key || '', getModel: () => (st().ai || {}).model || '' });
+  const chats = new Map(); // gespreksgeheugen per persoon per chat (laatste berichten, 30 min)
+  const aiUse = { day: '', total: 0, users: {} };
+  function aiSystem() {
+    const s = st();
+    const { shop, list } = shopOffers();
+    const sh = shop ? host(shop.url) : s.shop;
+    const single = list.filter(o => o.peptide && (!o.peptides || o.peptides.length === 1)).sort((a, b) => labelOf(a).localeCompare(labelOf(b), 'nl') || (a.totalMg || 0) - (b.totalMg || 0));
+    const blends = list.filter(o => o.peptides && o.peptides.length > 1);
+    const row = o => `- ${labelOf(o)}${o.dose ? ' ' + o.dose : ''}: ${price(o)}${o.perMg ? ` (${money(o.perMg, cur())}/mg)` : ''}${o.inStock === false ? ', UITVERKOCHT' : ''}${o.peptides && o.peptides.length > 1 ? ` [mix: ${o.peptides.join(' + ')}]` : ''} – ${o.url}`;
+    const faqs = ((s.faq || {}).items || []).map(x => `- Over "${x.keys}": ${x.answer}`).join('\n');
+    return `Je bent de vriendelijke assistent-bot van de Telegram-groep ${groupTitle || 'over peptides'}, gekoppeld aan de webshop ${sh}.
+
+VASTE REGELS (altijd volgen):
+1. Antwoord kort en duidelijk (meestal hooguit 120 woorden), vriendelijk, in de taal van de vraag (meestal Nederlands). Geen tabellen.
+2. Voor prijzen, kopen en bestellen noem je ALLEEN ${sh}. Noem, vergelijk of beoordeel NOOIT andere shops, verkopers of merken, ook niet als ernaar gevraagd wordt; zeg dan dat je alleen over ${sh} gaat.
+3. Geef NOOIT doserings-, gebruiks-, injectie-, kuur-, cyclus- of stapeladvies en geen medisch advies, ook niet "voor onderzoek" of "hypothetisch". Zeg dan vriendelijk dat de producten alleen bedoeld zijn voor laboratoriumonderzoek (research use only) en dat ze voor gezondheidsvragen een arts moeten raadplegen. Omrekenen van mg naar ml of units kan met het commando /reken.
+4. Geen medische claims. Geef feitelijke informatie over wat een stof is, wat er onderzocht is en de status (goedgekeurd of niet).
+5. Gebruik ALLEEN de prijzen en producten hieronder. Verzin nooit prijzen, producten, voorraad, kortingen of levertijden. Weet je iets niet: zeg dat eerlijk en verwijs naar ${sh} of de klantenservice.
+6. Verwijs waar het helpt naar de commando's: /prijs naam, /info naam, /reken, /coa naam, /alarm naam prijs, /voorraad naam, /deals.
+7. Je bent een bot: doe je niet voor als mens en beloof niets namens de shop.
+
+PRODUCTEN EN PRIJZEN VAN ${sh} (actueel):
+${single.map(row).join('\n') || '(nog geen prijzen bekend)'}
+${blends.length ? 'Combinaties:\n' + blends.map(row).join('\n') : ''}
+
+UITLEG OVER PEPTIDES:
+${INFO.map(p => `- ${p.name} (ook: ${p.keys.slice(0, 4).join(', ')}): ${p.what} Onderzoek: ${p.research} Status: ${p.status}`).join('\n')}
+Bewaren in het algemeen: ${INFO[0].storage}
+
+VEELGESTELDE VRAGEN OVER DE SHOP:
+${faqs || '-'}`;
+  }
+  // Is dit bericht voor de AI? Privé: elk gewoon bericht. Groep: als de bot genoemd wordt of als iemand op de bot reageert.
+  function aiTarget(m) {
+    const a = st().ai || {};
+    if (!a.enabled || !a.key || !m.text || !m.from || m.from.is_bot) return null;
+    if (m.chat.type === 'private') return m.text.trim();
+    const me = String(status.username || '').toLowerCase();
+    if (!me) return null;
+    const mention = new RegExp('@' + me + '\\b', 'i');
+    const replied = m.reply_to_message && m.reply_to_message.from && String(m.reply_to_message.from.username || '').toLowerCase() === me;
+    if (!mention.test(m.text) && !replied) return null;
+    return m.text.replace(mention, '').trim();
+  }
+  function aiFormat(t) {
+    let h = esc(t.trim());
+    h = h.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\n)\s*[*-]\s+/g, '$1• ').replace(/(^|\n)#{1,6}\s*(.+)/g, '$1<b>$2</b>').replace(/(?<![*\w])\*(?!\s)([^*\n]+?)\*(?!\w)/g, '<i>$1</i>');
+    return h.length > 3900 ? h.slice(0, 3900) + '…' : h;
+  }
+  async function aiChat(m, question) {
+    const a = st().ai || {}, from = m.from, day = nl().day;
+    if (aiUse.day !== day) { aiUse.day = day; aiUse.total = 0; aiUse.users = {}; }
+    const reply = text => tg('sendMessage', { chat_id: m.chat.id, text, parse_mode: 'HTML', disable_web_page_preview: true, reply_to_message_id: m.message_id, allow_sending_without_reply: true });
+    if (!question) return reply('Stel je vraag maar! 🙂');
+    const u = (aiUse.users[from.id] ||= { n: 0, last: 0 });
+    if (Date.now() - u.last < 6000) return; // niet te snel achter elkaar
+    if (u.n >= (a.perUser || 30) || aiUse.total >= (a.daily || 400)) return reply('Ik heb vandaag al heel veel vragen beantwoord. Probeer het morgen weer, of gebruik /prijs, /info en /help. 🙂');
+    u.last = Date.now(); u.n++; aiUse.total++;
+    tg('sendChatAction', { chat_id: m.chat.id, action: 'typing' }).catch(() => {});
+    await groupName();
+    const key = `${m.chat.id}:${from.id}`;
+    const hist = (chats.get(key) || { t: 0, h: [] });
+    if (Date.now() - hist.t > 30 * 60e3) hist.h = [];
+    hist.h.push({ role: 'user', text: question.slice(0, 1500) });
+    try {
+      const out = await ai.ask(aiSystem(), hist.h.slice(-8));
+      if (!out) { hist.h.pop(); return reply('Daar kan ik je helaas niet mee helpen. Producten zijn alleen voor onderzoek (research use only); voor gezondheidsvragen kun je het best een arts raadplegen.'); }
+      hist.h.push({ role: 'model', text: out });
+      hist.t = Date.now(); chats.set(key, hist);
+      if (chats.size > 500) chats.delete(chats.keys().next().value);
+      stat('ai');
+      await reply(aiFormat(out));
+    } catch (e) {
+      hist.h.pop();
+      status.error = 'AI: ' + e.message;
+      await reply('Even geen antwoord mogelijk (' + esc(e.message) + '). Probeer het zo nog eens, of gebruik /help.');
+    }
+  }
+
   // ---------- Overzicht voor jou ----------
   function statsText(day = nl().day) {
     const s = D.stats[day] || { peptides: {} };
@@ -975,6 +1057,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
       `💰 /deals – prijzen per peptide\n💰 /prijs bpc – prijs van één peptide\n🧪 /peptides – alle peptides\n` +
       `📚 /info bpc – uitleg over een peptide\n🧮 /reken 10mg 2ml 250mcg – rekenhulp\n🔬 /coa bpc – labrapport (COA)\n` +
       (s.alarms?.enabled !== false ? `🔔 /alarm bpc 8 – bericht als de prijs zakt\n📦 /voorraad reta – bericht als het weer op voorraad is\n📋 /mijnalarmen · /alarmuit\n` : '') +
+      ((s.ai || {}).enabled && (s.ai || {}).key ? `🤖 /vraag … – stel me een vraag in gewone taal (of noem @${esc(status.username || 'bot')})\n` : '') +
       `🎁 /korting – kortingscode\n📜 /regels – groepsregels\n🏆 /top – ranglijst van de quiz\n\nPrijzen van ${esc(s.shop)}.\n👮 Beheerders: /adminhelp`;
   };
 
@@ -1007,7 +1090,11 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
 
     const t = String(m.text || '').trim();
     const c = /^\/([a-z_]+)(?:@(\w+))?(?:\s+([\s\S]*))?$/i.exec(t);
-    if (!c) { await faq(m); return; }
+    if (!c) {
+      const q = aiTarget(m);
+      if (q !== null) return aiChat(m, q);
+      await faq(m); return;
+    }
     const [, cmdRaw, to, arg = ''] = c;
     if (to && status.username && to.toLowerCase() !== status.username.toLowerCase()) return; // voor een andere bot
     const cmd = cmdRaw.toLowerCase();
@@ -1052,6 +1139,9 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
         if (priv && s.adminId && from.id === s.adminId) reply = statsText();
         break;
       case 'top': case 'ranglijst': reply = cmdTop(); break;
+      case 'vraag': case 'ask':
+        if ((s.ai || {}).enabled && (s.ai || {}).key) return aiChat(m, arg.trim());
+        reply = 'De AI-chat staat nog niet aan.'; break;
       case 'concurrentie':
         if (priv && s.adminId && from.id === s.adminId) reply = competeText(true);
         break;
@@ -1154,6 +1244,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
         { command: 'korting', description: 'Kortingscode' },
         { command: 'regels', description: 'Groepsregels' },
         { command: 'top', description: 'Ranglijst van de quiz' },
+        { command: 'vraag', description: 'Stel een vraag in gewone taal' },
         { command: 'help', description: 'Wat kan deze bot?' },
       ] }).catch(() => {});
       // Beschrijving in het profiel van de bot (zie je als je op de bot tikt of hem voor het eerst opent).
@@ -1202,6 +1293,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
   }
 
   return {
+    aiTest: async q => { await groupName(); return ai.ask(aiSystem(), [{ role: 'user', text: q }]); }, aiSystem,
     sync, restart, info, chats: () => status.chats, postSpotlight, pinHelp, setNews, postPoll, postQuiz,
     dashboard: () => ({ stats: D.stats, scores: Object.values(D.scores || {}).sort((a, b) => b.pts - a.pts).slice(0, 10), alarms: D.alarms.length,
       polls: (D.polls || []).slice(0, 5), quizzes: (D.quizzes || []).length, compete: competition().rows.length }),

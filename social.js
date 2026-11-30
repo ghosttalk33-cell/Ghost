@@ -43,6 +43,7 @@ module.exports = function createSocial({ dir }) {
       summary: { enabled: true, time: '21:00' },
       xdrafts: { enabled: true, group: true, news: '09:30', tip: '14:00', deal: '19:00', drops: true },
       images: true,
+      ai: { enabled: true, key: '', model: '', daily: 400, perUser: 30 },
       poll: { enabled: true, day: 4, time: '19:30' },
       quiz: { enabled: true, days: [3, 0], time: '20:00' },
       compete: { enabled: true, time: '10:00', minPct: 5 },
@@ -87,7 +88,7 @@ module.exports = function createSocial({ dir }) {
   const publicSettings = () => ({
     x: { apiKey: mask(settings.x.apiKey), apiSecret: mask(settings.x.apiSecret), accessToken: mask(settings.x.accessToken), accessSecret: mask(settings.x.accessSecret), ready: hasX(), user: settings.x.user || '', premium: xPremium(), premiumAuto: settings.x.premiumAuto || '', premiumSet: settings.x.premium ?? null, limit: xLimit() },
     telegram: { botToken: mask(settings.telegram.botToken), chats: settings.telegram.chats, ready: hasTg(), bot: settings.telegram.bot || '' },
-    bot: { ...settings.bot, offset: undefined },
+    bot: { ...settings.bot, offset: undefined, ai: { ...settings.bot.ai, key: mask(settings.bot.ai.key), hasKey: !!settings.bot.ai.key } },
     auto: settings.auto, footer: settings.footer, promos: settings.promos, promoIdx: settings.promoIdx, hashtags: settings.hashtags, autoTags: settings.autoTags,
   });
 
@@ -503,6 +504,14 @@ module.exports = function createSocial({ dir }) {
           if (a.summary) { o.summary.enabled = !!a.summary.enabled; if (/^\d{1,2}:\d{2}$/.test(a.summary.time)) o.summary.time = a.summary.time; }
           if (a.unlinkAdmin) { o.adminId = 0; o.adminName = ''; }
           if ('images' in a) o.images = !!a.images;
+          if (a.ai) {
+            if ('enabled' in a.ai) o.ai.enabled = !!a.ai.enabled;
+            const k = String(a.ai.key || '').trim();
+            if (k && !k.startsWith('••••')) o.ai.key = k;
+            if (a.ai.clear) o.ai.key = '';
+            if ('daily' in a.ai) o.ai.daily = Math.min(5000, Math.max(10, +a.ai.daily || 400));
+            if ('perUser' in a.ai) o.ai.perUser = Math.min(500, Math.max(1, +a.ai.perUser || 30));
+          }
           const tm = v => /^\d{1,2}:\d{2}$/.test(v);
           const wd = v => Math.min(6, Math.max(0, +v || 0));
           if (a.poll) { o.poll.enabled = !!a.poll.enabled; if ('day' in a.poll) o.poll.day = wd(a.poll.day); if (tm(a.poll.time)) o.poll.time = a.poll.time; }
@@ -606,6 +615,11 @@ module.exports = function createSocial({ dir }) {
         const n = await bot.sendXNow();
         if (!n) throw new Error('Nog niets om te sturen (nog geen nieuws of prijzen).');
         return json(res, 200, { ok: true, n });
+      }
+      if (p === '/bot/aitest' && req.method === 'POST') {
+        const b = await body(req);
+        const out = await bot.aiTest(String(b.q || 'Wat is BPC-157 en wat kost het?').slice(0, 500));
+        return json(res, 200, { ok: true, answer: out });
       }
       if (p === '/bot/poll' && req.method === 'POST') { if (!(await bot.postPoll())) throw new Error('Er is nog geen groep gekoppeld.'); return json(res, 200, { ok: true }); }
       if (p === '/bot/quiz' && req.method === 'POST') { if (!(await bot.postQuiz())) throw new Error('Er is nog geen groep gekoppeld.'); return json(res, 200, { ok: true }); }
