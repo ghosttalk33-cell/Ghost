@@ -172,13 +172,82 @@ function svg(kind, d) {
 </svg>`;
 }
 
+// ---------- Story (9:16, 1080×1920) voor Instagram en TikTok ----------
+// Grote foto boven, tekst eronder, onderaan de oproep naar de groep. Bovenin en onderin ruimte voor de knoppen van de app.
+function svgStory(kind, d) {
+  const t = THEMES[kind] || THEMES.deal;
+  const W = 1080, H = 1920, X = 90, TW = W - 2 * X;
+  const photo = d.photo || null;
+  const bg = photo ? photo.bg : t.bg;
+  const F = 'font-family="Montserrat, DejaVu Sans"';
+  let body = '';
+  const brand = clean(d.brand || '').toUpperCase();
+  body += `<text x="${W / 2}" y="250" font-size="34" font-weight="800" letter-spacing="8" fill="#ffffff" fill-opacity="0.9" text-anchor="middle" ${F}>${esc(brand)}</text>`;
+  const lw = clean(t.label).length * 21 + 56;
+  body += `<rect x="${(W - lw) / 2}" y="280" width="${lw}" height="60" rx="30" fill="${t.acc}"/>`;
+  body += `<text x="${W / 2}" y="321" font-size="30" font-weight="800" letter-spacing="3" fill="${shade(bg, 0.6)}" text-anchor="middle" ${F}>${esc(t.label)}</text>`;
+  let y = photo ? 1150 : 620;
+  if (kind === 'tip') {
+    const ti = fit(d.title, TW, [110, 96, 84], 2, 0.68);
+    body += tspans(ti.lines, W / 2, y, ti.size, ti.size * 1.06, `font-weight="800" fill="#ffffff" text-anchor="middle" ${F}`);
+    y += (ti.lines.length - 1) * ti.size * 1.06 + 80;
+    const tx = fit(d.text, TW, [40, 36, 32], 7, 0.56);
+    body += tspans(tx.lines, W / 2, y, tx.size, tx.size * 1.4, `font-weight="500" fill="#ffffff" fill-opacity="0.9" text-anchor="middle" ${F}`);
+  } else {
+    const ti = fit(d.title, TW, [120, 104, 90, 78, 68], 2, 0.68);
+    body += tspans(ti.lines, W / 2, y, ti.size, ti.size * 1.05, `font-weight="800" fill="#ffffff" text-anchor="middle" ${F}`);
+    y += (ti.lines.length - 1) * ti.size * 1.05 + 70;
+    if (d.subtitle) { body += `<text x="${W / 2}" y="${y}" font-size="42" font-weight="600" fill="${t.acc}" text-anchor="middle" ${F}>${esc(clean(d.subtitle))}</text>`; y += 100; } else y += 50;
+    if (d.oldPrice) {
+      // Oude prijs doorgestreept, met het kortingslabel ernaast
+      const w = clean(d.oldPrice).length * 56 * 0.6, x0 = W / 2 - (w + (d.badge ? 190 : 0)) / 2;
+      body += `<text x="${x0}" y="${y - 10}" font-size="56" font-weight="600" fill="#ffffff" fill-opacity="0.5" ${F}>${esc(d.oldPrice)}</text><line x1="${x0 - 4}" y1="${y - 28}" x2="${x0 + w + 4}" y2="${y - 28}" stroke="#f87171" stroke-width="6" stroke-linecap="round"/>`;
+      if (d.badge) body += `<rect x="${x0 + w + 30}" y="${y - 64}" width="160" height="66" rx="33" fill="${t.acc}"/><text x="${x0 + w + 110}" y="${y - 19}" font-size="36" font-weight="800" fill="${shade(bg, 0.6)}" text-anchor="middle" ${F}>${esc(d.badge)}</text>`;
+      y += 60;
+    }
+    else if (d.from) { body += `<text x="${W / 2}" y="${y - 20}" font-size="32" font-weight="600" fill="#ffffff" fill-opacity="0.65" letter-spacing="4" text-anchor="middle" ${F}>${esc(d.from.toUpperCase())}</text>`; y += 20; }
+    // Prijs zo groot als past, zonder de knop onderaan te raken
+    if (d.price) { const room = (H - 380) - y - (d.perMg ? 66 + 10 : 0); const ps = Math.max(70, Math.min(140, Math.floor(TW / (clean(d.price).length * 0.66)), Math.floor(room / 0.75))); body += `<text x="${W / 2}" y="${y + ps * 0.75}" font-size="${ps}" font-weight="800" fill="#ffffff" text-anchor="middle" ${F}>${esc(d.price)}</text>`; y += ps * 0.75 + 66; }
+    if (d.perMg) body += `<text x="${W / 2}" y="${y}" font-size="42" font-weight="600" fill="${t.acc}" text-anchor="middle" ${F}>${esc(d.perMg)}</text>`;
+  }
+  // Oproep onderaan (boven de antwoordbalk van Instagram)
+  const cta = clean(d.cta || '');
+  const foot = `<rect x="${X}" y="${H - 340}" width="${TW}" height="120" rx="60" fill="${t.acc}"/>
+  <text x="${W / 2}" y="${H - 264}" font-size="44" font-weight="800" fill="${shade(bg, 0.55)}" text-anchor="middle" ${F}>${esc(cta || clean(d.footer || ''))}</text>
+  <text x="${W / 2}" y="${H - 165}" font-size="34" font-weight="700" fill="#ffffff" fill-opacity="0.85" text-anchor="middle" ${F}>${esc(cta ? clean(d.footer || '') : '')}</text>`;
+  let pic = '';
+  if (photo) {
+    const S = 720, px = (W - S) / 2, py = 360;
+    pic = `<image href="data:${photo.mime};base64,${photo.buf.toString('base64')}" x="${px}" y="${py}" width="${S}" height="${S}" preserveAspectRatio="xMidYMid slice"/>
+    <rect x="0" y="${py + S - 220}" width="${W}" height="240" fill="url(#fadeB)"/>
+    <rect x="0" y="${py - 10}" width="${W}" height="140" fill="url(#fadeT)"/>
+    <rect x="${px - 2}" y="${py}" width="140" height="${S}" fill="url(#fadeL)"/>
+    <rect x="${px + S - 138}" y="${py}" width="140" height="${S}" fill="url(#fadeR)"/>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+  <defs>
+    <radialGradient id="glow" cx="0.5" cy="0.35" r="0.7"><stop offset="0" stop-color="${shade(bg, 1.9)}"/><stop offset="1" stop-color="${bg}"/></radialGradient>
+    <linearGradient id="fadeB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${bg}" stop-opacity="0"/><stop offset="1" stop-color="${bg}"/></linearGradient>
+    <linearGradient id="fadeT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${bg}"/><stop offset="1" stop-color="${bg}" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fadeL" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${bg}"/><stop offset="1" stop-color="${bg}" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fadeR" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${bg}" stop-opacity="0"/><stop offset="1" stop-color="${bg}"/></linearGradient>
+  </defs>
+  <rect width="${W}" height="${H}" fill="${photo ? bg : 'url(#glow)'}"/>
+  ${photo ? '' : `<circle cx="${W / 2}" cy="700" r="420" fill="${t.acc}" fill-opacity="0.07"/>`}
+  ${pic}
+  ${body}
+  ${foot}
+</svg>`;
+}
+
 // kind: deal | tip | spotlight | drop
 // data: { title, subtitle, price, oldPrice, badge, perMg, from, text, footer, brand, usps, image: Buffer (PNG/WebP/JPEG) }
-async function render(kind, data) {
+async function render(kind, data, format) {
   if (!(await init())) return null;
   try {
     const photo = data.image ? toPng(data.image) : null;
-    return new Resvg(svg(kind, { ...data, photo }), { fitTo: { mode: 'width', value: 1080 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: 'Montserrat' } }).render().asPng();
+    const make = format === 'story' ? svgStory : svg;
+    return new Resvg(make(kind, { ...data, photo }), { fitTo: { mode: 'width', value: 1080 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: 'Montserrat' } }).render().asPng();
   } catch { return null; }
 }
 

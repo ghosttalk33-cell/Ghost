@@ -670,10 +670,18 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
   const useImages = () => st().images !== false;
   // Tekst + afsluiter (wisselende link en hashtags), ingekort tot wat op X past.
   function forX(body, tagsFrom) {
-    const f = footer(tagsFrom || body);
+    let f = footer(tagsFrom || body);
+    // Groepslink vast erbij (X en WhatsApp sturen zo mensen naar de groep)
+    const g = groupLink();
+    if (st().xGroupLink !== false && g && !(body + f).includes(g)) f = `💬 Praat mee: ${g}` + (f ? `\n${f}` : '');
     let t = f ? `${body}\n\n${f}` : body;
-    if (xLength(t) > xLimit()) t = body; // eerst de afsluiter weglaten
-    while (xLength(t) > xLimit() && t.includes('\n')) t = t.slice(0, t.lastIndexOf('\n')).trim();
+    // Te lang? Eerst de hashtags en wisselende link weglaten, maar de groepslink houden.
+    if (xLength(t) > xLimit() && st().xGroupLink !== false && g && !body.includes(g)) t = `${body}\n\n💬 ${g}`;
+    if (xLength(t) > xLimit()) t = body;
+    // Nog te lang: regels van de tekst weglaten (van onderen), de groepslink blijft eronder staan.
+    const gl = st().xGroupLink !== false && g && !body.includes(g) ? `\n\n💬 ${g}` : '';
+    let b2 = body;
+    while (xLength(t) > xLimit() && b2.includes('\n')) { b2 = b2.slice(0, b2.lastIndexOf('\n')).trim(); t = b2 + gl; }
     return t;
   }
   // Een bericht is { text, card }: card = { kind, data } voor het plaatje (of leeg).
@@ -793,7 +801,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     return groupTitle;
   }
   // Plaatje maken (null als de plaatjesmaker er (nog) niet is). Met productfoto als die er is.
-  async function png(item) {
+  async function png(item, format) {
     if (!item || !item.card || !useImages()) return null;
     const data = { ...item.card.data };
     const { shop } = shopOffers();
@@ -802,7 +810,8 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     else if (item.card.photo) data.image = await download(item.card.photo);
     data.brand = item.card.kind === 'tip' ? (await groupName()) || shopBrand() : shopBrand() || data.brand || '';
     if (item.card.kind === 'tip') data.usps = ['Uitleg en nieuws', 'Geen medisch advies', 'Research use only'];
-    return card.render(item.card.kind, data).catch(() => null);
+    if (format === 'story') { const g = groupLink(); data.cta = g ? `Join ${g}` : ''; if (item.card.kind !== 'tip' && shop) data.footer = host(shop.url); }
+    return card.render(item.card.kind, data, format).catch(() => null);
   }
   async function sendPhoto(chatId, buf, captionHtml, markup) {
     const fd = new FormData();
@@ -812,7 +821,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     if (markup) fd.append('reply_markup', JSON.stringify(markup));
     return tg('sendPhoto', fd);
   }
-  const X_KIND = { news: '🧬 Nieuws', tip: '📚 Weetje', deal: '💰 Deal', drop: '📉 Prijsdaling', spotlight: '⭐ Peptide van de week', new: '🆕 Nieuw product', restock: '🎉 Weer op voorraad', promo: '🏷️ Actie' };
+  const X_KIND = { weekly: '🧠 Weekoverzicht', news: '🧬 Nieuws', tip: '📚 Weetje', deal: '💰 Deal', drop: '📉 Prijsdaling', spotlight: '⭐ Peptide van de week', new: '🆕 Nieuw product', restock: '🎉 Weer op voorraad', promo: '🏷️ Actie' };
   async function sendXDraft(kind, item) {
     const s = st();
     if (!item || !item.text) return false;
@@ -822,8 +831,11 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const id = require('crypto').randomBytes(6).toString('hex');
     const MEDIA = path.join(dir, 'data', 'social', 'media');
     if (img) { fs.mkdirSync(MEDIA, { recursive: true }); fs.writeFileSync(path.join(MEDIA, id + '.png'), img); }
-    D.xDrafts = [{ id, kind, label: X_KIND[kind] || '', text, img: img ? id + '.png' : '', t: Date.now() }, ...(D.xDrafts || [])];
-    for (const old of D.xDrafts.slice(40)) if (old.img) fs.unlink(path.join(MEDIA, old.img), () => {});
+    // Ook een story-versie (9:16) voor Instagram en TikTok
+    const story = img ? await png(item, 'story') : null, sid = require('crypto').randomBytes(6).toString('hex');
+    if (story) fs.writeFileSync(path.join(MEDIA, sid + '.png'), story);
+    D.xDrafts = [{ id, kind, label: X_KIND[kind] || '', text, img: img ? id + '.png' : '', story: story ? sid + '.png' : '', t: Date.now() }, ...(D.xDrafts || [])];
+    for (const old of D.xDrafts.slice(40)) { if (old.img) fs.unlink(path.join(MEDIA, old.img), () => {}); if (old.story) fs.unlink(path.join(MEDIA, old.story), () => {}); }
     D.xDrafts = D.xDrafts.slice(0, 40); save();
     const row1 = [
       { text: '𝕏 Alleen tekst', url: 'https://x.com/intent/post?text=' + encodeURIComponent(text) },
@@ -871,7 +883,34 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     return st().adminId ? sendXDraft(kind, item) : true;
   }
   // Zet social.js na het nieuws in de groep, zodat de X-versie hetzelfde nieuws gebruikt.
-  function setNews(items) { D.lastNews = { day: nl().day, items: (items || []).slice(0, 10) }; save(); }
+  function setNews(items) {
+    D.lastNews = { day: nl().day, items: (items || []).slice(0, 10) };
+    // Voor het weekoverzicht: nieuws van de afgelopen 10 dagen
+    const seen = new Set((D.newsWeek || []).map(x => x.url));
+    D.newsWeek = [...(items || []).filter(x => !seen.has(x.url)).map(x => ({ title: x.titleNl || x.title, orig: x.title, source: x.source, url: x.url, t: Date.now() })), ...(D.newsWeek || [])].filter(x => Date.now() - x.t < 10 * 864e5).slice(0, 80);
+    save();
+  }
+  // ---------- 🧠 Weekoverzicht (AI) ----------
+  async function postWeekly() {
+    const items = (D.newsWeek || []).filter(x => Date.now() - x.t < 7.5 * 864e5);
+    if (!items.length) throw new Error('Nog geen nieuws van deze week (het dagelijkse nieuws moet aan staan).');
+    let summary = '';
+    const a = st().ai || {};
+    if (a.enabled !== false && a.key) {
+      const sys = 'Je schrijft voor een Nederlandstalige Telegram-groep over peptides een kort weekoverzicht van het nieuws. Regels: alleen op basis van de gegeven berichten, niets verzinnen; precies 5 korte punten in gewoon Nederlands, elk 1 à 2 zinnen, wat er gebeurde en waarom het interessant is; per punt de bron tussen haakjes; geen medisch advies, geen doseringen, geen shops of producten noemen; begin elk punt met een passend emoji. Geen inleiding en geen afsluiting, alleen de 5 punten.';
+      const list = items.slice(0, 30).map((x, i) => `${i + 1}. ${x.title} (${x.source})`).join('\n');
+      try { summary = await ai.ask(sys, [{ role: 'user', text: 'Het nieuws van deze week:\n' + list }]); } catch (e) { status.error = 'AI: ' + e.message; }
+    }
+    // Zonder AI (of als die niet lukt): de 5 belangrijkste koppen
+    const body = summary ? aiFormat(summary) : items.slice(0, 5).map(x => `🔹 ${esc(x.title)} <i>(${esc(x.source)})</i>`).join('\n\n');
+    const week = Math.ceil(((new Date() - new Date(new Date().getFullYear(), 0, 1)) / 864e5 + new Date(new Date().getFullYear(), 0, 1).getDay() + 1) / 7);
+    const links = items.slice(0, 5).map(x => `<a href="${esc(x.url)}">${esc(x.source)}</a>`).join(' · ');
+    const html = `🧠 <b>Peptide-weekoverzicht · week ${week}</b>\n\n${body}\n\n📰 Bronnen: ${links}\n\n<i>ℹ️ Alleen ter informatie, geen medisch advies.</i>`;
+    for (const c of getSettings().telegram.chats || []) await tg('sendMessage', { chat_id: c, text: html.slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true }).catch(e => { status.error = e.message; });
+    const plain = `🧠 Peptide-weekoverzicht · week ${week}\n\n${(summary || items.slice(0, 5).map(x => '🔹 ' + x.title).join('\n')).replace(/\*\*/g, '')}`;
+    if ((st().xdrafts || {}).enabled) await sendXDraft('weekly', { text: forX(plain, plain) }).catch(() => {});
+    return true;
+  }
 
   // ---------- Peilingen (wekelijks) ----------
   // Om de week een peiling "Welke peptide wil je als peptide van de week?": de winnaar komt maandag in de spotlight.
@@ -1543,6 +1582,9 @@ ${faqs || '-'}`;
         if (iv.weekly !== false && t.wd === 0 && D.lastStandings !== t.day && past(t, iv.time || '18:00') && counts(contestMonth()).length) { D.lastStandings = t.day; save(); await postStandings(); }
         if (t.day.endsWith('-01') && D.lastWinner !== t.day && past(t, '12:00')) { D.lastWinner = t.day; save(); await announceWinner(); }
       }
+      // Weekoverzicht (AI) op zondagochtend
+      const wk = s.weekly || {};
+      if (wk.enabled !== false && D.lastWeekly !== t.day && t.wd === Number(wk.day ?? 0) && past(t, wk.time || '10:00')) { D.lastWeekly = t.day; save(); await postWeekly().catch(e => { status.error = e.message; }); }
       // Peiling (wekelijks)
       const po = s.poll || {};
       if (po.enabled && D.lastPoll !== t.day && t.wd === Number(po.day ?? 4) && past(t, po.time || '19:30')) { D.lastPoll = t.day; save(); await postPoll(); }
@@ -1652,7 +1694,8 @@ ${faqs || '-'}`;
   return {
     aiTest: async q => { await groupName(); return ai.ask(aiSystem(), [{ role: 'user', text: q }]); }, aiSystem,
     drafts: () => (D.xDrafts || []).slice(0, 40),
-    sync, restart, info, chats: () => status.chats, postSpotlight, pinHelp, setNews, postPoll, postQuiz, postStock, sendBackup, checkPromo, checkAnnouncements, postStandings, announceWinner, postInviteAnnouncement,
+    sync, restart, info, chats: () => status.chats, postSpotlight, pinHelp, setNews, postPoll, postQuiz, postStock, sendBackup, checkPromo, checkAnnouncements, postStandings, announceWinner, postInviteAnnouncement, postWeekly,
+    members: async () => { const c = (getSettings().telegram.chats || [])[0]; return c ? tg('getChatMemberCount', { chat_id: c }) : 0; },
     dashboard: () => ({ stats: D.stats, scores: Object.values(D.scores || {}).sort((a, b) => b.pts - a.pts).slice(0, 10), alarms: D.alarms.length,
       polls: (D.polls || []).slice(0, 5), quizzes: (D.quizzes || []).length, compete: competition().rows.length }),
     // "Nu sturen" in de Poster: alleen naar jou, niet ook in de groep.

@@ -45,7 +45,7 @@ module.exports = function createSocial({ dir }) {
       images: true,
       stock: { enabled: true, times: ['11:00'] },
       invite: { enabled: true, weekly: true, time: '18:00', prize: '', prizes: ['Gratis vial naar keuze (t.w.v. max. €55) bij je volgende bestelling', '15% korting op je volgende bestelling', '10% korting op je volgende bestelling'], min: 3 },
-      announce: { enabled: true }, promo: { enabled: true }, watchdog: { enabled: true }, backup: { enabled: true, time: '03:30' },
+      announce: { enabled: true }, weekly: { enabled: true, day: 0, time: '10:00' }, xGroupLink: true, promo: { enabled: true }, watchdog: { enabled: true }, backup: { enabled: true, time: '03:30' },
       ai: { enabled: true, key: '', model: '', daily: 400, perUser: 30 },
       poll: { enabled: true, day: 4, time: '19:30' },
       quiz: { enabled: true, days: [3, 0], time: '20:00' },
@@ -548,6 +548,8 @@ module.exports = function createSocial({ dir }) {
           if (a.unlinkAdmin) { o.adminId = 0; o.adminName = ''; }
           if ('images' in a) o.images = !!a.images;
           for (const k of ['announce', 'promo', 'watchdog']) if (a[k]) o[k].enabled = !!a[k].enabled;
+          if ('xGroupLink' in a) o.xGroupLink = !!a.xGroupLink;
+          if (a.weekly) { o.weekly.enabled = !!a.weekly.enabled; if ('day' in a.weekly) o.weekly.day = Math.min(6, Math.max(0, +a.weekly.day || 0)); if (/^\d{1,2}:\d{2}$/.test(a.weekly.time || '')) o.weekly.time = a.weekly.time; }
           if (a.invite) { const v = o.invite; if ('enabled' in a.invite) v.enabled = !!a.invite.enabled; if ('weekly' in a.invite) v.weekly = !!a.invite.weekly; if (typeof a.invite.prize === 'string') v.prize = a.invite.prize.slice(0, 200); if (Array.isArray(a.invite.prizes)) v.prizes = a.invite.prizes.slice(0, 3).map(x => String(x || '').slice(0, 120)); if ('min' in a.invite) v.min = Math.min(100, Math.max(1, +a.invite.min || 1)); if (/^\d{1,2}:\d{2}$/.test(a.invite.time || '')) v.time = a.invite.time; }
           if (a.backup) { o.backup.enabled = !!a.backup.enabled; if (/^\d{1,2}:\d{2}$/.test(a.backup.time)) o.backup.time = a.backup.time; }
           if (a.stock) { o.stock.enabled = !!a.stock.enabled; if (Array.isArray(a.stock.times)) o.stock.times = a.stock.times.map(String).filter(x => /^\d{1,2}:\d{2}$/.test(x)).map(x => x.padStart(5, '0')).slice(0, 6); }
@@ -668,6 +670,8 @@ module.exports = function createSocial({ dir }) {
         return json(res, 200, { ok: true, answer: out });
       }
       if (p === '/drafts') return json(res, 200, { drafts: bot.drafts() });
+      if (p === '/bot/weekly' && req.method === 'POST') { await bot.postWeekly(); return json(res, 200, { ok: true }); }
+      if (p === '/bot/members') { let n = 0; try { n = await bot.members(); } catch {} return json(res, 200, { members: n || 0, group: (settings.telegram.chats || [])[0] || '' }); }
       if (p === '/bot/inviteannounce' && req.method === 'POST') { await bot.postInviteAnnouncement(); return json(res, 200, { ok: true }); }
       if (p === '/bot/standings' && req.method === 'POST') { await bot.postStandings(); return json(res, 200, { ok: true }); }
       if (p === '/bot/backup' && req.method === 'POST') { if (!settings.bot.adminId) throw new Error('Koppel eerst jezelf: stuur je bot privé /start.'); await bot.sendBackup(); return json(res, 200, { ok: true }); }
