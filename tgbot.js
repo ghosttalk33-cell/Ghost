@@ -242,7 +242,12 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
       const last = parts.length > 1 ? parts[parts.length - 1].replace(/[€$]/g, '').replace(',', '.') : '';
       if (/^\d+(\.\d+)?$/.test(last)) { max = parseFloat(last); parts.pop(); }
       if (!parts.length || max == null) return '🔔 <b>Prijsalarm</b>\n\nTyp: <code>/alarm [peptide] [maximale prijs]</code>\nBijvoorbeeld: <code>/alarm bpc 8</code>\n\nZodra BPC-157 bij ' + esc(host(shop.url)) + ' €8 of minder kost, krijg je een privébericht.';
-    } else if (!parts.length) return '📦 <b>Voorraad-alarm</b>\n\nTyp: <code>/voorraad [peptide]</code>\nBijvoorbeeld: <code>/voorraad retatrutide</code>\n\nZodra het weer op voorraad is, krijg je een privébericht.';
+    } else if (!parts.length) {
+      // Laat meteen zien wat er nu uitverkocht is, zodat leden alleen nog hoeven te tikken.
+      const out = [...new Set(list.filter(o => o.inStock === false).map(o => labelOf(o)))].filter(n => !list.some(o => labelOf(o) === n && o.inStock !== false));
+      return '📦 <b>Voorraad-alarm</b>\n\nTyp <code>/voorraad naam</code>, dan krijg je een privébericht zodra het weer op voorraad is.\n\n' +
+        (out.length ? `<b>Nu uitverkocht bij ${esc(host(shop.url))}:</b>\n${out.slice(0, 15).map(n => `• ${esc(n)}: <code>/voorraad ${esc(n.replace(/\s*\(.*\)$/, '').toLowerCase())}</code>`).join('\n')}` : `✅ Alles is nu op voorraad bij ${esc(host(shop.url))}.`);
+    }
     const q = parts.join(' ');
     const hits = match(list, q);
     if (!hits.length) return `"${esc(q)}" heb ik niet gevonden bij ${esc(host(shop.url))}. Bekijk alle peptides met /peptides`;
@@ -642,7 +647,9 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     D.xTipIdx = ((D.xTipIdx || 0) + 1) % all.length; save();
     const g = groupLink();
     const body = `🧬 Wist je dat… ${p.name}\n\n${p.what}\n\n🔬 ${p.research}` + (g ? `\n\n💬 Vragen? Praat mee in onze groep: ${g}` : '');
-    const off = list.filter(o => o.inStock !== false && o.peptides && o.peptides.length === 1 && match([o], p.name).length)[0] || null;
+    // Foto: het losse product, of anders een combinatie waar deze peptide in zit (bijv. TB-500 → Wolverine).
+    const has = o => o.inStock !== false && match([o], p.name).length;
+    const off = list.filter(o => has(o) && o.peptides && o.peptides.length === 1)[0] || list.filter(o => has(o) && o.peptides && o.peptides.length > 1).sort((a, b) => a.peptides.length - b.peptides.length)[0] || null;
     return { text: forX(body, p.name), card: { kind: 'tip', offer: off, data: { title: p.name, text: `${p.what} ${p.research}`, footer: g || st().shop } } };
   }
   function xDeal() {
