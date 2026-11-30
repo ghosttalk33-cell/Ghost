@@ -43,6 +43,7 @@ module.exports = function createSocial({ dir }) {
       summary: { enabled: true, time: '21:00' },
       xdrafts: { enabled: true, group: true, news: '09:30', tip: '14:00', deal: '19:00', drops: true },
       images: true,
+      stock: { enabled: true, times: ['11:00', '16:00', '20:30'] },
       ai: { enabled: true, key: '', model: '', daily: 400, perUser: 30 },
       poll: { enabled: true, day: 4, time: '19:30' },
       quiz: { enabled: true, days: [3, 0], time: '20:00' },
@@ -504,6 +505,7 @@ module.exports = function createSocial({ dir }) {
           if (a.summary) { o.summary.enabled = !!a.summary.enabled; if (/^\d{1,2}:\d{2}$/.test(a.summary.time)) o.summary.time = a.summary.time; }
           if (a.unlinkAdmin) { o.adminId = 0; o.adminName = ''; }
           if ('images' in a) o.images = !!a.images;
+          if (a.stock) { o.stock.enabled = !!a.stock.enabled; if (Array.isArray(a.stock.times)) o.stock.times = a.stock.times.map(String).filter(x => /^\d{1,2}:\d{2}$/.test(x)).map(x => x.padStart(5, '0')).slice(0, 6); }
           if (a.ai) {
             if ('enabled' in a.ai) o.ai.enabled = !!a.ai.enabled;
             const k = String(a.ai.key || '').trim();
@@ -606,7 +608,7 @@ module.exports = function createSocial({ dir }) {
         const q = new URL(req.url, 'http://x').searchParams.get('q');
         const what = new URL(req.url, 'http://x').searchParams.get('what') || 'deals';
         const pv = { deals: () => bot.preview.deals(), price: () => bot.preview.price(q || 'bpc'), info: () => bot.preview.info(q || 'bpc'), calc: () => bot.preview.calc(q || '10mg 2ml 250mcg'),
-          coa: () => bot.preview.coa(q || 'bpc'), pinhelp: () => bot.preview.pinhelp(), adminhelp: () => bot.preview.adminhelp(),
+          coa: () => bot.preview.coa(q || 'bpc'), stock: () => bot.preview.stock(), pinhelp: () => bot.preview.pinhelp(), adminhelp: () => bot.preview.adminhelp(),
           compete: () => bot.preview.compete(), wishes: () => bot.preview.wishes(), top: () => bot.preview.top(), spotlight: () => bot.preview.spotlight() || 'Nog geen prijzen van de shop.', stats: () => bot.preview.stats(), help: () => bot.preview.help() }[what] || (() => '');
         return json(res, 200, { info: bot.info(), preview: pv() });
       }
@@ -621,6 +623,7 @@ module.exports = function createSocial({ dir }) {
         const out = await bot.aiTest(String(b.q || 'Wat is BPC-157 en wat kost het?').slice(0, 500));
         return json(res, 200, { ok: true, answer: out });
       }
+      if (p === '/bot/stock' && req.method === 'POST') { if (!(await bot.postStock())) throw new Error('Nog geen prijzen of geen groep gekoppeld.'); return json(res, 200, { ok: true }); }
       if (p === '/bot/poll' && req.method === 'POST') { if (!(await bot.postPoll())) throw new Error('Er is nog geen groep gekoppeld.'); return json(res, 200, { ok: true }); }
       if (p === '/bot/quiz' && req.method === 'POST') { if (!(await bot.postQuiz())) throw new Error('Er is nog geen groep gekoppeld.'); return json(res, 200, { ok: true }); }
       // Voorbeeld-plaatje (deal) voor de Poster

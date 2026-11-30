@@ -225,6 +225,48 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
   const cmdDiscount = () => (st().discount?.text || '').trim() ? `🎁 ${esc(st().discount.text.trim())}\n\n🛒 ${esc(st().shop)}` : `🎁 Er is op dit moment geen kortingscode. Houd de groep in de gaten!`;
   const cmdRules = () => esc(st().rules?.text || 'Wees respectvol en houd het netjes.');
 
+  // ---------- Voorraadoverzicht ----------
+  // ✅ wat op voorraad is (met alle verpakkingen) en ❌ wat uitverkocht is (met een tikbaar alarm-commando).
+  function stockText(withHelp) {
+    const { shop, list, want } = shopOffers();
+    if (!shop || !list.length) return noPrices(want);
+    const groups = new Map();
+    for (const o of list) {
+      if (!o.peptide && !o.name) continue;
+      // Combinaties met hun shopnaam (Glow, Wolverine …), losse peptides als "Big T (Tirzepatide)".
+      const blend = o.peptides && o.peptides.length > 1;
+      const n = (blend ? String(o.name || o.peptide) : labelOf(o)).replace(/\s+\d+(?:[.,+]\d+)*\s?(mg|mcg|ml)\b.*$/i, '').trim();
+      const g = groups.get(n) || { inn: [], out: [] };
+      (o.inStock === false ? g.out : g.inn).push(o);
+      groups.set(n, g);
+    }
+    const names = [...groups.keys()].sort((a, b) => a.localeCompare(b, 'nl'));
+    const doses = arr => [...new Set(arr.sort((a, b) => (a.totalMg || 0) - (b.totalMg || 0)).map(o => o.dose).filter(Boolean))].join(', ');
+    const inn = names.filter(n => groups.get(n).inn.length), out = names.filter(n => !groups.get(n).inn.length);
+    const part = names.filter(n => groups.get(n).inn.length && groups.get(n).out.length);
+    const t = shop.lastScan ? new Date(shop.lastScan).toLocaleTimeString('nl-NL', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit' }) : '';
+    const cmd = n => esc(n.replace(/\s*\(.*\)$/, '').toLowerCase());
+    let txt = `📦 <b>Voorraad bij ${esc(host(shop.url))}</b>${t ? ` <i>(bijgewerkt ${t})</i>` : ''}\n\n`;
+    txt += inn.length ? `✅ <b>Op voorraad</b>\n${inn.map(n => `• ${esc(n)}${doses(groups.get(n).inn) ? ': ' + esc(doses(groups.get(n).inn)) : ''}`).join('\n')}` : '✅ Op dit moment is niets op voorraad.';
+    if (part.length) txt += `\n\n⚠️ <b>Deels uitverkocht</b>\n${part.map(n => `• ${esc(n)} ${esc(doses(groups.get(n).out))}: <code>/voorraad ${cmd(n)}</code>`).join('\n')}`;
+    if (out.length) txt += `\n\n❌ <b>Uitverkocht</b>\n${out.map(n => `• ${esc(n)}: <code>/voorraad ${cmd(n)}</code>`).join('\n')}`;
+    txt += (out.length || part.length) ? `\n\n🔔 Tik op een commando, dan krijg je een privébericht zodra het weer binnen is.` : '';
+    txt += `\n💰 Prijzen: /deals${shopLink(shop)}`;
+    return txt;
+  }
+  async function postStock() {
+    const text = stockText();
+    if (!text || text.startsWith('De prijzen van')) return false;
+    D.stockMsg ||= {};
+    for (const c of getSettings().telegram.chats || []) {
+      // Vorige overzicht weghalen, zodat de groep niet volloopt.
+      if (D.stockMsg[c]) await tg('deleteMessage', { chat_id: c, message_id: D.stockMsg[c] }).catch(() => {});
+      try { const m = await tg('sendMessage', { chat_id: c, text, parse_mode: 'HTML', disable_web_page_preview: true }); D.stockMsg[c] = m.message_id; save(); }
+      catch (e) { status.error = e.message; }
+    }
+    return true;
+  }
+
   // ---------- Alarmen ----------
   function botStartLink(param) { return status.username ? `https://t.me/${status.username}?start=${param}` : ''; }
   function needPrivate(u) {
@@ -242,12 +284,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
       const last = parts.length > 1 ? parts[parts.length - 1].replace(/[€$]/g, '').replace(',', '.') : '';
       if (/^\d+(\.\d+)?$/.test(last)) { max = parseFloat(last); parts.pop(); }
       if (!parts.length || max == null) return '🔔 <b>Prijsalarm</b>\n\nTyp: <code>/alarm [peptide] [maximale prijs]</code>\nBijvoorbeeld: <code>/alarm bpc 8</code>\n\nZodra BPC-157 bij ' + esc(host(shop.url)) + ' €8 of minder kost, krijg je een privébericht.';
-    } else if (!parts.length) {
-      // Laat meteen zien wat er nu uitverkocht is, zodat leden alleen nog hoeven te tikken.
-      const out = [...new Set(list.filter(o => o.inStock === false).map(o => labelOf(o)))].filter(n => !list.some(o => labelOf(o) === n && o.inStock !== false));
-      return '📦 <b>Voorraad-alarm</b>\n\nTyp <code>/voorraad naam</code>, dan krijg je een privébericht zodra het weer op voorraad is.\n\n' +
-        (out.length ? `<b>Nu uitverkocht bij ${esc(host(shop.url))}:</b>\n${out.slice(0, 15).map(n => `• ${esc(n)}: <code>/voorraad ${esc(n.replace(/\s*\(.*\)$/, '').toLowerCase())}</code>`).join('\n')}` : `✅ Alles is nu op voorraad bij ${esc(host(shop.url))}.`);
-    }
+    } else if (!parts.length) return stockText(true);
     const q = parts.join(' ');
     const hits = match(list, q);
     if (!hits.length) return `"${esc(q)}" heb ik niet gevonden bij ${esc(host(shop.url))}. Bekijk alle peptides met /peptides`;
@@ -1206,6 +1243,18 @@ ${faqs || '-'}`;
           for (const item of xDrops()) { await toGroup(item); await sendXDraft('drop', item).catch(() => {}); }
         }
       }
+      // Voorraadoverzicht (een paar keer per dag)
+      const sk = s.stock || {};
+      if (sk.enabled) {
+        D.stockLast ||= {};
+        for (const time of (sk.times || []).filter(Boolean)) {
+          if (D.stockLast[time] === t.day || !past(t, time)) continue;
+          // Alleen het laatste tijdstip dat al voorbij is plaatsen (niet drie tegelijk na een herstart)
+          const later = (sk.times || []).filter(x => x && x > time && past(t, x));
+          D.stockLast[time] = t.day; save();
+          if (!later.length) await postStock();
+        }
+      }
       // Peiling (wekelijks)
       const po = s.poll || {};
       if (po.enabled && D.lastPoll !== t.day && t.wd === Number(po.day ?? 4) && past(t, po.time || '19:30')) { D.lastPoll = t.day; save(); await postPoll(); }
@@ -1313,12 +1362,12 @@ ${faqs || '-'}`;
 
   return {
     aiTest: async q => { await groupName(); return ai.ask(aiSystem(), [{ role: 'user', text: q }]); }, aiSystem,
-    sync, restart, info, chats: () => status.chats, postSpotlight, pinHelp, setNews, postPoll, postQuiz,
+    sync, restart, info, chats: () => status.chats, postSpotlight, pinHelp, setNews, postPoll, postQuiz, postStock,
     dashboard: () => ({ stats: D.stats, scores: Object.values(D.scores || {}).sort((a, b) => b.pts - a.pts).slice(0, 10), alarms: D.alarms.length,
       polls: (D.polls || []).slice(0, 5), quizzes: (D.quizzes || []).length, compete: competition().rows.length }),
     // "Nu sturen" in de Poster: alleen naar jou, niet ook in de groep.
     sendXNow: async () => { let n = 0; for (const k of ['news', 'tip', 'deal']) if (await makeX(k, { group: false }).catch(() => false)) n++; return n; },
-    preview: { deals: cmdDeals, price: cmdPrice, list: cmdList, info: cmdInfo, calc: cmdCalc, coa: cmdCoa, spotlight: () => { const i = D.spotIdx; const t = spotlightText(); D.spotIdx = i; save(); return t; }, stats: statsText, help, pinhelp: pinHelpText, adminhelp: adminHelp, compete: () => competeText(true), wishes: wishesText, top: cmdTop,
+    preview: { deals: cmdDeals, price: cmdPrice, list: cmdList, info: cmdInfo, calc: cmdCalc, coa: cmdCoa, spotlight: () => { const i = D.spotIdx; const t = spotlightText(); D.spotIdx = i; save(); return t; }, stats: statsText, help, stock: () => stockText(), pinhelp: pinHelpText, adminhelp: adminHelp, compete: () => competeText(true), wishes: wishesText, top: cmdTop,
       deal: async () => { const it = xDeal(); return it ? { text: it.text, png: await png(it) } : null; } },
   };
 };
