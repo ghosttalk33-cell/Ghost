@@ -86,6 +86,16 @@ module.exports = function createSocial({ dir }) {
     if (String(v.prizes) === 'Gratis vial naar keuze,15% korting,10% korting') v.prizes = ['Gratis vial naar keuze (t.w.v. max. €55) bij je volgende bestelling', '15% korting op je volgende bestelling', '10% korting op je volgende bestelling'];
     settings.autoOn5 = true; save('settings.json', settings);
   }
+  // Eenmalig: de groep heeft een nieuwe openbare link (t.me/peptidetilburg → t.me/peptidepraat).
+  // Overal in de instellingen de oude naam vervangen (koppeling, links onder berichten, teksten).
+  if (!settings.autoOn6) {
+    const fix = v => typeof v === 'string' ? v.replace(/peptidetilburg/gi, 'peptidepraat')
+      : Array.isArray(v) ? v.map(fix) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fix(x)])) : v;
+    const before = JSON.stringify(settings);
+    settings = fix(settings);
+    settings.autoOn6 = true; save('settings.json', settings);
+    if (before !== JSON.stringify(settings).replace(',"autoOn6":true', '')) console.log('  ✅ Groepslink bijgewerkt naar t.me/peptidepraat');
+  }
   // Eenmalig: voorraadoverzicht van 3× naar 1× per dag (11:00).
   if (!settings.autoOn3) {
     if (String(settings.bot.stock.times) === '11:00,16:00,20:30') settings.bot.stock.times = ['11:00'];

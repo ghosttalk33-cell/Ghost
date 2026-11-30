@@ -1149,7 +1149,8 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const I = inv();
     const chat = (getSettings().telegram.chats || [])[0];
     if (!chat) throw new Error('Er is nog geen groep gekoppeld.');
-    if (I.links[u.id] && I.links[u.id].chat === chat) return I.links[u.id].link;
+    // Bestaande link blijven gebruiken, ook als de groep een andere @naam kreeg (de link hoort bij de groep zelf).
+    if (I.links[u.id] && I.links[u.id].link) return I.links[u.id].link;
     const r = await tg('createChatInviteLink', { chat_id: chat, name: `${String(u.first_name || u.username || 'lid').slice(0, 20)} · ${u.id}`.slice(0, 32) });
     I.links[u.id] = { link: r.invite_link, chat, name: u.first_name || u.username || '', t: Date.now() };
     save();
