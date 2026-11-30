@@ -301,7 +301,7 @@ module.exports = function createSocial({ dir }) {
   // ---------- Deals uit de prijsvolger ----------
   const SYM = { EUR: '€', USD: '$' };
   const money = (v, cur) => {
-    const n = v < 100 ? v.toFixed(2) : v.toFixed(0);
+    const n = v < 1000 ? v.toFixed(2) : v.toFixed(0); // exacte prijs (€215,96), alleen boven €1000 afgerond
     return (SYM[cur] || cur + ' ') + (cur === 'EUR' ? n.replace('.', ',') : n);
   };
   function pwData(region) {
