@@ -33,7 +33,7 @@ module.exports = function createSocial({ dir }) {
     bot: {
       enabled: true, commands: true, shop: 'nlpeptideshop.nl', region: 'nl', pinNews: true, cleanService: true, offset: 0,
       welcome: { enabled: true, text: '👋 Welkom {naam}!\n\n💰 /deals – de actuele prijzen van {shop}\n📚 /info bpc – uitleg over een peptide\n🧮 /reken – rekenhulp\n🔔 /alarm bpc 8 – bericht als de prijs zakt\n\nLees ook even de /regels. Alles wat ik kan: /help' },
-      captcha: { enabled: true, minutes: 5 },
+      captcha: { enabled: false, minutes: 5 },
       flood: { enabled: true, messages: 6, seconds: 10, muteMinutes: 10 },
       antispam: { enabled: true, maxWarn: 3, muteHours: 24, words: '', whitelist: 'peptidepraat.nl itidelabs.com nlpeptideshop.nl pubmed.ncbi.nlm.nih.gov ncbi.nlm.nih.gov nih.gov clinicaltrials.gov wikipedia.org janoshik.com fda.gov ema.europa.eu' },
       rules: { text: '📜 Groepsregels\n\n1. Wees respectvol tegen elkaar.\n2. Geen reclame en geen links naar andere shops of groepen.\n3. Geen spam, scams of crypto-aanbiedingen.\n4. Alles hier is informatie, geen medisch advies.\n\nWie de regels breekt, krijgt een waarschuwing. Na 3 waarschuwingen mag je 24 uur niets sturen.' },
@@ -96,6 +96,8 @@ module.exports = function createSocial({ dir }) {
     settings.autoOn6 = true; save('settings.json', settings);
     if (before !== JSON.stringify(settings).replace(',"autoOn6":true', '')) console.log('  ✅ Groepslink bijgewerkt naar t.me/peptidepraat');
   }
+  // Eenmalig: de knop "ik ben geen bot" uit (nieuwe leden worden niet meer verwijderd).
+  if (!settings.autoOn7) { settings.bot.captcha.enabled = false; settings.autoOn7 = true; save('settings.json', settings); }
   // Eenmalig: voorraadoverzicht van 3× naar 1× per dag (11:00).
   if (!settings.autoOn3) {
     if (String(settings.bot.stock.times) === '11:00,16:00,20:30') settings.bot.stock.times = ['11:00'];

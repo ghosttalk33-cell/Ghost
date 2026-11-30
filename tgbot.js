@@ -609,6 +609,16 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     await sendWelcome(chatId, [cq.from]).catch(() => {});
   }
   async function checkPending() {
+    // Knop uitgezet? Wie nog wacht meteen vrijgeven (niemand verwijderen).
+    if (!((st().captcha || {}).enabled)) {
+      for (const [key, p] of Object.entries(D.pending)) {
+        delete D.pending[key]; save();
+        await tg('restrictChatMember', { chat_id: p.chat, user_id: p.user, permissions: await permsOf(p.chat) }).catch(() => {});
+        await tg('deleteMessage', { chat_id: p.chat, message_id: p.msg }).catch(() => {});
+        creditInvite(p.user);
+      }
+      return;
+    }
     for (const [key, p] of Object.entries(D.pending)) {
       if (p.until > Date.now()) continue;
       delete D.pending[key]; save();
