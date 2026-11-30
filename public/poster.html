@@ -82,6 +82,7 @@
 <main>
   <nav class="tabs" id="tabs">
     <button data-tab="new" class="active">✍️ Nieuw</button>
+    <button data-tab="share">📤 Delen <span class="cnt" id="cntShare"></span></button>
     <button data-tab="planned">🗓️ Ingepland <span class="cnt" id="cntPlanned"></span></button>
     <button data-tab="history">📜 Geplaatst <span class="cnt" id="cntHistory"></span></button>
     <button data-tab="auto">🤖 Automatisch</button>
@@ -144,6 +145,15 @@
       <small class="muted">Tik op een voorstel om het in je bericht te zetten. Je kunt het daarna nog aanpassen.</small>
       <div id="sugg"></div>
     </div>
+  </section>
+
+  <!-- Delen met plaatje -->
+  <section class="panel" id="p-share">
+    <div class="card">
+      <h3>📤 Delen met plaatje</h3>
+      <small class="muted">De kant-en-klare berichten van de bot. Tik op <b>Delen met plaatje</b> en kies <b>X</b>, <b>WhatsApp</b> of <b>Instagram</b> in het menu: de app opent met het plaatje en de tekst erin. De tekst staat ook op je klembord, voor als een app hem niet overneemt (plak dan even).</small>
+    </div>
+    <div id="shareList"></div>
   </section>
 
   <!-- Ingepland -->
@@ -431,6 +441,7 @@ function toast(msg, ms = 3500) { const t = $('toast'); t.textContent = msg; t.st
 
 // ---------- Tabs ----------
 function show(tab) {
+  if (tab === 'share' && typeof loadDrafts === 'function') loadDrafts();
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'p-' + tab));
   try { localStorage.setItem('poster-tab', tab); } catch {}
@@ -730,6 +741,51 @@ function autoBody() {
 }
 $('saveAuto').onclick = async () => { if (await saveSettings(autoBody())) toast('✅ Opgeslagen'); };
 
+// ---------- 📤 Delen met plaatje (deelmenu van Android: tekst + plaatje in één keer) ----------
+let DRAFTS = [];
+async function loadDrafts() {
+  try { DRAFTS = (await api('/drafts')).drafts || []; } catch { DRAFTS = []; }
+  const today = new Date().toDateString();
+  $('cntShare').textContent = DRAFTS.filter(d => new Date(d.t).toDateString() === today).length || '';
+  $('shareList').innerHTML = DRAFTS.length ? DRAFTS.map(d => `<div class="card" id="d-${d.id}">
+      <div class="row" style="justify-content:space-between"><b>${esc(d.label)}</b><small class="muted">${new Date(d.t).toLocaleString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></div>
+      ${d.img ? `<img src="/api/social/media/${esc(d.img)}" alt="" style="width:100%;border-radius:10px;margin-top:8px">` : ''}
+      <details style="margin-top:6px"><summary>Tekst bekijken</summary><div class="post"><div class="txt">${esc(d.text)}</div></div></details>
+      <div class="row" style="margin-top:8px">
+        <button class="grow" data-share="${d.id}">📤 Delen met plaatje</button>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button class="secondary small" data-copytext="${d.id}">📋 Tekst kopiëren</button>
+        ${d.img ? `<a href="/api/social/media/${esc(d.img)}" download="ghost-${d.id}.png"><button class="secondary small">⬇️ Plaatje opslaan</button></a>` : ''}
+        <button class="secondary small" data-xonly="${d.id}">𝕏 Alleen tekst</button>
+        <button class="secondary small" data-waonly="${d.id}">📲 WhatsApp</button>
+      </div>
+    </div>`).join('') : '<div class="card empty">Nog geen berichten. De bot maakt ze elke dag (nieuws, weetje, deal). Je kunt ze ook laten maken bij 🔗 Koppelen → 🤖 Bot → 𝕏 Berichten voor X.</div>';
+  const h = location.hash.slice(1);
+  if (h && $('d-' + h)) { $('d-' + h).style.outline = '2px solid var(--accent)'; $('d-' + h).scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+}
+async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } }
+$('shareList').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = DRAFTS.find(x => x.id === (b.dataset.share || b.dataset.copytext || b.dataset.xonly || b.dataset.waonly)); if (!d) return;
+  if (b.dataset.copytext) { toast(await copyText(d.text) ? '📋 Tekst gekopieerd' : 'Kopiëren lukte niet'); return; }
+  if (b.dataset.xonly) { window.open('https://x.com/intent/post?text=' + encodeURIComponent(d.text), '_blank'); return; }
+  if (b.dataset.waonly) { window.open('https://wa.me/?text=' + encodeURIComponent(d.text), '_blank'); return; }
+  if (b.dataset.share) {
+    await copyText(d.text);
+    try {
+      const data = { text: d.text };
+      if (d.img) {
+        const blob = await (await fetch('/api/social/media/' + d.img)).blob();
+        const file = new File([blob], 'ghost.png', { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) data.files = [file];
+      }
+      if (!navigator.share) throw new Error('Delen wordt door deze browser niet ondersteund. Gebruik "Plaatje opslaan" en "Tekst kopiëren".');
+      await navigator.share(data);
+    } catch (err) { if (err.name !== 'AbortError') toast(err.message, 6000); }
+  }
+});
+
 // ---------- Laden ----------
 // ---------- Bot ----------
 function botBody() {
@@ -899,7 +955,8 @@ async function load() {
   try { S = await api('/state'); renderSettings(); renderPosts(); counters(); refreshFooter(); refreshBot(); aiState(); }
   catch (e) { toast(e.message); }
 }
-try { const t = localStorage.getItem('poster-tab'); if (t && $('p-' + t)) show(t); } catch {}
+try { const t = new URLSearchParams(location.search).get('tab') || localStorage.getItem('poster-tab'); if (t && $('p-' + t)) show(t); } catch {}
+loadDrafts();
 load();
 setInterval(() => { if (!document.hidden) load(); }, 20000);
 </script>

@@ -628,6 +628,7 @@ module.exports = function createSocial({ dir }) {
         const out = await bot.aiTest(String(b.q || 'Wat is BPC-157 en wat kost het?').slice(0, 500));
         return json(res, 200, { ok: true, answer: out });
       }
+      if (p === '/drafts') return json(res, 200, { drafts: bot.drafts() });
       if (p === '/bot/stock' && req.method === 'POST') { if (!(await bot.postStock())) throw new Error('Nog geen prijzen of geen groep gekoppeld.'); return json(res, 200, { ok: true }); }
       if (p === '/bot/poll' && req.method === 'POST') { if (!(await bot.postPoll())) throw new Error('Er is nog geen groep gekoppeld.'); return json(res, 200, { ok: true }); }
       if (p === '/bot/quiz' && req.method === 'POST') { if (!(await bot.postQuiz())) throw new Error('Er is nog geen groep gekoppeld.'); return json(res, 200, { ok: true }); }

@@ -809,14 +809,30 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const s = st();
     if (!item || !item.text || !s.adminId) return false;
     const text = item.text;
-    const markup = { inline_keyboard: [[
-      { text: '𝕏 Plaatsen op X', url: 'https://x.com/intent/post?text=' + encodeURIComponent(text) },
-      { text: '📲 WhatsApp', url: 'https://wa.me/?text=' + encodeURIComponent(text) },
-    ]] };
     const img = await png(item);
-    if (img) await sendPhoto(s.adminId, img, '🖼️ <i>Plaatje bij het bericht hieronder. Lang indrukken om op te slaan, dan kun je het bij je post zetten.</i>').catch(() => {});
-    await tg('sendMessage', { chat_id: s.adminId, parse_mode: 'HTML', disable_web_page_preview: true,
-      text: `𝕏 <b>Klaar voor X en WhatsApp · ${X_KIND[kind] || ''}</b>\n<i>Tik op een knop, kies je account of chat en verstuur.</i>\n\n${esc(text)}`, reply_markup: markup });
+    // Bewaren voor het tabblad "📤 Delen" in de Poster: daar deel je tekst + plaatje in één keer via het deelmenu van Android.
+    const id = require('crypto').randomBytes(6).toString('hex');
+    const MEDIA = path.join(dir, 'data', 'social', 'media');
+    if (img) { fs.mkdirSync(MEDIA, { recursive: true }); fs.writeFileSync(path.join(MEDIA, id + '.png'), img); }
+    D.xDrafts = [{ id, kind, label: X_KIND[kind] || '', text, img: img ? id + '.png' : '', t: Date.now() }, ...(D.xDrafts || [])];
+    for (const old of D.xDrafts.slice(40)) if (old.img) fs.unlink(path.join(MEDIA, old.img), () => {});
+    D.xDrafts = D.xDrafts.slice(0, 40); save();
+    const row1 = [
+      { text: '𝕏 Alleen tekst', url: 'https://x.com/intent/post?text=' + encodeURIComponent(text) },
+      { text: '📲 WhatsApp', url: 'https://wa.me/?text=' + encodeURIComponent(text) },
+    ];
+    const shareUrl = `http://localhost:${process.env.PORT || 3000}/poster.html?tab=share#${id}`;
+    if (img) await sendPhoto(s.adminId, img, '🖼️ <i>Plaatje bij het bericht hieronder.</i>').catch(() => {});
+    const head = `𝕏 <b>Klaar voor X en WhatsApp · ${X_KIND[kind] || ''}</b>\n`;
+    const howto = img ? `<i>📤 Met plaatje: tik op "Delen met plaatje" (opent Ghost) en kies X of WhatsApp.</i>\n\n` : `<i>Tik op een knop, kies je account of chat en verstuur.</i>\n\n`;
+    try {
+      await tg('sendMessage', { chat_id: s.adminId, parse_mode: 'HTML', disable_web_page_preview: true, text: head + howto + esc(text),
+        reply_markup: { inline_keyboard: img ? [[{ text: '📤 Delen met plaatje', url: shareUrl }], row1] : [row1] } });
+    } catch (e) {
+      // Accepteert Telegram de link naar Ghost op je telefoon niet? Dan zonder die knop, met uitleg.
+      await tg('sendMessage', { chat_id: s.adminId, parse_mode: 'HTML', disable_web_page_preview: true,
+        text: head + (img ? `<i>📤 Met plaatje delen: open Ghost (${esc(shareUrl.replace(/#.*$/, ''))}) → tabblad 📤 Delen.</i>\n\n` : howto) + esc(text), reply_markup: { inline_keyboard: [row1] } });
+    }
     stat('xdrafts');
     return true;
   }
@@ -1362,6 +1378,7 @@ ${faqs || '-'}`;
 
   return {
     aiTest: async q => { await groupName(); return ai.ask(aiSystem(), [{ role: 'user', text: q }]); }, aiSystem,
+    drafts: () => (D.xDrafts || []).slice(0, 40),
     sync, restart, info, chats: () => status.chats, postSpotlight, pinHelp, setNews, postPoll, postQuiz, postStock,
     dashboard: () => ({ stats: D.stats, scores: Object.values(D.scores || {}).sort((a, b) => b.pts - a.pts).slice(0, 10), alarms: D.alarms.length,
       polls: (D.polls || []).slice(0, 5), quizzes: (D.quizzes || []).length, compete: competition().rows.length }),
