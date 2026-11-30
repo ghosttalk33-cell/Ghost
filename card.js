@@ -42,7 +42,7 @@ function toPng(buf) {
     const hex = v => Math.round(v / n).toString(16).padStart(2, '0');
     const png = new PNG({ width: img.width, height: img.height });
     png.data = img.data;
-    return { buf: PNG.sync.write(png), mime: 'image/png', bg: `#${hex(r)}${hex(g)}${hex(b)}` };
+    return { buf: PNG.sync.write(png), mime: 'image/png', bg: `#${hex(r)}${hex(g)}${hex(b)}`, w: img.width, h: img.height };
   } catch { return null; }
 }
 
@@ -77,6 +77,9 @@ const THEMES = {
   tip: { label: 'WIST JE DAT?', acc: '#a78bfa', bg: '#140f2e' },
   spotlight: { label: 'PEPTIDE VAN DE WEEK', acc: '#fbbf24', bg: '#1a1406' },
   drop: { label: 'PRIJSDALING', acc: '#34d399', bg: '#06201a' },
+  new: { label: 'NIEUW', acc: '#f472b6', bg: '#22081a' },
+  restock: { label: 'WEER OP VOORRAAD', acc: '#2dd4bf', bg: '#062220' },
+  promo: { label: 'ACTIE', acc: '#fb923c', bg: '#241005' },
 };
 const shade = (hex, f) => '#' + hex.slice(1).match(/../g).map(c => Math.max(0, Math.min(255, Math.round(parseInt(c, 16) * f + (f > 1 ? 8 : 0)))).toString(16).padStart(2, '0')).join('');
 
@@ -109,7 +112,7 @@ function svg(kind, d) {
     body += tspans(ti.lines, X, y, ti.size, ti.size * 1.06, `font-weight="800" fill="#ffffff" ${F}`);
     y += (ti.lines.length - 1) * ti.size * 1.06 + 64;
     if (d.subtitle) {
-      const st = wrap(d.subtitle, 36, TW, 2, 0.54);
+      const st = wrap(d.subtitle, 36, TW - 30, 3, 0.58);
       body += tspans(st, X, y, 36, 46, `font-weight="600" fill="${t.acc}" ${F}`);
       y += 46 * st.length + 40;
     } else y += 20;
@@ -144,8 +147,10 @@ function svg(kind, d) {
   // Foto rechts, naadloos in de achtergrond overlopend
   let pic = '';
   if (photo) {
-    const S = 880, px = W - S + 170, py = (W - 118 - S) / 2 + 20;
-    pic = `<image href="data:${photo.mime};base64,${photo.buf.toString('base64')}" x="${px}" y="${py}" width="${S}" height="${S}" preserveAspectRatio="xMidYMid slice"/>
+    // Brede foto (bijv. een sfeerfoto met meerdere vials): rechts uitlijnen en verder naar rechts, zodat de tekst vrij blijft.
+    const wide = photo.w && photo.h && photo.w / photo.h > 1.2;
+    const S = 880, px = W - S + (wide ? 300 : 170), py = (W - 118 - S) / 2 + 20;
+    pic = `<image href="data:${photo.mime};base64,${photo.buf.toString('base64')}" x="${px}" y="${py}" width="${S}" height="${S}" preserveAspectRatio="${wide ? 'xMinYMid' : 'xMidYMid'} slice"/>
     <rect x="${px - 2}" y="0" width="320" height="${W}" fill="url(#fadeL)"/>
     <rect x="0" y="${py + S - 160}" width="${W}" height="${W - (py + S - 160)}" fill="url(#fadeB)"/>
     <rect x="0" y="0" width="${W}" height="${Math.max(0, py) + 120}" fill="url(#fadeT)"/>`;

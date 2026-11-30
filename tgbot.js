@@ -15,7 +15,7 @@ const QUIZ = require('./peptide-quiz');
 const card = require('./card');
 const createAI = require('./ai');
 
-module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData, money, footer, xLimit = () => 280, xLength = t => t.length, fetchNews = async () => [] }) {
+module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData, money, footer, xLimit = () => 280, xLength = t => t.length, fetchNews = async () => [], makeBackup = null }) {
   const st = () => getSettings().bot;
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -638,7 +638,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const info = findInfo(name);
     let t = `⭐ <b>Peptide van de week: ${esc(name)}</b>${voted ? '\n<i>Gekozen door jullie in de peiling!</i>' : ''}\n\n`;
     const short = String(c.name || '').replace(/\s*\d+(?:[.,]\d+)?\s?(mg|mcg|ml|iu)\b.*$/i, '').trim() || name;
-    spotCard = { kind: 'spotlight', offer: c, data: { title: short, subtitle: [short !== name ? name : '', c.dose, voted ? 'gekozen door de groep' : ''].filter(Boolean).join(' · '), from: 'Vanaf', price: price(c), perMg: c.perMg ? `${money(c.perMg, cur())} per mg` : '', footer: host(shop.url) } };
+    spotCard = { kind: 'spotlight', offer: c, data: { title: short, subtitle: [!norm(short).includes(norm(name)) ? name : '', c.dose, voted ? 'gekozen door de groep' : ''].filter(Boolean).join(' · '), from: 'Vanaf', price: price(c), perMg: c.perMg ? `${money(c.perMg, cur())} per mg` : '', footer: host(shop.url) } };
     spotPlain = `⭐ Peptide van de week: ${name}\n\n${info ? info.what + '\n\n' : ''}💰 Bij ${host(shop.url)} vanaf ${price(c)}${c.perMg ? ` (${money(c.perMg, cur())}/mg)` : ''}\n👉 ${c.url}`;
     if (info) t += `${esc(info.what)}\n\n🔬 ${esc(info.research)}\n\n⚖️ ${esc(info.status)}\n\n`;
     t += `💰 Bij ${esc(host(shop.url))} vanaf <b>${esc(price(c))}</b>${c.perMg ? ` (${money(c.perMg, cur())}/mg)` : ''}\n👉 <a href="${esc(c.url)}">Bekijk ${esc(name)}</a>\n\nAlle varianten: <code>/prijs ${esc(info ? info.keys[0] : name)}</code>${info ? ` · Meer info: <code>/info ${esc(info.keys[0])}</code>` : ''}\n\n${DISCLAIMER}`;
@@ -701,7 +701,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const body = `💰 ${name}${c.dose ? ' ' + c.dose : ''} bij ${host(shop.url)}: ${price(c)} (${money(c.perMg, cur())}/mg)` +
       (offers.length > 1 ? `\n📦 Ook in ${offers.slice(1, 4).map(o => o.dose).filter(Boolean).join(', ')}` : '') + `\n\n👉 ${c.url}`;
     const short = String(c.name || '').replace(/\s*\d+(?:[.,]\d+)?\s?(mg|mcg|ml|iu)\b.*$/i, '').trim() || name;
-    const sub = [short !== c.peptide && c.peptide ? c.peptide : '', c.dose].filter(Boolean).join(' · ');
+    const sub = [c.peptide && !norm(short).includes(norm(c.peptide)) ? c.peptide : '', c.dose].filter(Boolean).join(' · ');
     return { text: forX(body, c.peptide), card: { kind: 'deal', offer: c, data: { title: short, subtitle: sub, from: offers.length > 1 ? 'Vanaf' : 'Nu voor', price: price(c), perMg: `${money(c.perMg, cur())} per mg`, footer: host(shop.url) } } };
   }
   async function xNews() {
@@ -736,8 +736,8 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
   let catalog = { t: 0, shop: '', items: [], og: '', brand: '' };
   const UA = { 'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Mobile Safari/537.36' };
   async function shopCatalog(shop) {
-    if (catalog.shop === shop.url && Date.now() - catalog.t < 12 * 3600e3) return catalog;
-    catalog = { t: Date.now(), shop: shop.url, items: [], og: '', brand: '' };
+    if (catalog.shop === shop.url && Date.now() - catalog.t < 3 * 3600e3) return catalog;
+    catalog = { t: Date.now(), shop: shop.url, items: [], og: '', brand: '', promo: null, hero: '' };
     try {
       const html = await (await fetch(shop.url, { headers: UA, signal: AbortSignal.timeout(20000) })).text();
       // Shops zoals nlpeptideshop.nl: productlijst + foto per product in de pagina
@@ -746,6 +746,11 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
         const P = JSON.parse(prods[1]), I = JSON.parse(imgs[1].replace(/([{,]\s*)(\d+)\s*:/g, '$1"$2":'));
         catalog.items = P.filter(x => I[x.id]).map(x => ({ name: x.name, mg: x.mg, url: new URL(I[x.id], shop.url).href }));
       }
+      // Actie op de website (bijv. Black Friday) en de sfeerfoto
+      const pm = /SITE_PROMO\s*=\s*(\{[^;]*?\});/.exec(html);
+      if (pm) { try { const p2 = JSON.parse(pm[1]); if (p2 && p2.percent > 0) catalog.promo = p2; } catch {} }
+      const hero = /HERO_IMG\s*=\s*["']([^"']+)["']/.exec(html);
+      if (hero) catalog.hero = new URL(hero[1], shop.url).href;
       const og = /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)/i.exec(html);
       if (og) catalog.og = new URL(og[1], shop.url).href;
       const site = /<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']+)/i.exec(html) || /<title>([^<|–-]+)/i.exec(html);
@@ -792,6 +797,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const { shop } = shopOffers();
     if (shop) await shopCatalog(shop);
     if (item.card.offer) data.image = await imageFor(item.card.offer);
+    else if (item.card.photo) data.image = await download(item.card.photo);
     data.brand = item.card.kind === 'tip' ? (await groupName()) || shopBrand() : shopBrand() || data.brand || '';
     if (item.card.kind === 'tip') data.usps = ['Uitleg en nieuws', 'Geen medisch advies', 'Research use only'];
     return card.render(item.card.kind, data).catch(() => null);
@@ -804,7 +810,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     if (markup) fd.append('reply_markup', JSON.stringify(markup));
     return tg('sendPhoto', fd);
   }
-  const X_KIND = { news: '🧬 Nieuws', tip: '📚 Weetje', deal: '💰 Deal', drop: '📉 Prijsdaling', spotlight: '⭐ Peptide van de week' };
+  const X_KIND = { news: '🧬 Nieuws', tip: '📚 Weetje', deal: '💰 Deal', drop: '📉 Prijsdaling', spotlight: '⭐ Peptide van de week', new: '🆕 Nieuw product', restock: '🎉 Weer op voorraad', promo: '🏷️ Actie' };
   async function sendXDraft(kind, item) {
     const s = st();
     if (!item || !item.text) return false;
@@ -1020,6 +1026,111 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     return `🛒 <b>Wat leden willen (afgelopen 7 dagen)</b>\n\n💬 ${q} vragen aan de bot\n\n` +
       (top.length ? `🔥 <b>Meest gevraagd</b>\n${top.map(([k, v]) => `• ${esc(k)} (${v}×)`).join('\n')}\n\n` : '') +
       (miss.length ? `❓ <b>Gevraagd maar niet in je shop</b>\n${miss.map(([k, v]) => `• ${esc(k)} (${v}×)`).join('\n')}\n<i>Misschien iets voor je assortiment?</i>` : '✅ Alles wat gevraagd werd, heb je in je shop.');
+  }
+
+  // ---------- Automatische meldingen: nieuw product, weer op voorraad, acties ----------
+  const stripDose = n => String(n || '').replace(/\s*\d+(?:[.,+]\d+)*\s?(mg|mcg|ml|iu)\b.*$/i, '').trim();
+  // Bericht in de groep (met plaatje) en een X-versie voor jou.
+  async function announce(kind, html, plain, cardData, offer, photo) {
+    const item = { text: forX(plain, plain), card: { kind, offer, photo, data: cardData } };
+    const img = await png(item);
+    for (const c of getSettings().telegram.chats || []) {
+      try {
+        if (img && html.length <= 1024) await sendPhoto(c, img, html);
+        else { if (img) await sendPhoto(c, img); await tg('sendMessage', { chat_id: c, text: html, parse_mode: 'HTML', disable_web_page_preview: true }); }
+      } catch (e) { status.error = e.message; }
+    }
+    if ((st().xdrafts || {}).enabled) await sendXDraft(kind, item).catch(() => {});
+  }
+  async function checkAnnouncements() {
+    const { shop, list } = shopOffers();
+    if (!shop) return;
+    const { changes } = pwData(st().region || 'nl');
+    if (!D.annSeen) { D.annSeen = (changes && changes[0] && changes[0].t) || Date.now(); save(); return; } // eerste keer: alleen wat er vanaf nu gebeurt
+    const fresh = (changes || []).filter(c => c.shopId === shop.id && c.t > D.annSeen && (c.isNew || c.restock));
+    if (changes && changes[0] && changes[0].t > D.annSeen) { D.annSeen = changes[0].t; save(); }
+    if (!fresh.length) return;
+    // Per product (naam) bundelen: "Big R 30 mg en 60 mg weer op voorraad" in één bericht
+    for (const kind of ['new', 'restock']) {
+      const group = new Map();
+      for (const c of fresh.filter(c => kind === 'new' ? c.isNew : c.restock)) {
+        const n = stripDose(c.name) || c.name;
+        if (!group.has(n)) group.set(n, []);
+        group.get(n).push(c);
+      }
+      for (const [n, cs] of [...group].slice(0, 4)) {
+        const offers = cs.map(c => list.find(o => o.key === c.key) || list.find(o => o.url === c.url)).filter(Boolean);
+        const o = offers[0];
+        const label = o ? labelOf(o).replace(/\s+\d+(?:[.,+]\d+)*\s?(mg|mcg|ml)\b.*$/i, '') : n;
+        const rows = (offers.length ? offers : cs).map(x => `• ${esc(x.dose || x.variant || '')}${x.dose || x.variant ? ': ' : ''}<b>${esc(money(x.priceBase ?? x.price ?? x.new, x.currency || cur()))}</b>${x.perMg ? ` (${money(x.perMg, cur())}/mg)` : ''}`).join('\n');
+        const info = findInfo(o ? o.peptide || n : n);
+        const url = (o || cs[0]).url;
+        const head = kind === 'new' ? `🆕 <b>Nieuw bij ${esc(host(shop.url))}: ${esc(label)}</b>` : `🎉 <b>Weer op voorraad bij ${esc(host(shop.url))}: ${esc(label)}</b>`;
+        const html = `${head}\n\n${rows}\n\n👉 <a href="${esc(url)}">Bekijk ${esc(label)}</a>${info ? `\n📚 Meer weten? <code>/info ${esc(info.keys[0])}</code>` : ''}`;
+        const plain = `${kind === 'new' ? '🆕 Nieuw bij' : '🎉 Weer op voorraad bij'} ${host(shop.url)}: ${label}\n\n${(offers.length ? offers : cs).map(x => `• ${x.dose || x.variant || ''} ${money(x.priceBase ?? x.price ?? x.new, x.currency || cur())}`.trim()).join('\n')}\n\n👉 ${url}`;
+        const cheapest = o ? offers.reduce((a, b) => ((b.priceBase ?? b.price) < (a.priceBase ?? a.price) ? b : a)) : null;
+        await announce(kind, html, plain, { title: stripDose(o ? o.name : n) || n, subtitle: [o && o.peptide && !norm(n).includes(norm(o.peptide)) ? o.peptide : '', offers.map(x => x.dose).filter(Boolean).join(', ')].filter(Boolean).join(' · '),
+          from: offers.length > 1 ? 'Vanaf' : 'Nu voor', price: cheapest ? price(cheapest) : '', perMg: cheapest && cheapest.perMg ? `${money(cheapest.perMg, cur())} per mg` : '', footer: host(shop.url) }, o);
+        stat(kind === 'new' ? 'announcedNew' : 'announcedRestock');
+      }
+    }
+  }
+  // Acties op de website (zoals "Black Friday: 20% korting"): aankondigen bij de start, en een herinnering op de laatste dag.
+  async function checkPromo() {
+    const { shop } = shopOffers();
+    if (!shop) return;
+    catalog.t = 0; // vers ophalen
+    const cat = await shopCatalog(shop);
+    const p = cat.promo;
+    if (!p || !p.id) return;
+    const today = nl().day;
+    if (p.untilDate && p.untilDate < today) return; // al voorbij
+    D.promos ||= {};
+    const rec = D.promos[p.id] || {};
+    const last = p.untilDate === today;
+    const kindOfMsg = !rec.announced ? (last ? 'last' : 'start') : (last && !rec.lastDay ? 'last' : '');
+    if (!kindOfMsg) return;
+    const until = p.untilDate ? new Date(p.untilDate + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+    const name = String(p.label || '').split('·')[0].trim() || 'Actie';
+    const headTxt = kindOfMsg === 'last' ? `⏰ Laatste dag: ${p.percent}% korting` : `🏷️ ${p.percent}% korting bij ${host(shop.url)}`;
+    const html = `<b>${esc(headTxt)}</b>\n\n${esc(p.banner || p.label || '')}${until ? `\n📅 Geldig t/m ${esc(until)}` : ''}\n\n👉 <a href="${esc(shop.url)}">Naar ${esc(host(shop.url))}</a>\n💰 Alle prijzen: /deals`;
+    const plain = `${headTxt}\n\n${p.banner || p.label || ''}${until ? `\n📅 Geldig t/m ${until}` : ''}\n\n👉 ${shop.url}`;
+    await announce('promo', html, plain, { title: kindOfMsg === 'last' ? 'Laatste dag!' : name, subtitle: [name !== 'Actie' && kindOfMsg === 'last' ? name : '', until ? 't/m ' + until : ''].filter(Boolean).join(' · '),
+      from: 'Korting op alles', price: `${p.percent}%`, footer: host(shop.url) }, null, cat.hero || cat.og || '');
+    D.promos[p.id] = { ...rec, announced: true, lastDay: rec.lastDay || kindOfMsg === 'last', t: Date.now() }; save();
+  }
+
+  // ---------- Waakhond en back-up (alleen voor jou) ----------
+  async function watchdog() {
+    const s = st();
+    if (!s.adminId) return;
+    const problems = [];
+    const { shop, list } = shopOffers();
+    if (!shop) problems.push(['noshop', `${s.shop} staat niet in de prijsvolger, dus de bot heeft geen prijzen.`]);
+    else if (shop.lastScan && Date.now() - shop.lastScan > 26 * 3600e3) problems.push(['stale', `De prijzen van ${host(shop.url)} zijn al ${Math.round((Date.now() - shop.lastScan) / 3600e3)} uur niet bijgewerkt. Draait de prijsvolger? Staat automatisch bijwerken aan?`]);
+    else if (shop.lastError) problems.push(['scanerr', `De laatste prijscheck van ${host(shop.url)} mislukte: ${shop.lastError}`]);
+    if (shop && !list.length) problems.push(['noprices', `De prijsvolger vond geen prijzen bij ${host(shop.url)}.`]);
+    if (/^Kan /.test(status.error)) problems.push(['rights', status.error]);
+    if (/^AI: .*sleutel/i.test(status.error)) problems.push(['aikey', status.error.replace(/^AI: /, 'AI-chat: ')]);
+    D.alerted ||= {};
+    const day = nl().day;
+    for (const [k, msg] of problems) {
+      if (D.alerted[k] === day) continue; // per probleem hooguit één melding per dag
+      D.alerted[k] = day; save();
+      await tg('sendMessage', { chat_id: s.adminId, text: `🐕 <b>Waakhond</b>\n\n⚠️ ${esc(msg)}`, parse_mode: 'HTML' }).catch(() => {});
+    }
+  }
+  async function sendBackup() {
+    const s = st();
+    if (!s.adminId || !makeBackup) return false;
+    const buf = makeBackup();
+    const fd = new FormData();
+    fd.append('chat_id', String(s.adminId));
+    fd.append('document', new Blob([buf], { type: 'application/json' }), `ghost-backup-${nl().day}.json`);
+    fd.append('caption', '💾 Nachtelijke back-up van Ghost. Terugzetten: Poster → 🔗 Koppelen → 📦 Back-up terugzetten.\n⚠️ Bevat je sleutels: stuur dit bestand aan niemand door.');
+    fd.append('disable_notification', 'true');
+    await tg('sendDocument', fd, 120000);
+    return true;
   }
 
   // ---------- AI-chat (Gemini) ----------
@@ -1277,6 +1388,15 @@ ${faqs || '-'}`;
           if (!later.length) await postStock();
         }
       }
+      // Nieuwe producten en weer op voorraad (elke 10 minuten kijken)
+      if ((s.announce || {}).enabled !== false && Date.now() - (D.annCheck || 0) > 10 * 60e3) { D.annCheck = Date.now(); await checkAnnouncements().catch(e => { status.error = e.message; }); }
+      // Acties op de website (elke 3 uur kijken, tussen 08:00 en 21:00)
+      if ((s.promo || {}).enabled !== false && t.h >= 8 && t.h < 21 && Date.now() - (D.promoCheck || 0) > 3 * 3600e3) { D.promoCheck = Date.now(); save(); await checkPromo().catch(e => { status.error = e.message; }); }
+      // Waakhond (elk uur)
+      if ((s.watchdog || {}).enabled !== false && Date.now() - (D.watchCheck || 0) > 3600e3) { D.watchCheck = Date.now(); await watchdog().catch(() => {}); }
+      // Back-up (elke nacht)
+      const bk = s.backup || {};
+      if (bk.enabled !== false && s.adminId && D.lastBackup !== t.day && past(t, bk.time || '03:30')) { D.lastBackup = t.day; save(); await sendBackup().catch(e => { status.error = 'Back-up: ' + e.message; }); }
       // Peiling (wekelijks)
       const po = s.poll || {};
       if (po.enabled && D.lastPoll !== t.day && t.wd === Number(po.day ?? 4) && past(t, po.time || '19:30')) { D.lastPoll = t.day; save(); await postPoll(); }
@@ -1385,7 +1505,7 @@ ${faqs || '-'}`;
   return {
     aiTest: async q => { await groupName(); return ai.ask(aiSystem(), [{ role: 'user', text: q }]); }, aiSystem,
     drafts: () => (D.xDrafts || []).slice(0, 40),
-    sync, restart, info, chats: () => status.chats, postSpotlight, pinHelp, setNews, postPoll, postQuiz, postStock,
+    sync, restart, info, chats: () => status.chats, postSpotlight, pinHelp, setNews, postPoll, postQuiz, postStock, sendBackup, checkPromo, checkAnnouncements,
     dashboard: () => ({ stats: D.stats, scores: Object.values(D.scores || {}).sort((a, b) => b.pts - a.pts).slice(0, 10), alarms: D.alarms.length,
       polls: (D.polls || []).slice(0, 5), quizzes: (D.quizzes || []).length, compete: competition().rows.length }),
     // "Nu sturen" in de Poster: alleen naar jou, niet ook in de groep.

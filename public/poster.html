@@ -360,6 +360,15 @@
       <label class="check"><input type="checkbox" id="bXDrops"> <span>📉 Ook meteen een X-bericht bij een prijsdaling bij je shop</span></label>
       <div class="row" style="margin-top:8px"><button class="secondary small" id="bXNow">𝕏 Stuur me nu de berichten van vandaag</button></div>
 
+      <h4>🆕 Automatische meldingen in de groep</h4>
+      <label class="check"><input type="checkbox" id="bAnn"> <span>🆕 Nieuw product en 🎉 weer op voorraad bij je shop meteen melden (met vial-foto)</span></label>
+      <label class="check"><input type="checkbox" id="bPromo"> <span>🏷️ Acties van je website aankondigen (bijv. "20% korting"), met een herinnering op de laatste dag</span></label>
+
+      <h4>🐕 Zekerheid (alleen voor jou)</h4>
+      <label class="check"><input type="checkbox" id="bWatch"> <span>Waakhond: een privébericht als de prijzen niet meer bijgewerkt worden of de bot rechten mist</span></label>
+      <label class="check"><input type="checkbox" id="bBackup"> <span>Elke nacht om <input type="time" id="bBackupTime" style="width:110px;padding:4px 6px;display:inline-block"> een back-up naar je privéchat met de bot</span></label>
+      <div class="row" style="margin-top:8px"><button class="secondary small" id="bBackupNow">💾 Nu een back-up sturen</button></div>
+
       <h4>📦 Voorraadoverzicht</h4>
       <label class="check"><input type="checkbox" id="bStock"> <span>Een paar keer per dag in de groep: ✅ wat op voorraad is en ❌ wat uitverkocht is (het vorige overzicht wordt weggehaald)</span></label>
       <div class="row">
@@ -815,6 +824,8 @@ function botBody() {
     spotlight: { enabled: $('bSpot').checked, day: $('bSpotDay').value, time: $('bSpotTime').value },
     summary: { enabled: $('bSum').checked, time: $('bSumTime').value },
     images: $('bImg').checked,
+    announce: { enabled: $('bAnn').checked }, promo: { enabled: $('bPromo').checked }, watchdog: { enabled: $('bWatch').checked },
+    backup: { enabled: $('bBackup').checked, time: $('bBackupTime').value },
     stock: { enabled: $('bStock').checked, times: [$('bStock1').value, $('bStock2').value, $('bStock3').value] },
     ai: { enabled: $('bAi').checked, daily: $('bAiDaily').value, perUser: $('bAiUser').value },
     poll: { enabled: $('bPoll').checked, day: $('bPollDay').value, time: $('bPollTime').value },
@@ -841,6 +852,8 @@ async function refreshBot() {
     $('bX').checked = st.xdrafts?.enabled; $('bXNews').value = st.xdrafts?.news || ''; $('bXTip').value = st.xdrafts?.tip || ''; $('bXDeal').value = st.xdrafts?.deal || ''; $('bXDrops').checked = st.xdrafts?.drops; $('bXGroup').checked = st.xdrafts?.group;
     $('bPin').checked = st.pinNews;
     $('bImg').checked = st.images !== false;
+    $('bAnn').checked = st.announce?.enabled !== false; $('bPromo').checked = st.promo?.enabled !== false; $('bWatch').checked = st.watchdog?.enabled !== false;
+    $('bBackup').checked = st.backup?.enabled !== false; $('bBackupTime').value = st.backup?.time || '03:30';
     $('bStock').checked = st.stock?.enabled; ['bStock1', 'bStock2', 'bStock3'].forEach((id, i) => $(id).value = (st.stock?.times || [])[i] || '');
     $('bAi').checked = st.ai?.enabled; $('bAiDaily').value = st.ai?.daily || 400; $('bAiUser').value = st.ai?.perUser || 30;
     $('bPoll').checked = st.poll?.enabled; $('bPollDay').value = String(st.poll?.day ?? 4); $('bPollTime').value = st.poll?.time || '19:30';
@@ -926,6 +939,7 @@ $('bAiSave').onclick = async e => {
 $('bAiClear').onclick = async e => { e.preventDefault(); if (!confirm('Gemini-sleutel verwijderen?')) return; await saveSettings({ bot: { ai: { clear: true } } }); aiState(); $('bAiOut').textContent = ''; };
 $('bAiQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); aiTest(); } });
 $('bStockNow').onclick = async () => { if (!confirm('Nu het voorraadoverzicht in je groep plaatsen?')) return; try { await api('/bot/stock', { method: 'POST' }); toast('📦 Voorraadoverzicht geplaatst'); } catch (e) { toast(e.message); } };
+$('bBackupNow').onclick = async () => { try { await api('/bot/backup', { method: 'POST' }); toast('💾 Back-up gestuurd naar je privéchat met de bot'); } catch (e) { toast(e.message); } };
 $('bPollNow').onclick = async () => { if (!confirm('Nu een peiling in je groep plaatsen?')) return; try { await api('/bot/poll', { method: 'POST' }); toast('📊 Peiling geplaatst'); } catch (e) { toast(e.message); } };
 $('bQuizNow').onclick = async () => { if (!confirm('Nu een quizvraag in je groep plaatsen?')) return; try { await api('/bot/quiz', { method: 'POST' }); toast('🧠 Quizvraag geplaatst'); } catch (e) { toast(e.message); } };
 const tgHtml = h => h.replace(/<(?!\/?(b|i|a|code)\b)[^>]*>/g, '').replace(/<a /g, '<a target="_blank" rel="noopener" ');

@@ -44,6 +44,7 @@ module.exports = function createSocial({ dir }) {
       xdrafts: { enabled: true, group: true, news: '09:30', tip: '14:00', deal: '19:00', drops: true },
       images: true,
       stock: { enabled: true, times: ['11:00'] },
+      announce: { enabled: true }, promo: { enabled: true }, watchdog: { enabled: true }, backup: { enabled: true, time: '03:30' },
       ai: { enabled: true, key: '', model: '', daily: 400, perUser: 30 },
       poll: { enabled: true, day: 4, time: '19:30' },
       quiz: { enabled: true, days: [3, 0], time: '20:00' },
@@ -438,7 +439,18 @@ module.exports = function createSocial({ dir }) {
   // ---------- Bot in de groep ----------
   if (!settings.bot.adminCode) { settings.bot.adminCode = String(crypto.randomInt(100000, 999999)); saveSettings(); }
   const bot = require('./tgbot')({ dir, getSettings: () => settings, saveSettings, tg, pwData, money, footer: t => makeFooter(t),
-    xLimit, xLength, fetchNews: () => news.collect({ count: 5, translate: settings.auto.news.translate !== false }) });
+    xLimit, xLength, fetchNews: () => news.collect({ count: 5, translate: settings.auto.news.translate !== false }),
+    // Zelfde inhoud als "Back-up downloaden" (zonder inloggegevens)
+    makeBackup: () => {
+      const DATA = path.join(dir, 'data'), files = {};
+      const walk = d => { for (const f of fs.readdirSync(d, { withFileTypes: true })) {
+        const full = path.join(d, f.name), rel = path.relative(DATA, full);
+        if (f.isDirectory()) { if (!/img-cache|media/.test(rel)) walk(full); }
+        else if (!['users.json', 'secret.key'].includes(rel)) files[rel] = fs.readFileSync(full).toString('base64');
+      } };
+      try { walk(DATA); } catch {}
+      return Buffer.from(JSON.stringify({ ghostBackup: 1, created: new Date().toISOString(), files }));
+    } });
   setTimeout(() => bot.sync(), 2000);
 
   return async function handle(req, res, p) {
@@ -510,6 +522,8 @@ module.exports = function createSocial({ dir }) {
           if (a.summary) { o.summary.enabled = !!a.summary.enabled; if (/^\d{1,2}:\d{2}$/.test(a.summary.time)) o.summary.time = a.summary.time; }
           if (a.unlinkAdmin) { o.adminId = 0; o.adminName = ''; }
           if ('images' in a) o.images = !!a.images;
+          for (const k of ['announce', 'promo', 'watchdog']) if (a[k]) o[k].enabled = !!a[k].enabled;
+          if (a.backup) { o.backup.enabled = !!a.backup.enabled; if (/^\d{1,2}:\d{2}$/.test(a.backup.time)) o.backup.time = a.backup.time; }
           if (a.stock) { o.stock.enabled = !!a.stock.enabled; if (Array.isArray(a.stock.times)) o.stock.times = a.stock.times.map(String).filter(x => /^\d{1,2}:\d{2}$/.test(x)).map(x => x.padStart(5, '0')).slice(0, 6); }
           if (a.ai) {
             if ('enabled' in a.ai) o.ai.enabled = !!a.ai.enabled;
@@ -628,6 +642,7 @@ module.exports = function createSocial({ dir }) {
         return json(res, 200, { ok: true, answer: out });
       }
       if (p === '/drafts') return json(res, 200, { drafts: bot.drafts() });
+      if (p === '/bot/backup' && req.method === 'POST') { if (!settings.bot.adminId) throw new Error('Koppel eerst jezelf: stuur je bot privé /start.'); await bot.sendBackup(); return json(res, 200, { ok: true }); }
       if (p === '/bot/stock' && req.method === 'POST') { if (!(await bot.postStock())) throw new Error('Nog geen prijzen of geen groep gekoppeld.'); return json(res, 200, { ok: true }); }
       if (p === '/bot/poll' && req.method === 'POST') { if (!(await bot.postPoll())) throw new Error('Er is nog geen groep gekoppeld.'); return json(res, 200, { ok: true }); }
       if (p === '/bot/quiz' && req.method === 'POST') { if (!(await bot.postQuiz())) throw new Error('Er is nog geen groep gekoppeld.'); return json(res, 200, { ok: true }); }
