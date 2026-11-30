@@ -658,6 +658,7 @@ module.exports = function createSocial({ dir }) {
         return json(res, 200, { ok: true, answer: out });
       }
       if (p === '/drafts') return json(res, 200, { drafts: bot.drafts() });
+      if (p === '/bot/inviteannounce' && req.method === 'POST') { await bot.postInviteAnnouncement(); return json(res, 200, { ok: true }); }
       if (p === '/bot/standings' && req.method === 'POST') { await bot.postStandings(); return json(res, 200, { ok: true }); }
       if (p === '/bot/backup' && req.method === 'POST') { if (!settings.bot.adminId) throw new Error('Koppel eerst jezelf: stuur je bot privé /start.'); await bot.sendBackup(); return json(res, 200, { ok: true }); }
       if (p === '/bot/stock' && req.method === 'POST') { if (!(await bot.postStock())) throw new Error('Nog geen prijzen of geen groep gekoppeld.'); return json(res, 200, { ok: true }); }

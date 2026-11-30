@@ -368,7 +368,7 @@
       <div class="field" style="max-width:280px">Minimaal aantal nieuwe leden om te winnen<input type="number" id="bInvMin" min="1" max="100"></div>
       <label class="check"><input type="checkbox" id="bInvWeek"> <span>Elke zondag om <input type="time" id="bInvTime" style="width:110px;padding:4px 6px;display:inline-block"> de tussenstand in de groep</span></label>
       <div><small class="muted">De bot heeft hiervoor het beheerdersrecht <b>Gebruikers uitnodigen via link</b> nodig.</small></div>
-      <div class="row" style="margin-top:8px"><button class="secondary small" id="bInvNow">🏆 Nu de tussenstand plaatsen</button></div>
+      <div class="row" style="margin-top:8px"><button class="small" id="bInvAnn">📣 Aankondiging plaatsen (met plaatje, vastgepind)</button><button class="secondary small" id="bInvNow">🏆 Nu de tussenstand plaatsen</button></div>
 
       <h4>🆕 Automatische meldingen in de groep</h4>
       <label class="check"><input type="checkbox" id="bAnn"> <span>🆕 Nieuw product en 🎉 weer op voorraad bij je shop meteen melden (met vial-foto)</span></label>
@@ -952,6 +952,7 @@ $('bAiClear').onclick = async e => { e.preventDefault(); if (!confirm('Gemini-sl
 $('bAiQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); aiTest(); } });
 $('bStockNow').onclick = async () => { if (!confirm('Nu het voorraadoverzicht in je groep plaatsen?')) return; try { await api('/bot/stock', { method: 'POST' }); toast('📦 Voorraadoverzicht geplaatst'); } catch (e) { toast(e.message); } };
 $('bBackupNow').onclick = async () => { try { await api('/bot/backup', { method: 'POST' }); toast('💾 Back-up gestuurd naar je privéchat met de bot'); } catch (e) { toast(e.message); } };
+$('bInvAnn').onclick = async () => { if (!confirm('De aankondiging van de uitnodigingswedstrijd nu in je groep plaatsen en vastpinnen?')) return; try { await api('/bot/inviteannounce', { method: 'POST' }); toast('📣 Aankondiging geplaatst en vastgepind'); } catch (e) { toast(e.message); } };
 $('bInvNow').onclick = async () => { if (!confirm('Nu de tussenstand van de uitnodigingswedstrijd in je groep plaatsen?')) return; try { await api('/bot/standings', { method: 'POST' }); toast('🏆 Tussenstand geplaatst'); } catch (e) { toast(e.message); } };
 $('bPollNow').onclick = async () => { if (!confirm('Nu een peiling in je groep plaatsen?')) return; try { await api('/bot/poll', { method: 'POST' }); toast('📊 Peiling geplaatst'); } catch (e) { toast(e.message); } };
 $('bQuizNow').onclick = async () => { if (!confirm('Nu een quizvraag in je groep plaatsen?')) return; try { await api('/bot/quiz', { method: 'POST' }); toast('🧠 Quizvraag geplaatst'); } catch (e) { toast(e.message); } };

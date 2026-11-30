@@ -80,6 +80,7 @@ const THEMES = {
   new: { label: 'NIEUW', acc: '#f472b6', bg: '#22081a' },
   restock: { label: 'WEER OP VOORRAAD', acc: '#2dd4bf', bg: '#062220' },
   promo: { label: 'ACTIE', acc: '#fb923c', bg: '#241005' },
+  invite: { label: 'WEDSTRIJD', acc: '#facc15', bg: '#1a1404' },
 };
 const shade = (hex, f) => '#' + hex.slice(1).match(/../g).map(c => Math.max(0, Math.min(255, Math.round(parseInt(c, 16) * f + (f > 1 ? 8 : 0)))).toString(16).padStart(2, '0')).join('');
 
