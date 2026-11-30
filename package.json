@@ -11,7 +11,10 @@
   },
   "license": "MIT",
   "dependencies": {
+    "@cwasm/webp": "^0.1.5",
+    "@expo-google-fonts/montserrat": "^0.4.2",
     "@resvg/resvg-wasm": "2.6.2",
-    "dejavu-fonts-ttf": "2.37.3"
+    "dejavu-fonts-ttf": "2.37.3",
+    "pngjs": "^7.0.0"
   }
 }

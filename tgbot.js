@@ -594,7 +594,8 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const c = offers.reduce((a, b) => ((b.perMg || 1e9) < (a.perMg || 1e9) ? b : a));
     const info = findInfo(name);
     let t = `⭐ <b>Peptide van de week: ${esc(name)}</b>${voted ? '\n<i>Gekozen door jullie in de peiling!</i>' : ''}\n\n`;
-    spotCard = { kind: 'spotlight', data: { title: name, subtitle: voted ? 'Gekozen door de groep' : (info ? info.status.split('.')[0] : ''), price: price(c), perMg: c.perMg ? `vanaf ${money(c.perMg, cur())} per mg` : '', footer: host(shop.url) } };
+    const short = String(c.name || '').replace(/\s*\d+(?:[.,]\d+)?\s?(mg|mcg|ml|iu)\b.*$/i, '').trim() || name;
+    spotCard = { kind: 'spotlight', offer: c, data: { title: short, subtitle: [short !== name ? name : '', c.dose, voted ? 'gekozen door de groep' : ''].filter(Boolean).join(' · '), from: 'Vanaf', price: price(c), perMg: c.perMg ? `${money(c.perMg, cur())} per mg` : '', footer: host(shop.url) } };
     spotPlain = `⭐ Peptide van de week: ${name}\n\n${info ? info.what + '\n\n' : ''}💰 Bij ${host(shop.url)} vanaf ${price(c)}${c.perMg ? ` (${money(c.perMg, cur())}/mg)` : ''}\n👉 ${c.url}`;
     if (info) t += `${esc(info.what)}\n\n🔬 ${esc(info.research)}\n\n⚖️ ${esc(info.status)}\n\n`;
     t += `💰 Bij ${esc(host(shop.url))} vanaf <b>${esc(price(c))}</b>${c.perMg ? ` (${money(c.perMg, cur())}/mg)` : ''}\n👉 <a href="${esc(c.url)}">Bekijk ${esc(name)}</a>\n\nAlle varianten: <code>/prijs ${esc(info ? info.keys[0] : name)}</code>${info ? ` · Meer info: <code>/info ${esc(info.keys[0])}</code>` : ''}\n\n${DISCLAIMER}`;
@@ -607,7 +608,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const text = spotlightText();
     spotWinner = null;
     if (!text) return false;
-    const img = spotCard && useImages() ? await card.render(spotCard.kind, spotCard.data).catch(() => null) : null;
+    const img = spotCard ? await png({ card: spotCard }) : null;
     for (const c of getSettings().telegram.chats || []) {
       try {
         if (img && text.length <= 1024) await sendPhoto(c, img, text);
@@ -640,7 +641,8 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     D.xTipIdx = ((D.xTipIdx || 0) + 1) % all.length; save();
     const g = groupLink();
     const body = `🧬 Wist je dat… ${p.name}\n\n${p.what}\n\n🔬 ${p.research}` + (g ? `\n\n💬 Vragen? Praat mee in onze groep: ${g}` : '');
-    return { text: forX(body, p.name), card: { kind: 'tip', data: { title: p.name, text: `${p.what} ${p.research}`, footer: g || st().shop, note: 'Geen medisch advies' } } };
+    const off = list.filter(o => o.inStock !== false && o.peptides && o.peptides.length === 1 && match([o], p.name).length)[0] || null;
+    return { text: forX(body, p.name), card: { kind: 'tip', offer: off, data: { title: p.name, text: `${p.what} ${p.research}`, footer: g || st().shop } } };
   }
   function xDeal() {
     const { shop, list } = shopOffers();
@@ -653,7 +655,9 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const c = offers[0];
     const body = `💰 ${name}${c.dose ? ' ' + c.dose : ''} bij ${host(shop.url)}: ${price(c)} (${money(c.perMg, cur())}/mg)` +
       (offers.length > 1 ? `\n📦 Ook in ${offers.slice(1, 4).map(o => o.dose).filter(Boolean).join(', ')}` : '') + `\n\n👉 ${c.url}`;
-    return { text: forX(body, c.peptide), card: { kind: 'deal', data: { title: name, subtitle: [c.dose, offers.length > 1 ? 'ook in ' + offers.slice(1, 3).map(o => o.dose).join(', ') : ''].filter(Boolean).join(' · '), price: price(c), perMg: `${money(c.perMg, cur())} per mg`, footer: host(shop.url) } } };
+    const short = String(c.name || '').replace(/\s*\d+(?:[.,]\d+)?\s?(mg|mcg|ml|iu)\b.*$/i, '').trim() || name;
+    const sub = [short !== c.peptide && c.peptide ? c.peptide : '', c.dose].filter(Boolean).join(' · ');
+    return { text: forX(body, c.peptide), card: { kind: 'deal', offer: c, data: { title: short, subtitle: sub, from: offers.length > 1 ? 'Vanaf' : 'Nu voor', price: price(c), perMg: `${money(c.perMg, cur())} per mg`, footer: host(shop.url) } } };
   }
   async function xNews() {
     const today = nl().day;
@@ -671,16 +675,82 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     if (!D.xDropSeen) { D.xDropSeen = (changes[0] && changes[0].t) || Date.now(); save(); return []; }
     const fresh = (changes || []).filter(c => c.shopId === shop.id && c.t > D.xDropSeen && c.old && c.new < c.old);
     if (changes && changes[0] && changes[0].t > D.xDropSeen) { D.xDropSeen = changes[0].t; save(); }
+    const { list } = shopOffers();
     return fresh.slice(0, 3).map(c => {
       const pct = Math.round((1 - c.new / c.old) * 100), cu = c.currency || cur();
+      const off = list.find(o => o.key === c.key) || list.find(o => o.url === c.url) || null;
       return {
         text: forX(`📉 Prijsdaling bij ${host(shop.url)}\n\n${c.name}${c.variant ? ' (' + c.variant + ')' : ''}: ${money(c.old, cu)} ➜ ${money(c.new, cu)} (−${pct}%)\n\n👉 ${c.url}`, c.name),
-        card: { kind: 'drop', data: { title: c.name, subtitle: c.variant || '', oldPrice: money(c.old, cu), price: money(c.new, cu), badge: `−${pct}%`, footer: host(shop.url) } },
+        card: { kind: 'drop', offer: off, data: { title: String(c.name).replace(/\s*\d+(?:[.,]\d+)?\s?(mg|mcg|ml|iu)\b.*$/i, '').trim() || c.name, subtitle: [off && off.peptide && !norm(c.name).includes(norm(off.peptide)) ? off.peptide : '', off ? off.dose : c.variant].filter(Boolean).join(' · '), oldPrice: money(c.old, cu), price: money(c.new, cu), badge: `−${pct}%`, footer: host(shop.url) } },
       };
     });
   }
-  // Plaatje maken (null als de plaatjesmaker er (nog) niet is).
-  async function png(item) { return item && item.card && useImages() ? card.render(item.card.kind, item.card.data).catch(() => null) : null; }
+  // ---------- Productfoto's van de shop ----------
+  // Ghost zoekt bij elk product de echte foto (vial) op de website van de shop en bewaart die.
+  const IMGDIR = path.join(dir, 'data', 'social', 'img-cache');
+  let catalog = { t: 0, shop: '', items: [], og: '', brand: '' };
+  const UA = { 'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Mobile Safari/537.36' };
+  async function shopCatalog(shop) {
+    if (catalog.shop === shop.url && Date.now() - catalog.t < 12 * 3600e3) return catalog;
+    catalog = { t: Date.now(), shop: shop.url, items: [], og: '', brand: '' };
+    try {
+      const html = await (await fetch(shop.url, { headers: UA, signal: AbortSignal.timeout(20000) })).text();
+      // Shops zoals nlpeptideshop.nl: productlijst + foto per product in de pagina
+      const prods = /ALL_PRODUCTS\s*=\s*(\[[\s\S]*?\]);/.exec(html), imgs = /const IMG\s*=\s*(\{[\s\S]*?\});/.exec(html);
+      if (prods && imgs) {
+        const P = JSON.parse(prods[1]), I = JSON.parse(imgs[1].replace(/([{,]\s*)(\d+)\s*:/g, '$1"$2":'));
+        catalog.items = P.filter(x => I[x.id]).map(x => ({ name: x.name, mg: x.mg, url: new URL(I[x.id], shop.url).href }));
+      }
+      const og = /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)/i.exec(html);
+      if (og) catalog.og = new URL(og[1], shop.url).href;
+      const site = /<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']+)/i.exec(html) || /<title>([^<|–-]+)/i.exec(html);
+      if (site) catalog.brand = site[1].trim().slice(0, 30);
+    } catch {}
+    return catalog;
+  }
+  async function download(url) {
+    try {
+      const f = path.join(IMGDIR, require('crypto').createHash('sha1').update(url).digest('hex').slice(0, 16));
+      try { const st2 = fs.statSync(f); if (Date.now() - st2.mtimeMs < 7 * 864e5) return fs.readFileSync(f); } catch {}
+      const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(20000) });
+      if (!r.ok) return null;
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (buf.length < 500 || buf.length > 8e6) return null;
+      fs.mkdirSync(IMGDIR, { recursive: true }); fs.writeFileSync(f, buf);
+      return buf;
+    } catch { return null; }
+  }
+  // De foto die het best bij dit product past (zelfde naam en dosis), of null.
+  async function imageFor(o) {
+    const { shop } = shopOffers();
+    if (!o || !shop) return null;
+    const cat = await shopCatalog(shop);
+    const name = norm(String(o.name || '').replace(/\s*\d+(?:[.,]\d+)?\s?(mg|mcg|ml|iu)\b.*$/i, ''));
+    const dose = norm(o.dose || o.variant || '');
+    const same = cat.items.filter(x => norm(x.name) === name || (o.peptide && norm(x.name) === norm(o.peptide)));
+    const hit = same.find(x => norm(x.mg) === dose) || same[0];
+    const url = hit ? hit.url : o.image || '';
+    return url ? download(url) : null;
+  }
+  const shopBrand = () => catalog.brand || '';
+  let groupTitle = '';
+  async function groupName() {
+    if (groupTitle) return groupTitle;
+    const c = (getSettings().telegram.chats || [])[0];
+    if (c) { try { groupTitle = (await tg('getChat', { chat_id: c })).title || ''; } catch {} }
+    return groupTitle;
+  }
+  // Plaatje maken (null als de plaatjesmaker er (nog) niet is). Met productfoto als die er is.
+  async function png(item) {
+    if (!item || !item.card || !useImages()) return null;
+    const data = { ...item.card.data };
+    const { shop } = shopOffers();
+    if (shop) await shopCatalog(shop);
+    if (item.card.offer) data.image = await imageFor(item.card.offer);
+    data.brand = item.card.kind === 'tip' ? (await groupName()) || shopBrand() : shopBrand() || data.brand || '';
+    if (item.card.kind === 'tip') data.usps = ['Uitleg en nieuws', 'Geen medisch advies', 'Research use only'];
+    return card.render(item.card.kind, data).catch(() => null);
+  }
   async function sendPhoto(chatId, buf, captionHtml, markup) {
     const fd = new FormData();
     fd.append('chat_id', String(chatId));
