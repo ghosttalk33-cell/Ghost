@@ -6,15 +6,20 @@
 const MODELS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // Tijdelijk: drukte bij Google, storing, of de limiet van dít model (dan kan een ander model nog wel).
-const temporary = e => [429, 500, 502, 503, 504].includes(e.status) || /high demand|overloaded|unavailable|try again|quota|rate/i.test(e.message || '');
+const temporary = e => [429, 500, 502, 503, 504].includes(e.status) || e.name === 'TimeoutError' || e.name === 'AbortError' ||
+  /high demand|overloaded|unavailable|try again|quota|rate|timeout|aborted|fetch failed/i.test(e.message || '');
+// Niet laten "nadenken" (thinking): dat maakt antwoorden traag en is voor een chatbot niet nodig.
+const thinkingOff = model => /gemini-3|latest/.test(model) ? { thinkingConfig: { thinkingLevel: 'minimal' } } : /2\.5/.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {};
 const noModel = e => e.status === 404 || (e.status === 400 && /model/i.test(e.message || ''));
 
 module.exports = function createAI({ getKey, getModel }) {
   let working = ''; // model dat werkt (na de eerste geslaagde vraag)
 
+  const noThink = new Set(); // modellen die de instelling voor "niet nadenken" niet kennen
   async function call(model, body) {
+    const b = noThink.has(model) ? body : { ...body, generationConfig: { ...body.generationConfig, ...thinkingOff(model) } };
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': getKey() }, body: JSON.stringify(body), signal: AbortSignal.timeout(45000),
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': getKey() }, body: JSON.stringify(b), signal: AbortSignal.timeout(25000),
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
@@ -37,7 +42,7 @@ module.exports = function createAI({ getKey, getModel }) {
     const started = Date.now();
     for (const model of list) {
       for (let attempt = 0; attempt < 2; attempt++) {
-      if (Date.now() - started > 60e3) break; // niet langer dan een minuut laten wachten
+      if (Date.now() - started > 75e3) break; // niet langer dan ruim een minuut laten wachten
       try {
         const j = await call(model, body);
         const c = (j.candidates || [])[0];
@@ -50,9 +55,11 @@ module.exports = function createAI({ getKey, getModel }) {
         return text;
       } catch (e) {
         last = e;
+        // Kent dit model de "niet nadenken"-instelling niet? Dan zonder opnieuw.
+        if (e.status === 400 && /thinking/i.test(e.message || '') && !noThink.has(model)) { noThink.add(model); attempt--; continue; }
         if (noModel(e)) break;                                   // dit model bestaat niet: volgende model
         if (!temporary(e)) throw friendly(e);                     // bijv. verkeerde sleutel: stoppen
-        if (attempt === 0 && !/quota|limit/i.test(e.message)) { await sleep(1500); continue; } // drukte: even wachten en nog eens
+        if (attempt === 0 && !/quota|limit|timeout|aborted/i.test(e.message) && e.name !== 'TimeoutError') { await sleep(1500); continue; } // drukte: even wachten en nog eens
         break;                                                    // volgende model proberen
       }
       }
@@ -61,7 +68,7 @@ module.exports = function createAI({ getKey, getModel }) {
   }
   function friendly(last) {
     if (last && temporary(last) && /quota|limit/i.test(last.message)) return new Error('De gratis daglimiet van Gemini is bereikt. Morgen gaat het weer.');
-    if (last && temporary(last)) return new Error('Google Gemini is nu erg druk. Probeer het over een paar minuten opnieuw.');
+    if (last && temporary(last)) return new Error('Google Gemini is nu erg druk of traag. Probeer het over een paar minuten opnieuw.');
     if (last && (last.status === 400 || last.status === 403) && /key|API_KEY|permission/i.test(last.message)) return new Error('De Gemini-sleutel klopt niet.');
     return last;
   }

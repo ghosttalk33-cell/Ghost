@@ -1007,16 +1007,26 @@ ${faqs || '-'}`;
     h = h.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\n)\s*[*-]\s+/g, '$1• ').replace(/(^|\n)#{1,6}\s*(.+)/g, '$1<b>$2</b>').replace(/(?<![*\w])\*(?!\s)([^*\n]+?)\*(?!\w)/g, '<i>$1</i>');
     return h.length > 3900 ? h.slice(0, 3900) + '…' : h;
   }
-  async function aiChat(m, question) {
+  // Vragen van dezelfde persoon op volgorde afhandelen (niet overslaan als ze snel achter elkaar komen).
+  const aiQueue = new Map();
+  function aiChat(m, question) {
+    const k = `${m.chat.id}:${m.from.id}`;
+    const p = (aiQueue.get(k) || Promise.resolve()).then(() => aiChatNow(m, question)).catch(() => {});
+    aiQueue.set(k, p);
+    p.then(() => { if (aiQueue.get(k) === p) aiQueue.delete(k); });
+    return p;
+  }
+  async function aiChatNow(m, question) {
     const a = st().ai || {}, from = m.from, day = nl().day;
     if (aiUse.day !== day) { aiUse.day = day; aiUse.total = 0; aiUse.users = {}; }
     const reply = text => tg('sendMessage', { chat_id: m.chat.id, text, parse_mode: 'HTML', disable_web_page_preview: true, reply_to_message_id: m.message_id, allow_sending_without_reply: true });
     if (!question) return reply('Stel je vraag maar! 🙂');
     const u = (aiUse.users[from.id] ||= { n: 0, last: 0 });
-    if (Date.now() - u.last < 6000) return; // niet te snel achter elkaar
     if (u.n >= (a.perUser || 30) || aiUse.total >= (a.daily || 400)) return reply('Ik heb vandaag al heel veel vragen beantwoord. Probeer het morgen weer, of gebruik /prijs, /info en /help. 🙂');
     u.last = Date.now(); u.n++; aiUse.total++;
-    tg('sendChatAction', { chat_id: m.chat.id, action: 'typing' }).catch(() => {});
+    // "is aan het typen…" laten staan zolang de AI bezig is (Telegram toont het telkens 5 seconden)
+    const typing = () => tg('sendChatAction', { chat_id: m.chat.id, action: 'typing' }).catch(() => {});
+    typing(); const typer = setInterval(typing, 4500);
     await groupName();
     const key = `${m.chat.id}:${from.id}`;
     const hist = (chats.get(key) || { t: 0, h: [] });
@@ -1024,16 +1034,18 @@ ${faqs || '-'}`;
     hist.h.push({ role: 'user', text: question.slice(0, 1500) });
     try {
       const out = await ai.ask(aiSystem(), hist.h.slice(-8));
-      if (!out) { hist.h.pop(); return reply('Daar kan ik je helaas niet mee helpen. Producten zijn alleen voor onderzoek (research use only); voor gezondheidsvragen kun je het best een arts raadplegen.'); }
+      if (!out) { clearInterval(typer); hist.h.pop(); return reply('Daar kan ik je helaas niet mee helpen. Producten zijn alleen voor onderzoek (research use only); voor gezondheidsvragen kun je het best een arts raadplegen.'); }
       hist.h.push({ role: 'model', text: out });
       hist.t = Date.now(); chats.set(key, hist);
       if (chats.size > 500) chats.delete(chats.keys().next().value);
       stat('ai');
+      clearInterval(typer);
       await reply(aiFormat(out));
     } catch (e) {
+      clearInterval(typer);
       hist.h.pop();
       status.error = 'AI: ' + e.message;
-      await reply('Even geen antwoord mogelijk (' + esc(e.message) + '). Probeer het zo nog eens, of gebruik /help.');
+      await reply('😕 ' + esc(e.message) + '\n\nIntussen werken /prijs, /info en /help gewoon.');
     }
   }
 
