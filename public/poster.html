@@ -153,6 +153,7 @@
       <h3>📤 Delen met plaatje</h3>
       <small class="muted">De kant-en-klare berichten van de bot. Tik op <b>Delen met plaatje</b> en kies <b>X</b>, <b>WhatsApp</b> of <b>Instagram</b> in het menu: de app opent met het plaatje en de tekst erin. De tekst staat ook op je klembord, voor als een app hem niet overneemt (plak dan even).</small>
     </div>
+    <button id="makeDrafts" style="width:100%;margin-bottom:14px">✨ Nu berichten maken (nieuws, weetje en deal)</button>
     <div id="shareList"></div>
   </section>
 
@@ -764,6 +765,12 @@ async function loadDrafts() {
   const h = location.hash.slice(1);
   if (h && $('d-' + h)) { $('d-' + h).style.outline = '2px solid var(--accent)'; $('d-' + h).scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 }
+$('makeDrafts').onclick = async () => {
+  $('makeDrafts').disabled = true; $('makeDrafts').textContent = '⏳ Berichten en plaatjes maken…';
+  try { const r = await api('/bot/xnow', { method: 'POST' }); toast(`✅ ${r.n} berichten klaar`); await loadDrafts(); }
+  catch (e) { toast(e.message, 6000); }
+  $('makeDrafts').disabled = false; $('makeDrafts').textContent = '✨ Nu berichten maken (nieuws, weetje en deal)';
+};
 async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } }
 $('shareList').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;

@@ -618,7 +618,6 @@ module.exports = function createSocial({ dir }) {
         return json(res, 200, { info: bot.info(), preview: pv() });
       }
       if (p === '/bot/xnow' && req.method === 'POST') {
-        if (!settings.bot.adminId) throw new Error('Koppel eerst jezelf: stuur je bot privé /start.');
         const n = await bot.sendXNow();
         if (!n) throw new Error('Nog niets om te sturen (nog geen nieuws of prijzen).');
         return json(res, 200, { ok: true, n });

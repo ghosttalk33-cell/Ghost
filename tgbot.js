@@ -807,7 +807,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
   const X_KIND = { news: '🧬 Nieuws', tip: '📚 Weetje', deal: '💰 Deal', drop: '📉 Prijsdaling', spotlight: '⭐ Peptide van de week' };
   async function sendXDraft(kind, item) {
     const s = st();
-    if (!item || !item.text || !s.adminId) return false;
+    if (!item || !item.text) return false;
     const text = item.text;
     const img = await png(item);
     // Bewaren voor het tabblad "📤 Delen" in de Poster: daar deel je tekst + plaatje in één keer via het deelmenu van Android.
@@ -821,6 +821,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
       { text: '𝕏 Alleen tekst', url: 'https://x.com/intent/post?text=' + encodeURIComponent(text) },
       { text: '📲 WhatsApp', url: 'https://wa.me/?text=' + encodeURIComponent(text) },
     ];
+    if (!s.adminId) return true; // niet gekoppeld: alleen klaarzetten in de Poster (📤 Delen)
     const shareUrl = `http://localhost:${process.env.PORT || 3000}/poster.html?tab=share#${id}`;
     if (img) await sendPhoto(s.adminId, img, '🖼️ <i>Plaatje bij het bericht hieronder.</i>').catch(() => {});
     const head = `𝕏 <b>Klaar voor X en WhatsApp · ${X_KIND[kind] || ''}</b>\n`;
@@ -848,6 +849,11 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
         else { if (img) await sendPhoto(c, img); await tg('sendMessage', { chat_id: c, text: html, parse_mode: 'HTML', disable_web_page_preview: !!img }); }
       } catch (e) { status.error = e.message; }
     }
+  }
+  // Alleen een bericht klaarzetten (voor jou en 📤 Delen), niet in de groep.
+  async function makeXDraftOnly(kind) {
+    const item = kind === 'news' ? await xNews() : kind === 'tip' ? xTip() : kind === 'deal' ? xDeal() : null;
+    return item ? sendXDraft(kind, item) : false;
   }
   async function makeX(kind, { group = true } = {}) {
     if (kind === 'news') return sendXDraft('news', await xNews());
@@ -1383,7 +1389,7 @@ ${faqs || '-'}`;
     dashboard: () => ({ stats: D.stats, scores: Object.values(D.scores || {}).sort((a, b) => b.pts - a.pts).slice(0, 10), alarms: D.alarms.length,
       polls: (D.polls || []).slice(0, 5), quizzes: (D.quizzes || []).length, compete: competition().rows.length }),
     // "Nu sturen" in de Poster: alleen naar jou, niet ook in de groep.
-    sendXNow: async () => { let n = 0; for (const k of ['news', 'tip', 'deal']) if (await makeX(k, { group: false }).catch(() => false)) n++; return n; },
+    sendXNow: async () => { let n = 0; for (const k of ['news', 'tip', 'deal']) if (await makeXDraftOnly(k).catch(() => false)) n++; return n; },
     preview: { deals: cmdDeals, price: cmdPrice, list: cmdList, info: cmdInfo, calc: cmdCalc, coa: cmdCoa, spotlight: () => { const i = D.spotIdx; const t = spotlightText(); D.spotIdx = i; save(); return t; }, stats: statsText, help, stock: () => stockText(), pinhelp: pinHelpText, adminhelp: adminHelp, compete: () => competeText(true), wishes: wishesText, top: cmdTop,
       deal: async () => { const it = xDeal(); return it ? { text: it.text, png: await png(it) } : null; } },
   };
