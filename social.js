@@ -446,7 +446,8 @@ module.exports = function createSocial({ dir }) {
       const walk = d => { for (const f of fs.readdirSync(d, { withFileTypes: true })) {
         const full = path.join(d, f.name), rel = path.relative(DATA, full);
         if (f.isDirectory()) { if (!/img-cache|media/.test(rel)) walk(full); }
-        else if (!['users.json', 'secret.key'].includes(rel)) files[rel] = fs.readFileSync(full).toString('base64');
+        // Prijzen per shop (offers-…) en gevonden shops haalt Ghost zelf opnieuw op: niet nodig in de nachtelijke back-up.
+        else if (!['users.json', 'secret.key'].includes(rel) && !/(^|\/)(offers-[^/]+|discovered)\.json$/.test(rel)) files[rel] = fs.readFileSync(full).toString('base64');
       } };
       try { walk(DATA); } catch {}
       return Buffer.from(JSON.stringify({ ghostBackup: 1, created: new Date().toISOString(), files }));
