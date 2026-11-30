@@ -2,7 +2,12 @@
 // De bot krijgt de actuele prijzen, de peptide-uitleg en de FAQ mee, met vaste regels:
 // alleen de eigen shop noemen, geen doserings- of medisch advies, kort en in de taal van de vraag.
 
-const MODELS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+// Op volgorde: bij drukte of een daglimiet op het ene model gaat de bot vanzelf naar het volgende.
+const MODELS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Tijdelijk: drukte bij Google, storing, of de limiet van dít model (dan kan een ander model nog wel).
+const temporary = e => [429, 500, 502, 503, 504].includes(e.status) || /high demand|overloaded|unavailable|try again|quota|rate/i.test(e.message || '');
+const noModel = e => e.status === 404 || (e.status === 400 && /model/i.test(e.message || ''));
 
 module.exports = function createAI({ getKey, getModel }) {
   let working = ''; // model dat werkt (na de eerste geslaagde vraag)
@@ -29,7 +34,10 @@ module.exports = function createAI({ getKey, getModel }) {
     };
     const list = [...new Set([getModel && getModel(), working, ...MODELS].filter(Boolean))];
     let last;
+    const started = Date.now();
     for (const model of list) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+      if (Date.now() - started > 60e3) break; // niet langer dan een minuut laten wachten
       try {
         const j = await call(model, body);
         const c = (j.candidates || [])[0];
@@ -42,13 +50,20 @@ module.exports = function createAI({ getKey, getModel }) {
         return text;
       } catch (e) {
         last = e;
-        // Model bestaat niet (meer) of is niet beschikbaar: het volgende proberen. Andere fouten: meteen stoppen.
-        if (!(e.status === 404 || (e.status === 400 && /model/i.test(e.message)))) break;
+        if (noModel(e)) break;                                   // dit model bestaat niet: volgende model
+        if (!temporary(e)) throw friendly(e);                     // bijv. verkeerde sleutel: stoppen
+        if (attempt === 0 && !/quota|limit/i.test(e.message)) { await sleep(1500); continue; } // drukte: even wachten en nog eens
+        break;                                                    // volgende model proberen
+      }
       }
     }
-    if (last && last.status === 429) throw new Error('De gratis daglimiet van Gemini is bereikt. Morgen gaat het weer.');
-    if (last && (last.status === 400 || last.status === 403) && /key|API_KEY|permission/i.test(last.message)) throw new Error('De Gemini-sleutel klopt niet.');
-    throw last || new Error('Geen antwoord');
+    throw friendly(last || new Error('Geen antwoord'));
+  }
+  function friendly(last) {
+    if (last && temporary(last) && /quota|limit/i.test(last.message)) return new Error('De gratis daglimiet van Gemini is bereikt. Morgen gaat het weer.');
+    if (last && temporary(last)) return new Error('Google Gemini is nu erg druk. Probeer het over een paar minuten opnieuw.');
+    if (last && (last.status === 400 || last.status === 403) && /key|API_KEY|permission/i.test(last.message)) return new Error('De Gemini-sleutel klopt niet.');
+    return last;
   }
 
   return { ask, model: () => working };
