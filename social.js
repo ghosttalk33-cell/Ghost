@@ -44,7 +44,7 @@ module.exports = function createSocial({ dir }) {
       xdrafts: { enabled: true, group: true, news: '09:30', tip: '14:00', deal: '19:00', drops: true },
       images: true,
       stock: { enabled: true, times: ['11:00'] },
-      invite: { enabled: true, weekly: true, time: '18:00', prize: '', prizes: ['Gratis vial naar keuze', '15% korting', '10% korting'], min: 3 },
+      invite: { enabled: true, weekly: true, time: '18:00', prize: '', prizes: ['Gratis vial naar keuze (t.w.v. max. €55) bij je volgende bestelling', '15% korting op je volgende bestelling', '10% korting op je volgende bestelling'], min: 3 },
       announce: { enabled: true }, promo: { enabled: true }, watchdog: { enabled: true }, backup: { enabled: true, time: '03:30' },
       ai: { enabled: true, key: '', model: '', daily: 400, perUser: 30 },
       poll: { enabled: true, day: 4, time: '19:30' },
@@ -76,9 +76,15 @@ module.exports = function createSocial({ dir }) {
   // Eenmalig: prijzen voor de uitnodigingswedstrijd (top 3, minimaal 3 nieuwe leden).
   if (!settings.autoOn4) {
     const v = settings.bot.invite;
-    if (!v.prize && !(v.prizes || []).some(Boolean)) v.prizes = ['Gratis vial naar keuze', '15% korting', '10% korting'];
+    if (!v.prize && !(v.prizes || []).some(Boolean)) v.prizes = ['Gratis vial naar keuze (t.w.v. max. €55) bij je volgende bestelling', '15% korting op je volgende bestelling', '10% korting op je volgende bestelling'];
     if (!v.min) v.min = 3;
     settings.autoOn4 = true; save('settings.json', settings);
+  }
+  // Eenmalig: prijzen duidelijker (vial t.w.v. max. €55 bij de volgende bestelling).
+  if (!settings.autoOn5) {
+    const v = settings.bot.invite;
+    if (String(v.prizes) === 'Gratis vial naar keuze,15% korting,10% korting') v.prizes = ['Gratis vial naar keuze (t.w.v. max. €55) bij je volgende bestelling', '15% korting op je volgende bestelling', '10% korting op je volgende bestelling'];
+    settings.autoOn5 = true; save('settings.json', settings);
   }
   // Eenmalig: voorraadoverzicht van 3× naar 1× per dag (11:00).
   if (!settings.autoOn3) {
