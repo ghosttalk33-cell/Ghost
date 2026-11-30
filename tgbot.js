@@ -1162,7 +1162,14 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const medal = ['🥇', '🥈', '🥉'];
     return rows.length ? rows.map((r, i) => `${medal[i] || (i + 1) + '.'} ${esc(r.name)}: <b>${r.n}</b> ${r.n === 1 ? 'nieuw lid' : 'nieuwe leden'}`).join('\n') : '<i>Nog niemand. Wees de eerste!</i>';
   }
-  const prizeText = () => (st().invite || {}).prize ? `\n🎁 Prijs: <b>${esc(st().invite.prize)}</b>` : '';
+  // Prijzen voor plek 1, 2 en 3 en het minimum aantal nieuwe leden om mee te dingen.
+  const prizes = () => { const v = st().invite || {}; return (v.prizes && v.prizes.some(Boolean)) ? v.prizes : (v.prize ? [v.prize] : []); };
+  const minJoins = () => Math.max(1, +((st().invite || {}).min) || 1);
+  const MEDAL = ['🥇', '🥈', '🥉'];
+  const prizeText = () => {
+    const p = prizes().map((x, i) => x ? `${MEDAL[i]} ${esc(x)}` : '').filter(Boolean);
+    return p.length ? `\n🎁 Prijzen: <b>${p.join(' · ')}</b>${minJoins() > 1 ? ` <i>(min. ${minJoins()} nieuwe leden)</i>` : ''}` : '';
+  };
   async function cmdInvite(u, priv) {
     const s = st();
     if ((s.invite || {}).enabled === false) return 'De uitnodigingswedstrijd staat uit.';
@@ -1213,11 +1220,23 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const prev = new Date(Date.now() - 20 * 864e5).toLocaleDateString('en-CA', { timeZone: 'Europe/Amsterdam' }).slice(0, 7);
     const rows = counts(prev);
     if (!rows.length) return;
-    const w = rows[0];
-    const html = `🎉 <b>Winnaar uitnodigingswedstrijd ${esc(monthName(prev))}</b>\n\n🥇 <a href="tg://user?id=${w.id}">${esc(w.name)}</a> met <b>${w.n}</b> nieuwe leden!${prizeText()}\n\n${standings(prev, 5)}\n\nEen nieuwe maand, een nieuwe kans: typ /uitnodigen 🎟️`;
+    // Alleen wie het minimum haalt, kan winnen. Plek 1, 2 en 3 krijgen elk hun eigen prijs.
+    const P = prizes();
+    const winners = rows.filter(r => r.n >= minJoins()).slice(0, Math.max(1, P.filter(Boolean).length || 1));
+    const who = r => `<a href="tg://user?id=${r.id}">${esc(r.name)}</a>`;
+    let html;
+    if (!winners.length) {
+      html = `🏆 <b>Uitnodigingswedstrijd ${esc(monthName(prev))}</b>\n\nDeze keer haalde niemand het minimum van ${minJoins()} nieuwe leden, dus er is geen winnaar.\n\n${standings(prev, 5)}\n\nNieuwe maand, nieuwe kans: typ /uitnodigen 🎟️${prizeText()}`;
+    } else {
+      html = `🎉 <b>Winnaars uitnodigingswedstrijd ${esc(monthName(prev))}</b>\n\n` +
+        winners.map((r, i) => `${MEDAL[i]} ${who(r)}: <b>${r.n}</b> nieuwe leden${P[i] ? ` → ${esc(P[i])}` : ''}`).join('\n') +
+        `\n\nGefeliciteerd en bedankt! 🙌 De winnaars krijgen een privébericht.\n\nNieuwe maand, nieuwe kans: typ /uitnodigen 🎟️`;
+    }
     for (const c of getSettings().telegram.chats || []) await tg('sendMessage', { chat_id: c, text: html, parse_mode: 'HTML' }).catch(() => {});
     const s = st();
-    if (s.adminId) await tg('sendMessage', { chat_id: s.adminId, parse_mode: 'HTML', text: `🏆 <b>Winnaar ${esc(monthName(prev))}</b>: <a href="tg://user?id=${w.id}">${esc(w.name)}</a> (${w.n} nieuwe leden).\n\nVergeet niet de prijs te geven${(s.invite || {}).prize ? ` (${esc(s.invite.prize)})` : ''}: tik op de naam om een privébericht te sturen.` }).catch(() => {});
+    if (s.adminId) await tg('sendMessage', { chat_id: s.adminId, parse_mode: 'HTML', text: winners.length
+      ? `🏆 <b>Winnaars ${esc(monthName(prev))}</b>\n\n${winners.map((r, i) => `${MEDAL[i]} ${who(r)} (${r.n} nieuwe leden)${P[i] ? `: ${esc(P[i])}` : ''}`).join('\n')}\n\nTik op een naam om de winnaar een privébericht te sturen en de prijs te regelen.`
+      : `🏆 Uitnodigingswedstrijd ${esc(monthName(prev))}: niemand haalde het minimum van ${minJoins()}, dus geen prijzen.` }).catch(() => {});
   }
 
   // ---------- AI-chat (Gemini) ----------
@@ -1602,7 +1621,7 @@ ${faqs || '-'}`;
   return {
     aiTest: async q => { await groupName(); return ai.ask(aiSystem(), [{ role: 'user', text: q }]); }, aiSystem,
     drafts: () => (D.xDrafts || []).slice(0, 40),
-    sync, restart, info, chats: () => status.chats, postSpotlight, pinHelp, setNews, postPoll, postQuiz, postStock, sendBackup, checkPromo, checkAnnouncements, postStandings,
+    sync, restart, info, chats: () => status.chats, postSpotlight, pinHelp, setNews, postPoll, postQuiz, postStock, sendBackup, checkPromo, checkAnnouncements, postStandings, announceWinner,
     dashboard: () => ({ stats: D.stats, scores: Object.values(D.scores || {}).sort((a, b) => b.pts - a.pts).slice(0, 10), alarms: D.alarms.length,
       polls: (D.polls || []).slice(0, 5), quizzes: (D.quizzes || []).length, compete: competition().rows.length }),
     // "Nu sturen" in de Poster: alleen naar jou, niet ook in de groep.

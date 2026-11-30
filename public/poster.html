@@ -362,7 +362,10 @@
 
       <h4>🎟️ Uitnodigingswedstrijd</h4>
       <label class="check"><input type="checkbox" id="bInv"> <span>Leden krijgen met <b>/uitnodigen</b> een eigen link. Wie via die link lid wordt en op "ik ben geen bot" tikt, telt mee (wie binnen 3 dagen vertrekt niet). Op de 1e van de maand wordt de winnaar bekendgemaakt.</span></label>
-      <div class="field">🎁 Prijs voor de winnaar (zie je in de groep)<input type="text" id="bInvPrize" placeholder="bijv. een kortingscode van 15% bij nlpeptideshop.nl"></div>
+      <div class="field">🥇 Prijs voor plek 1<input type="text" id="bInvP1" placeholder="bijv. Gratis vial naar keuze"></div>
+      <div class="field">🥈 Prijs voor plek 2 (leeg = geen)<input type="text" id="bInvP2" placeholder="bijv. 15% korting"></div>
+      <div class="field">🥉 Prijs voor plek 3 (leeg = geen)<input type="text" id="bInvP3" placeholder="bijv. 10% korting"></div>
+      <div class="field" style="max-width:280px">Minimaal aantal nieuwe leden om te winnen<input type="number" id="bInvMin" min="1" max="100"></div>
       <label class="check"><input type="checkbox" id="bInvWeek"> <span>Elke zondag om <input type="time" id="bInvTime" style="width:110px;padding:4px 6px;display:inline-block"> de tussenstand in de groep</span></label>
       <div><small class="muted">De bot heeft hiervoor het beheerdersrecht <b>Gebruikers uitnodigen via link</b> nodig.</small></div>
       <div class="row" style="margin-top:8px"><button class="secondary small" id="bInvNow">🏆 Nu de tussenstand plaatsen</button></div>
@@ -831,7 +834,7 @@ function botBody() {
     spotlight: { enabled: $('bSpot').checked, day: $('bSpotDay').value, time: $('bSpotTime').value },
     summary: { enabled: $('bSum').checked, time: $('bSumTime').value },
     images: $('bImg').checked,
-    invite: { enabled: $('bInv').checked, prize: $('bInvPrize').value, weekly: $('bInvWeek').checked, time: $('bInvTime').value },
+    invite: { enabled: $('bInv').checked, prizes: [$('bInvP1').value, $('bInvP2').value, $('bInvP3').value], min: $('bInvMin').value, weekly: $('bInvWeek').checked, time: $('bInvTime').value },
     announce: { enabled: $('bAnn').checked }, promo: { enabled: $('bPromo').checked }, watchdog: { enabled: $('bWatch').checked },
     backup: { enabled: $('bBackup').checked, time: $('bBackupTime').value },
     stock: { enabled: $('bStock').checked, times: [$('bStock1').value, $('bStock2').value, $('bStock3').value] },
@@ -860,7 +863,7 @@ async function refreshBot() {
     $('bX').checked = st.xdrafts?.enabled; $('bXNews').value = st.xdrafts?.news || ''; $('bXTip').value = st.xdrafts?.tip || ''; $('bXDeal').value = st.xdrafts?.deal || ''; $('bXDrops').checked = st.xdrafts?.drops; $('bXGroup').checked = st.xdrafts?.group;
     $('bPin').checked = st.pinNews;
     $('bImg').checked = st.images !== false;
-    $('bInv').checked = st.invite?.enabled !== false; $('bInvPrize').value = st.invite?.prize || ''; $('bInvWeek').checked = st.invite?.weekly !== false; $('bInvTime').value = st.invite?.time || '18:00';
+    $('bInv').checked = st.invite?.enabled !== false; ['bInvP1', 'bInvP2', 'bInvP3'].forEach((id, i) => $(id).value = (st.invite?.prizes || [st.invite?.prize || ''])[i] || ''); $('bInvMin').value = st.invite?.min || 3; $('bInvWeek').checked = st.invite?.weekly !== false; $('bInvTime').value = st.invite?.time || '18:00';
     $('bAnn').checked = st.announce?.enabled !== false; $('bPromo').checked = st.promo?.enabled !== false; $('bWatch').checked = st.watchdog?.enabled !== false;
     $('bBackup').checked = st.backup?.enabled !== false; $('bBackupTime').value = st.backup?.time || '03:30';
     $('bStock').checked = st.stock?.enabled; ['bStock1', 'bStock2', 'bStock3'].forEach((id, i) => $(id).value = (st.stock?.times || [])[i] || '');

@@ -44,7 +44,7 @@ module.exports = function createSocial({ dir }) {
       xdrafts: { enabled: true, group: true, news: '09:30', tip: '14:00', deal: '19:00', drops: true },
       images: true,
       stock: { enabled: true, times: ['11:00'] },
-      invite: { enabled: true, weekly: true, time: '18:00', prize: '' },
+      invite: { enabled: true, weekly: true, time: '18:00', prize: '', prizes: ['Gratis vial naar keuze', '15% korting', '10% korting'], min: 3 },
       announce: { enabled: true }, promo: { enabled: true }, watchdog: { enabled: true }, backup: { enabled: true, time: '03:30' },
       ai: { enabled: true, key: '', model: '', daily: 400, perUser: 30 },
       poll: { enabled: true, day: 4, time: '19:30' },
@@ -73,6 +73,13 @@ module.exports = function createSocial({ dir }) {
   // Eenmalig: het dagelijkse peptide-nieuws aanzetten (09:00, Telegram). Wie het daarna zelf uitzet, houdt het uit.
   // Eenmalig: X Premium aan (lange berichten tot 25.000 tekens), want het account heeft Premium.
   if (!settings.autoOn2) { if (settings.x.premium == null) settings.x.premium = true; settings.autoOn2 = true; save('settings.json', settings); }
+  // Eenmalig: prijzen voor de uitnodigingswedstrijd (top 3, minimaal 3 nieuwe leden).
+  if (!settings.autoOn4) {
+    const v = settings.bot.invite;
+    if (!v.prize && !(v.prizes || []).some(Boolean)) v.prizes = ['Gratis vial naar keuze', '15% korting', '10% korting'];
+    if (!v.min) v.min = 3;
+    settings.autoOn4 = true; save('settings.json', settings);
+  }
   // Eenmalig: voorraadoverzicht van 3× naar 1× per dag (11:00).
   if (!settings.autoOn3) {
     if (String(settings.bot.stock.times) === '11:00,16:00,20:30') settings.bot.stock.times = ['11:00'];
@@ -525,7 +532,7 @@ module.exports = function createSocial({ dir }) {
           if (a.unlinkAdmin) { o.adminId = 0; o.adminName = ''; }
           if ('images' in a) o.images = !!a.images;
           for (const k of ['announce', 'promo', 'watchdog']) if (a[k]) o[k].enabled = !!a[k].enabled;
-          if (a.invite) { const v = o.invite; if ('enabled' in a.invite) v.enabled = !!a.invite.enabled; if ('weekly' in a.invite) v.weekly = !!a.invite.weekly; if (typeof a.invite.prize === 'string') v.prize = a.invite.prize.slice(0, 200); if (/^\d{1,2}:\d{2}$/.test(a.invite.time || '')) v.time = a.invite.time; }
+          if (a.invite) { const v = o.invite; if ('enabled' in a.invite) v.enabled = !!a.invite.enabled; if ('weekly' in a.invite) v.weekly = !!a.invite.weekly; if (typeof a.invite.prize === 'string') v.prize = a.invite.prize.slice(0, 200); if (Array.isArray(a.invite.prizes)) v.prizes = a.invite.prizes.slice(0, 3).map(x => String(x || '').slice(0, 120)); if ('min' in a.invite) v.min = Math.min(100, Math.max(1, +a.invite.min || 1)); if (/^\d{1,2}:\d{2}$/.test(a.invite.time || '')) v.time = a.invite.time; }
           if (a.backup) { o.backup.enabled = !!a.backup.enabled; if (/^\d{1,2}:\d{2}$/.test(a.backup.time)) o.backup.time = a.backup.time; }
           if (a.stock) { o.stock.enabled = !!a.stock.enabled; if (Array.isArray(a.stock.times)) o.stock.times = a.stock.times.map(String).filter(x => /^\d{1,2}:\d{2}$/.test(x)).map(x => x.padStart(5, '0')).slice(0, 6); }
           if (a.ai) {
