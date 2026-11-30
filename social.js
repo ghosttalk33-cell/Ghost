@@ -43,7 +43,7 @@ module.exports = function createSocial({ dir }) {
       summary: { enabled: true, time: '21:00' },
       xdrafts: { enabled: true, group: true, news: '09:30', tip: '14:00', deal: '19:00', drops: true },
       images: true,
-      stock: { enabled: true, times: ['11:00', '16:00', '20:30'] },
+      stock: { enabled: true, times: ['11:00'] },
       ai: { enabled: true, key: '', model: '', daily: 400, perUser: 30 },
       poll: { enabled: true, day: 4, time: '19:30' },
       quiz: { enabled: true, days: [3, 0], time: '20:00' },
@@ -71,6 +71,11 @@ module.exports = function createSocial({ dir }) {
   // Eenmalig: het dagelijkse peptide-nieuws aanzetten (09:00, Telegram). Wie het daarna zelf uitzet, houdt het uit.
   // Eenmalig: X Premium aan (lange berichten tot 25.000 tekens), want het account heeft Premium.
   if (!settings.autoOn2) { if (settings.x.premium == null) settings.x.premium = true; settings.autoOn2 = true; save('settings.json', settings); }
+  // Eenmalig: voorraadoverzicht van 3× naar 1× per dag (11:00).
+  if (!settings.autoOn3) {
+    if (String(settings.bot.stock.times) === '11:00,16:00,20:30') settings.bot.stock.times = ['11:00'];
+    settings.autoOn3 = true; save('settings.json', settings);
+  }
   if (!settings.autoOn1) {
     Object.assign(settings.auto.news, { enabled: true, targets: settings.auto.news.targets.length ? settings.auto.news.targets : ['telegram'] });
     settings.autoOn1 = true;
