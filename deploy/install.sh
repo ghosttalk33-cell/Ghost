@@ -67,6 +67,9 @@ else
   rm -rf "$DIR"; git clone -q -b "$BRANCH" "$REPO" "$DIR"; chown -R ghost:ghost "$DIR"
 fi
 
+echo "▶ Onderdelen installeren…"
+(cd "$DIR" && sudo -u ghost npm install --no-audit --no-fund --omit=dev > /dev/null) || true
+
 echo "▶ Gebruikers aanmaken…"
 cd "$DIR"
 sudo -u ghost env GHOST_PASSWORD="$ADMIN_PW" node server.js user add "$ADMIN_USER" admin

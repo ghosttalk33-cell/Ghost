@@ -962,6 +962,17 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
+// Ontbrekende pakketten (voor plaatjes) vanzelf installeren na een update, op de achtergrond.
+if (require.main === module) {
+  let missing = false;
+  for (const dep of Object.keys(require('./package.json').dependencies || {})) { try { require.resolve(dep + '/package.json'); } catch { missing = true; } }
+  if (missing) {
+    console.log('  📦 Extra onderdelen installeren (eenmalig, ± 1 minuut)…');
+    require('child_process').exec('npm install --no-audit --no-fund --omit=dev', { cwd: __dirname }, err =>
+      console.log(err ? '  ⚠ Installeren lukte niet: ' + err.message.split('\n')[0] : '  ✅ Extra onderdelen geïnstalleerd (plaatjes werken nu).'));
+  }
+}
+
 if (require.main === module) server.listen(PORT, HOST, () => {
   console.log(`\n  👻 Ghost Crawler v3 draait op http://localhost:${PORT}\n`);
   console.log(`  🇳🇱 Prijsvolger NL:   http://localhost:${PORT}/prijzen.html`);

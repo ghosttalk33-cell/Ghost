@@ -53,7 +53,7 @@ EOF
 
 cat > "$BIN/ghost-update" <<EOF
 #!/data/data/com.termux/files/usr/bin/bash
-cd "$GHOST" && git pull
+cd "$GHOST" && git pull && (npm install --no-audit --no-fund --omit=dev > /dev/null 2>&1 || true)
 ghost-stop
 ghost-start
 EOF

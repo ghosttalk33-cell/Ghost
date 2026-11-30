@@ -42,6 +42,20 @@ module.exports = function createSocial({ dir }) {
       spotlight: { enabled: true, day: 1, time: '12:00' },
       summary: { enabled: true, time: '21:00' },
       xdrafts: { enabled: true, group: true, news: '09:30', tip: '14:00', deal: '19:00', drops: true },
+      images: true,
+      poll: { enabled: true, day: 4, time: '19:30' },
+      quiz: { enabled: true, days: [3, 0], time: '20:00' },
+      compete: { enabled: true, time: '10:00', minPct: 5 },
+      wishes: { enabled: true, day: 1, time: '10:00' },
+      faq: { enabled: true, items: [
+        { keys: 'betalen, betaal, ideal, betaling, bunq', answer: 'Betalen gaat met iDEAL via een bunq-betaallink. Je ziet de betaalknop meteen na je bestelling en krijgt de link ook per mail.' },
+        { keys: 'verzendkosten, verzending kost, wat kost verzend, gratis verzend, verzenden naar', answer: 'Verzending: Nederland €7,50, België €9,95, Duitsland en andere EU-landen vanaf €10,50. Binnen de EU gratis vanaf €175. Je ziet de verzendkosten altijd voordat je bestelt.' },
+        { keys: 'levertijd, hoe snel, wanneer binnen, verzonden, bezorgd, wanneer komt', answer: 'Zodra je betaling binnen is, wordt je bestelling verstuurd. In Nederland heb je je pakket meestal binnen 1–2 werkdagen. Naar België en andere landen kan het iets langer duren.' },
+        { keys: 'discreet, verpakking, neutraal', answer: 'Ja, alles gaat in een neutrale verpakking, zonder productnamen aan de buitenkant.' },
+        { keys: 'coa, labtest, lab test, certificaat, zuiverheid', answer: 'Bij elke bestelling krijg je de labtest (COA) van jouw batch, gedaan door een extern lab. De link staat in je bevestigingsmail en op je bestelpagina. Typ ook /coa bpc in de groep.' },
+        { keys: 'bestelnummer kwijt, bestelling kwijt, bevestigingsmail', answer: 'Je bestelnummer staat in de bevestigingsmail (kijk ook even in je spam). Niet gevonden? Mail naar info@nlpeptideshop.nl.' },
+        { keys: 'dosering, doseren, hoeveel moet ik, hoeveel spuit', answer: 'We geven geen gebruiks- of doseringsadvies: alle producten zijn alleen voor onderzoek (research use only). Voor het omrekenen van mg naar ml en units kun je /reken gebruiken.' },
+      ] },
       adminId: 0, adminName: '', adminCode: '',
     },
   };
@@ -488,6 +502,17 @@ module.exports = function createSocial({ dir }) {
           }
           if (a.summary) { o.summary.enabled = !!a.summary.enabled; if (/^\d{1,2}:\d{2}$/.test(a.summary.time)) o.summary.time = a.summary.time; }
           if (a.unlinkAdmin) { o.adminId = 0; o.adminName = ''; }
+          if ('images' in a) o.images = !!a.images;
+          const tm = v => /^\d{1,2}:\d{2}$/.test(v);
+          const wd = v => Math.min(6, Math.max(0, +v || 0));
+          if (a.poll) { o.poll.enabled = !!a.poll.enabled; if ('day' in a.poll) o.poll.day = wd(a.poll.day); if (tm(a.poll.time)) o.poll.time = a.poll.time; }
+          if (a.quiz) { o.quiz.enabled = !!a.quiz.enabled; if (Array.isArray(a.quiz.days)) o.quiz.days = [...new Set(a.quiz.days.map(wd))]; if (tm(a.quiz.time)) o.quiz.time = a.quiz.time; }
+          if (a.compete) { o.compete.enabled = !!a.compete.enabled; if (tm(a.compete.time)) o.compete.time = a.compete.time; if ('minPct' in a.compete) o.compete.minPct = Math.min(50, Math.max(0, +a.compete.minPct || 0)); }
+          if (a.wishes) { o.wishes.enabled = !!a.wishes.enabled; if ('day' in a.wishes) o.wishes.day = wd(a.wishes.day); if (tm(a.wishes.time)) o.wishes.time = a.wishes.time; }
+          if (a.faq) {
+            o.faq.enabled = !!a.faq.enabled;
+            if (Array.isArray(a.faq.items)) o.faq.items = a.faq.items.map(x => ({ keys: String(x.keys || '').slice(0, 300), answer: String(x.answer || '').slice(0, 1500) })).filter(x => x.keys.trim() && x.answer.trim()).slice(0, 50);
+          }
         }
         if (typeof b.footer === 'string') settings.footer = b.footer.slice(0, 200);
         if (Array.isArray(b.promos)) { settings.promos = b.promos.map(x => String(x).trim()).filter(Boolean).slice(0, 30).map(x => x.slice(0, 200)); settings.promoIdx = (settings.promoIdx || 0) % Math.max(1, settings.promos.length); }
@@ -572,7 +597,8 @@ module.exports = function createSocial({ dir }) {
         const q = new URL(req.url, 'http://x').searchParams.get('q');
         const what = new URL(req.url, 'http://x').searchParams.get('what') || 'deals';
         const pv = { deals: () => bot.preview.deals(), price: () => bot.preview.price(q || 'bpc'), info: () => bot.preview.info(q || 'bpc'), calc: () => bot.preview.calc(q || '10mg 2ml 250mcg'),
-          coa: () => bot.preview.coa(q || 'bpc'), pinhelp: () => bot.preview.pinhelp(), adminhelp: () => bot.preview.adminhelp(), spotlight: () => bot.preview.spotlight() || 'Nog geen prijzen van de shop.', stats: () => bot.preview.stats(), help: () => bot.preview.help() }[what] || (() => '');
+          coa: () => bot.preview.coa(q || 'bpc'), pinhelp: () => bot.preview.pinhelp(), adminhelp: () => bot.preview.adminhelp(),
+          compete: () => bot.preview.compete(), wishes: () => bot.preview.wishes(), top: () => bot.preview.top(), spotlight: () => bot.preview.spotlight() || 'Nog geen prijzen van de shop.', stats: () => bot.preview.stats(), help: () => bot.preview.help() }[what] || (() => '');
         return json(res, 200, { info: bot.info(), preview: pv() });
       }
       if (p === '/bot/xnow' && req.method === 'POST') {
@@ -580,6 +606,20 @@ module.exports = function createSocial({ dir }) {
         const n = await bot.sendXNow();
         if (!n) throw new Error('Nog niets om te sturen (nog geen nieuws of prijzen).');
         return json(res, 200, { ok: true, n });
+      }
+      if (p === '/bot/poll' && req.method === 'POST') { if (!(await bot.postPoll())) throw new Error('Er is nog geen groep gekoppeld.'); return json(res, 200, { ok: true }); }
+      if (p === '/bot/quiz' && req.method === 'POST') { if (!(await bot.postQuiz())) throw new Error('Er is nog geen groep gekoppeld.'); return json(res, 200, { ok: true }); }
+      // Voorbeeld-plaatje (deal) voor de Poster
+      if (p === '/bot/card') {
+        const d = await bot.preview.deal();
+        if (!d || !d.png) return json(res, 404, { error: d ? 'De plaatjesmaker wordt nog geïnstalleerd. Probeer het over een minuut opnieuw.' : 'Nog geen prijzen van je shop.' });
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' }); return res.end(d.png);
+      }
+      // Gegevens voor het dashboard
+      if (p === '/dashboard') {
+        const byDay = {};
+        for (const x of posts) { if (x.status !== 'sent' && x.status !== 'partial') continue; const d = new Date(x.sentAt || x.created).toISOString().slice(0, 10); byDay[d] = (byDay[d] || 0) + 1; }
+        return json(res, 200, { ...bot.dashboard(), posts: byDay, bot: bot.info() });
       }
       if (p === '/bot/pinhelp' && req.method === 'POST') { await bot.pinHelp(); return json(res, 200, { ok: true }); }
       if (p === '/bot/spotlight' && req.method === 'POST') {

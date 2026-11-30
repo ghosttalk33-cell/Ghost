@@ -11,6 +11,8 @@
 const fs = require('fs');
 const path = require('path');
 const INFO = require('./peptide-info');
+const QUIZ = require('./peptide-quiz');
+const card = require('./card');
 
 module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData, money, footer, xLimit = () => 280, xLength = t => t.length, fetchNews = async () => [] }) {
   const st = () => getSettings().bot;
@@ -35,6 +37,18 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     return { day: `${p.year}-${p.month}-${p.day}`, h: +p.hour, m: +p.minute, wd: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday) };
   }
   const past = (t, time) => { const [h, m] = String(time || '00:00').split(':').map(Number); return t.h > h || (t.h === h && t.m >= m); };
+  // Gevraagd maar niet in de shop (voor "Wat leden willen").
+  function statMiss(name) {
+    const n = String(name || '').trim().slice(0, 40);
+    if (!n) return;
+    const s = (D.stats[nl().day] ||= { joins: 0, verified: 0, kicked: 0, spam: 0, muted: 0, questions: 0, alarms: 0, peptides: {} });
+    s.misses ||= {};
+    s.misses[n] = (s.misses[n] || 0) + 1; save();
+  }
+  function statSet(key, value) {
+    const s = (D.stats[nl().day] ||= { joins: 0, verified: 0, kicked: 0, spam: 0, muted: 0, questions: 0, alarms: 0, peptides: {} });
+    s[key] = value; save();
+  }
   function stat(key, peptide) {
     const s = (D.stats[nl().day] ||= { joins: 0, verified: 0, kicked: 0, spam: 0, muted: 0, questions: 0, alarms: 0, peptides: {} });
     if (key) s[key] = (s[key] || 0) + 1;
@@ -133,7 +147,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     if (!shop || !list.length) return noPrices(want);
     if (!norm(q)) return 'Typ achter /prijs welke peptide je zoekt, bijvoorbeeld:\n<code>/prijs bpc</code>\n<code>/prijs retatrutide</code>\n\nAlle peptides: /peptides';
     const hits = match(list, q).sort((a, b) => (a.inStock === false) - (b.inStock === false) || (a.totalMg || 0) - (b.totalMg || 0) || a.priceBase - b.priceBase).slice(0, 20);
-    if (!hits.length) return `"${esc(q)}" heb ik niet gevonden bij ${esc(host(shop.url))}.${suggest(list, q)}\n\nBekijk alle peptides met /peptides`;
+    if (!hits.length) { const fi = findInfo(q); statMiss(fi ? fi.name : q); return `"${esc(q)}" heb ik niet gevonden bij ${esc(host(shop.url))}.${suggest(list, q)}\n\nBekijk alle peptides met /peptides`; }
     const peps = [...new Set(hits.map(o => o.peptide).filter(Boolean))];
     stat(null, peps[0] || q);
     const extra = findInfo(peps[0] || q) ? `\n\nMeer weten? <code>/info ${esc(q)}</code>` : '';
@@ -162,8 +176,9 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
   function cmdInfo(q) {
     if (!norm(q)) return `Typ achter /info welke peptide, bijvoorbeeld <code>/info bpc</code>.\n\nIk weet iets over: ${INFO.map(p => esc(p.name)).join(' · ')}`;
     const p = findInfo(q);
-    if (!p) return `Over "${esc(q)}" heb ik nog geen informatie.\n\nIk weet iets over: ${INFO.map(x => esc(x.name)).join(' · ')}`;
+    if (!p) { statMiss(q); return `Over "${esc(q)}" heb ik nog geen informatie.\n\nIk weet iets over: ${INFO.map(x => esc(x.name)).join(' · ')}`; }
     stat(null, p.name);
+    { const { shop, list } = shopOffers(); if (shop && !match(list, p.name).length) statMiss(p.name); }
     return infoText(p);
   }
 
@@ -571,26 +586,42 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const withInfo = peps.filter(p => findInfo(p));
     const pool = withInfo.length ? withInfo : peps;
     if (!pool.length) return '';
-    const name = pool[(D.spotIdx || 0) % pool.length];
-    D.spotIdx = ((D.spotIdx || 0) + 1) % pool.length; save();
+    // Gekozen door de groep (peiling)? Dan die. Anders de volgende in de rij.
+    const voted = spotWinner && pool.includes(spotWinner) ? spotWinner : null;
+    const name = voted || pool[(D.spotIdx || 0) % pool.length];
+    if (!voted) { D.spotIdx = ((D.spotIdx || 0) + 1) % pool.length; save(); }
     const offers = inStock.filter(o => o.peptide === name);
     const c = offers.reduce((a, b) => ((b.perMg || 1e9) < (a.perMg || 1e9) ? b : a));
     const info = findInfo(name);
-    let t = `⭐ <b>Peptide van de week: ${esc(name)}</b>\n\n`;
+    let t = `⭐ <b>Peptide van de week: ${esc(name)}</b>${voted ? '\n<i>Gekozen door jullie in de peiling!</i>' : ''}\n\n`;
+    spotCard = { kind: 'spotlight', data: { title: name, subtitle: voted ? 'Gekozen door de groep' : (info ? info.status.split('.')[0] : ''), price: price(c), perMg: c.perMg ? `vanaf ${money(c.perMg, cur())} per mg` : '', footer: host(shop.url) } };
+    spotPlain = `⭐ Peptide van de week: ${name}\n\n${info ? info.what + '\n\n' : ''}💰 Bij ${host(shop.url)} vanaf ${price(c)}${c.perMg ? ` (${money(c.perMg, cur())}/mg)` : ''}\n👉 ${c.url}`;
     if (info) t += `${esc(info.what)}\n\n🔬 ${esc(info.research)}\n\n⚖️ ${esc(info.status)}\n\n`;
     t += `💰 Bij ${esc(host(shop.url))} vanaf <b>${esc(price(c))}</b>${c.perMg ? ` (${money(c.perMg, cur())}/mg)` : ''}\n👉 <a href="${esc(c.url)}">Bekijk ${esc(name)}</a>\n\nAlle varianten: <code>/prijs ${esc(info ? info.keys[0] : name)}</code>${info ? ` · Meer info: <code>/info ${esc(info.keys[0])}</code>` : ''}\n\n${DISCLAIMER}`;
     const f = footer(name + ' ' + (info ? info.what : ''));
     return f ? t + `\n\n${esc(f)}` : t;
   }
+  let spotWinner = null, spotCard = null, spotPlain = '';
   async function postSpotlight() {
+    spotWinner = pollWinner();
     const text = spotlightText();
+    spotWinner = null;
     if (!text) return false;
-    for (const c of getSettings().telegram.chats || []) await tg('sendMessage', { chat_id: c, text, parse_mode: 'HTML', disable_web_page_preview: false }).catch(e => { status.error = e.message; });
+    const img = spotCard && useImages() ? await card.render(spotCard.kind, spotCard.data).catch(() => null) : null;
+    for (const c of getSettings().telegram.chats || []) {
+      try {
+        if (img && text.length <= 1024) await sendPhoto(c, img, text);
+        else { if (img) await sendPhoto(c, img); await tg('sendMessage', { chat_id: c, text, parse_mode: 'HTML', disable_web_page_preview: !!img }); }
+      } catch (e) { status.error = e.message; }
+    }
+    // Ook een X-versie naar jou.
+    if (st().adminId && st().xdrafts?.enabled) await sendXDraft('spotlight', { text: forX(spotPlain, spotPlain), card: spotCard }).catch(() => {});
     return true;
   }
 
-  // ---------- Berichten voor X (gratis: kant-en-klaar naar jou, met een knop die de X-app opent) ----------
+  // ---------- Berichten voor X en WhatsApp (gratis: kant-en-klaar naar jou, met knoppen die de app openen) ----------
   const groupLink = () => { const c = (getSettings().telegram.chats || []).find(x => x.startsWith('@')); return c ? `t.me/${c.slice(1)}` : ''; };
+  const useImages = () => st().images !== false;
   // Tekst + afsluiter (wisselende link en hashtags), ingekort tot wat op X past.
   function forX(body, tagsFrom) {
     const f = footer(tagsFrom || body);
@@ -599,8 +630,9 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     while (xLength(t) > xLimit() && t.includes('\n')) t = t.slice(0, t.lastIndexOf('\n')).trim();
     return t;
   }
+  // Een bericht is { text, card }: card = { kind, data } voor het plaatje (of leeg).
   function xTip() {
-    const { shop, list } = shopOffers();
+    const { list } = shopOffers();
     const sold = new Set(list.map(o => o.peptide).filter(Boolean).flatMap(p => p.split(' + ')));
     const pool = INFO.filter(p => !p.name.match(/^(Glow|Klow)$/) && [...sold].some(n => p.keys.includes(norm(n)) || norm(p.name) === norm(n)));
     const all = pool.length ? pool : INFO;
@@ -608,12 +640,12 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     D.xTipIdx = ((D.xTipIdx || 0) + 1) % all.length; save();
     const g = groupLink();
     const body = `🧬 Wist je dat… ${p.name}\n\n${p.what}\n\n🔬 ${p.research}` + (g ? `\n\n💬 Vragen? Praat mee in onze groep: ${g}` : '');
-    return forX(body, p.name);
+    return { text: forX(body, p.name), card: { kind: 'tip', data: { title: p.name, text: `${p.what} ${p.research}`, footer: g || st().shop, note: 'Geen medisch advies' } } };
   }
   function xDeal() {
     const { shop, list } = shopOffers();
     const ok = list.filter(o => o.inStock !== false && o.perMg && o.peptide);
-    if (!shop || !ok.length) return '';
+    if (!shop || !ok.length) return null;
     const names = [...new Set(ok.map(o => labelOf(o)))].sort((a, b) => a.localeCompare(b, 'nl'));
     const name = names[(D.xDealIdx || 0) % names.length];
     D.xDealIdx = ((D.xDealIdx || 0) + 1) % names.length; save();
@@ -621,16 +653,16 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const c = offers[0];
     const body = `💰 ${name}${c.dose ? ' ' + c.dose : ''} bij ${host(shop.url)}: ${price(c)} (${money(c.perMg, cur())}/mg)` +
       (offers.length > 1 ? `\n📦 Ook in ${offers.slice(1, 4).map(o => o.dose).filter(Boolean).join(', ')}` : '') + `\n\n👉 ${c.url}`;
-    return forX(body, c.peptide);
+    return { text: forX(body, c.peptide), card: { kind: 'deal', data: { title: name, subtitle: [c.dose, offers.length > 1 ? 'ook in ' + offers.slice(1, 3).map(o => o.dose).join(', ') : ''].filter(Boolean).join(' · '), price: price(c), perMg: `${money(c.perMg, cur())} per mg`, footer: host(shop.url) } } };
   }
   async function xNews() {
     const today = nl().day;
     let items = D.lastNews && D.lastNews.day === today ? D.lastNews.items : [];
     if (!items.length) { try { items = await fetchNews(); } catch {} }
     const it = items.find(i => !(D.xNewsSeen || []).includes(i.url));
-    if (!it) return '';
+    if (!it) return null;
     D.xNewsSeen = [it.url, ...(D.xNewsSeen || [])].slice(0, 300); save();
-    return forX(`🧬 Peptide-nieuws\n\n${it.titleNl || it.title}\n\n📰 ${it.source}\n${it.url}`, it.title);
+    return { text: forX(`🧬 Peptide-nieuws\n\n${it.titleNl || it.title}\n\n📰 ${it.source}\n${it.url}`, it.title) };
   }
   function xDrops() {
     const { shop } = shopOffers();
@@ -639,34 +671,219 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     if (!D.xDropSeen) { D.xDropSeen = (changes[0] && changes[0].t) || Date.now(); save(); return []; }
     const fresh = (changes || []).filter(c => c.shopId === shop.id && c.t > D.xDropSeen && c.old && c.new < c.old);
     if (changes && changes[0] && changes[0].t > D.xDropSeen) { D.xDropSeen = changes[0].t; save(); }
-    return fresh.slice(0, 3).map(c => forX(`📉 Prijsdaling bij ${host(shop.url)}\n\n${c.name}${c.variant ? ' (' + c.variant + ')' : ''}: ${money(c.old, c.currency || cur())} ➜ ${money(c.new, c.currency || cur())} (−${Math.round((1 - c.new / c.old) * 100)}%)\n\n👉 ${c.url}`, c.name));
+    return fresh.slice(0, 3).map(c => {
+      const pct = Math.round((1 - c.new / c.old) * 100), cu = c.currency || cur();
+      return {
+        text: forX(`📉 Prijsdaling bij ${host(shop.url)}\n\n${c.name}${c.variant ? ' (' + c.variant + ')' : ''}: ${money(c.old, cu)} ➜ ${money(c.new, cu)} (−${pct}%)\n\n👉 ${c.url}`, c.name),
+        card: { kind: 'drop', data: { title: c.name, subtitle: c.variant || '', oldPrice: money(c.old, cu), price: money(c.new, cu), badge: `−${pct}%`, footer: host(shop.url) } },
+      };
+    });
   }
-  const X_KIND = { news: '🧬 Nieuws', tip: '📚 Weetje', deal: '💰 Deal', drop: '📉 Prijsdaling' };
-  async function sendXDraft(kind, text) {
+  // Plaatje maken (null als de plaatjesmaker er (nog) niet is).
+  async function png(item) { return item && item.card && useImages() ? card.render(item.card.kind, item.card.data).catch(() => null) : null; }
+  async function sendPhoto(chatId, buf, captionHtml, markup) {
+    const fd = new FormData();
+    fd.append('chat_id', String(chatId));
+    fd.append('photo', new Blob([buf], { type: 'image/png' }), 'ghost.png');
+    if (captionHtml) { fd.append('caption', captionHtml); fd.append('parse_mode', 'HTML'); }
+    if (markup) fd.append('reply_markup', JSON.stringify(markup));
+    return tg('sendPhoto', fd);
+  }
+  const X_KIND = { news: '🧬 Nieuws', tip: '📚 Weetje', deal: '💰 Deal', drop: '📉 Prijsdaling', spotlight: '⭐ Peptide van de week' };
+  async function sendXDraft(kind, item) {
     const s = st();
-    if (!text || !s.adminId) return false;
-    const url = 'https://x.com/intent/post?text=' + encodeURIComponent(text);
+    if (!item || !item.text || !s.adminId) return false;
+    const text = item.text;
+    const markup = { inline_keyboard: [[
+      { text: '𝕏 Plaatsen op X', url: 'https://x.com/intent/post?text=' + encodeURIComponent(text) },
+      { text: '📲 WhatsApp', url: 'https://wa.me/?text=' + encodeURIComponent(text) },
+    ]] };
+    const img = await png(item);
+    if (img) await sendPhoto(s.adminId, img, '🖼️ <i>Plaatje bij het bericht hieronder. Lang indrukken om op te slaan, dan kun je het bij je post zetten.</i>').catch(() => {});
     await tg('sendMessage', { chat_id: s.adminId, parse_mode: 'HTML', disable_web_page_preview: true,
-      text: `𝕏 <b>Klaar voor X · ${X_KIND[kind] || ''}</b>\n<i>Tik op de knop, kies je account en tik op Posten.</i>\n\n${esc(text)}`,
-      reply_markup: { inline_keyboard: [[{ text: '𝕏 Plaatsen op X', url }]] } });
+      text: `𝕏 <b>Klaar voor X en WhatsApp · ${X_KIND[kind] || ''}</b>\n<i>Tik op een knop, kies je account of chat en verstuur.</i>\n\n${esc(text)}`, reply_markup: markup });
+    stat('xdrafts');
     return true;
   }
-  // Hetzelfde bericht ook in de groep zetten (het nieuws gaat daar al apart naartoe).
-  async function toGroup(text) {
-    if (!text || !(st().xdrafts || {}).group) return;
-    text = text.replace(/\n\n💬 Vragen\? Praat mee in onze groep: \S+/, ''); // in de groep zelf overbodig
+  // Hetzelfde bericht ook in de groep zetten (het nieuws gaat daar al apart naartoe). Met plaatje als dat kan.
+  async function toGroup(item) {
+    if (!item || !item.text || !(st().xdrafts || {}).group) return;
+    const text = item.text.replace(/\n\n💬 Vragen\? Praat mee in onze groep: \S+/, ''); // in de groep zelf overbodig
     const html = esc(text).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>');
-    for (const c of getSettings().telegram.chats || []) await tg('sendMessage', { chat_id: c, text: html, parse_mode: 'HTML', disable_web_page_preview: false }).catch(e => { status.error = e.message; });
+    const img = await png(item);
+    for (const c of getSettings().telegram.chats || []) {
+      try {
+        if (img && html.length <= 1024) await sendPhoto(c, img, html);
+        else { if (img) await sendPhoto(c, img); await tg('sendMessage', { chat_id: c, text: html, parse_mode: 'HTML', disable_web_page_preview: !!img }); }
+      } catch (e) { status.error = e.message; }
+    }
   }
   async function makeX(kind, { group = true } = {}) {
     if (kind === 'news') return sendXDraft('news', await xNews());
-    const text = kind === 'tip' ? xTip() : kind === 'deal' ? xDeal() : '';
-    if (!text) return false;
-    if (group) await toGroup(text);
-    return st().adminId ? sendXDraft(kind, text) : true;
+    const item = kind === 'tip' ? xTip() : kind === 'deal' ? xDeal() : null;
+    if (!item) return false;
+    if (group) await toGroup(item);
+    return st().adminId ? sendXDraft(kind, item) : true;
   }
   // Zet social.js na het nieuws in de groep, zodat de X-versie hetzelfde nieuws gebruikt.
   function setNews(items) { D.lastNews = { day: nl().day, items: (items || []).slice(0, 10) }; save(); }
+
+  // ---------- Peilingen (wekelijks) ----------
+  // Om de week een peiling "Welke peptide wil je als peptide van de week?": de winnaar komt maandag in de spotlight.
+  function pollQuestion() {
+    const { list } = shopOffers();
+    const peps = [...new Set(list.filter(o => o.inStock !== false && o.peptide && (!o.peptides || o.peptides.length === 1)).map(o => o.peptide))].filter(p => findInfo(p));
+    const n = (D.pollIdx || 0);
+    D.pollIdx = n + 1; save();
+    if (n % 2 === 0 && peps.length >= 2) {
+      const pick = peps.sort(() => Math.random() - 0.5).slice(0, Math.min(6, peps.length));
+      // Tonen met de naam die leden kennen ("Big T (Tirzepatide)"), onthouden als peptide.
+      const lab = pep => { const o = list.find(x => x.peptide === pep); return o ? labelOf(o) : pep; };
+      return { kind: 'spot', question: '⭐ Welke peptide wil je maandag als Peptide van de week?', options: pick.map(lab), peps: pick, multi: false };
+    }
+    const other = [
+      { question: '📊 Wat wil je meer zien in de groep?', options: ['📰 Nieuws en onderzoek', '💰 Deals en prijzen', '📚 Uitleg over peptides', '🔬 Labtests en COA\'s', '💬 Ervaringen van leden'], multi: true },
+      { question: '🧠 Waar ben je het meest in geïnteresseerd?', options: ['⚖️ Gewicht en stofwisseling', '🩹 Herstel (pezen, spieren)', '✨ Huid en haar', '🧠 Focus en slaap', '⏳ Gezond ouder worden'], multi: true },
+      { question: '🤖 Wat vind je van de bot in de groep?', options: ['🔥 Top!', '👍 Goed', '🤔 Kan beter', '🤷 Nog niet gebruikt'], multi: false },
+      { question: '🔬 Wat vind je het belangrijkst bij een shop?', options: ['💶 Prijs', '🧪 COA van de batch', '🚚 Snelle levering', '📦 Discrete verpakking', '💬 Goede service'], multi: true },
+    ];
+    return { kind: 'other', ...other[Math.floor(n / 2) % other.length] };
+  }
+  async function postPoll() {
+    const chats = getSettings().telegram.chats || [];
+    if (!chats.length) return false;
+    const q = pollQuestion();
+    for (const c of chats) {
+      try {
+        const m = await tg('sendPoll', { chat_id: c, question: q.question, options: q.options.map(text => ({ text })), is_anonymous: true, allows_multiple_answers: q.multi });
+        D.polls = [{ id: m.poll.id, chat: c, msg: m.message_id, kind: q.kind, options: q.options, peps: q.peps || null, votes: q.options.map(() => 0), t: Date.now() }, ...(D.polls || [])].slice(0, 20);
+        save();
+      } catch (e) { status.error = e.message; }
+    }
+    return true;
+  }
+  function onPoll(p) {
+    const rec = (D.polls || []).find(x => x.id === p.id);
+    if (rec) { rec.votes = p.options.map(o => o.voter_count); save(); }
+    const qz = (D.quizzes || []).find(x => x.id === p.id);
+    if (qz) { qz.total = p.total_voter_count; save(); }
+  }
+  // Winnaar van de laatste spotlight-peiling (van de afgelopen 8 dagen), of null.
+  function pollWinner() {
+    const rec = (D.polls || []).find(x => x.kind === 'spot' && Date.now() - x.t < 8 * 864e5 && !x.used);
+    if (!rec) return null;
+    const max = Math.max(...rec.votes);
+    if (max <= 0) return null;
+    rec.used = true; save();
+    tg('stopPoll', { chat_id: rec.chat, message_id: rec.msg }).catch(() => {});
+    const i = rec.votes.indexOf(max);
+    return rec.peps ? rec.peps[i] : rec.options[i];
+  }
+
+  // ---------- Quiz met ranglijst ----------
+  async function postQuiz() {
+    const chats = getSettings().telegram.chats || [];
+    if (!chats.length) return false;
+    const order = D.quizOrder && D.quizOrder.length ? D.quizOrder : QUIZ.map((_, i) => i).sort(() => Math.random() - 0.5);
+    const idx = order.shift(); D.quizOrder = order;
+    const q = QUIZ[idx];
+    // Antwoorden husselen, zodat het goede antwoord niet altijd op dezelfde plek staat.
+    const opts = q.o.map((text, i) => ({ text, ok: i === q.c })).sort(() => Math.random() - 0.5);
+    for (const c of chats) {
+      try {
+        const m = await tg('sendPoll', { chat_id: c, question: '🧠 Quiz: ' + q.q, options: opts.map(o => ({ text: o.text })), type: 'quiz', is_anonymous: false,
+          correct_option_id: opts.findIndex(o => o.ok), explanation: q.e.slice(0, 200), open_period: 0 });
+        D.quizzes = [{ id: m.poll.id, chat: c, correct: opts.findIndex(o => o.ok), t: Date.now(), answers: 0 }, ...(D.quizzes || [])].slice(0, 30);
+        save();
+      } catch (e) { status.error = e.message; }
+    }
+    return true;
+  }
+  function onPollAnswer(a) {
+    const qz = (D.quizzes || []).find(x => x.id === a.poll_id);
+    if (!qz || !a.user || !a.option_ids || !a.option_ids.length) return;
+    D.scores ||= {};
+    const sc = (D.scores[a.user.id] ||= { name: '', pts: 0, played: 0 });
+    sc.name = a.user.first_name || a.user.username || sc.name;
+    sc.played++;
+    if (a.option_ids[0] === qz.correct) sc.pts++;
+    qz.answers = (qz.answers || 0) + 1;
+    save();
+  }
+  function cmdTop() {
+    const rows = Object.values(D.scores || {}).filter(x => x.played).sort((a, b) => b.pts - a.pts || a.played - b.played).slice(0, 10);
+    if (!rows.length) return '🏆 Nog geen punten. Doe mee met de volgende quiz!';
+    const medal = ['🥇', '🥈', '🥉'];
+    return `🏆 <b>Ranglijst quiz</b>\n\n${rows.map((r, i) => `${medal[i] || (i + 1) + '.'} ${esc(r.name || 'Lid')}: <b>${r.pts}</b> punt${r.pts === 1 ? '' : 'en'} <i>(${r.played} gespeeld)</i>`).join('\n')}\n\nElke goede quizvraag = 1 punt.`;
+  }
+
+  // ---------- Veelgestelde vragen: automatisch antwoord ----------
+  const QUESTION = /\?|^(hoe|wat|waar|wanneer|kan|kun|mag|is|zijn|hebben|heb|doen|doe|welke|wie|waarom|hoeveel|krijg|word|wordt|moet)\b/i;
+  const faqCooldown = new Map();
+  async function faq(m) {
+    const f = st().faq || {};
+    if (!f.enabled || !m.text || m.text.startsWith('/') || !m.from || m.from.is_bot) return false;
+    const text = m.text.toLowerCase();
+    if (m.chat.type !== 'private' && !QUESTION.test(text.trim())) return false;
+    for (const [i, item] of (f.items || []).entries()) {
+      const keys = String(item.keys || '').split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
+      if (!keys.length || !item.answer || !keys.some(k => text.includes(k))) continue;
+      const ck = `${m.chat.id}:${i}`;
+      if (m.chat.type !== 'private' && Date.now() - (faqCooldown.get(ck) || 0) < 15 * 60e3) return false;
+      faqCooldown.set(ck, Date.now());
+      await tg('sendMessage', { chat_id: m.chat.id, text: `💡 ${esc(item.answer)}`, parse_mode: 'HTML', disable_web_page_preview: true, reply_to_message_id: m.message_id, allow_sending_without_reply: true });
+      stat('faq');
+      return true;
+    }
+    return false;
+  }
+
+  // ---------- Concurrentie-alarm (alleen voor jou) ----------
+  function competition() {
+    const s = st();
+    const { shop, list } = shopOffers();
+    if (!shop) return { shop: null, rows: [] };
+    const { shops, offers } = pwData(s.region || 'nl');
+    const nameOf = id => (shops.find(x => x.id === id) || {}).name || id;
+    const single = o => o.peptide && o.perMg && o.inStock !== false && (!o.peptides || o.peptides.length === 1);
+    const ours = new Map();
+    for (const o of list.filter(single)) if (!ours.has(o.peptide) || o.perMg < ours.get(o.peptide).perMg) ours.set(o.peptide, o);
+    const rows = [];
+    const min = (s.compete?.minPct ?? 5) / 100;
+    for (const [pep, me] of ours) {
+      const cheaper = offers.filter(o => o.shopId !== shop.id && o.peptide === pep && single(o) && o.perMg < me.perMg * (1 - min)).sort((a, b) => a.perMg - b.perMg);
+      if (cheaper.length) rows.push({ pep, me, best: cheaper[0], shopName: nameOf(cheaper[0].shopId), n: new Set(cheaper.map(o => o.shopId)).size, gap: 1 - cheaper[0].perMg / me.perMg });
+    }
+    rows.sort((a, b) => b.gap - a.gap);
+    return { shop, rows };
+  }
+  function competeText(all) {
+    const { shop, rows } = competition();
+    if (!shop) return 'De prijzen van je shop zijn nog niet bekend.';
+    if (!rows.length) return `✅ <b>Concurrentie</b>\n\nGeen enkele andere shop in de prijsvolger is per mg goedkoper dan ${esc(host(shop.url))}. 💪`;
+    const show = all ? rows : rows.slice(0, 12);
+    return `🕵️ <b>Concurrentie: hier zijn anderen goedkoper</b>\n<i>Per mg, vergeleken met de voordeligste verpakking van ${esc(host(shop.url))}</i>\n\n` +
+      show.map(r => `• <b>${esc(labelOf(r.me))}</b>: jij ${money(r.me.perMg, cur())}/mg · <a href="${esc(r.best.url)}">${esc(r.shopName)}</a> ${money(r.best.perMg, cur())}/mg (${esc(r.best.dose || '')} ${esc(price(r.best))}) <b>−${Math.round(r.gap * 100)}%</b>${r.n > 1 ? ` · nog ${r.n - 1} shop${r.n > 2 ? 's' : ''}` : ''}`).join('\n') +
+      (rows.length > show.length ? `\n\n…en nog ${rows.length - show.length}. Alles: /concurrentie` : '') + '\n\n<i>Alleen voor jou zichtbaar.</i>';
+  }
+
+  // ---------- Wat leden willen (wekelijks, alleen voor jou) ----------
+  function wishesText() {
+    const days = Object.keys(D.stats).sort().slice(-7);
+    const asked = {}, missed = {};
+    let q = 0;
+    for (const d of days) {
+      const s = D.stats[d] || {};
+      q += s.questions || 0;
+      for (const [k, v] of Object.entries(s.peptides || {})) asked[k] = (asked[k] || 0) + v;
+      for (const [k, v] of Object.entries(s.misses || {})) missed[k] = (missed[k] || 0) + v;
+    }
+    const top = Object.entries(asked).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const miss = Object.entries(missed).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    return `🛒 <b>Wat leden willen (afgelopen 7 dagen)</b>\n\n💬 ${q} vragen aan de bot\n\n` +
+      (top.length ? `🔥 <b>Meest gevraagd</b>\n${top.map(([k, v]) => `• ${esc(k)} (${v}×)`).join('\n')}\n\n` : '') +
+      (miss.length ? `❓ <b>Gevraagd maar niet in je shop</b>\n${miss.map(([k, v]) => `• ${esc(k)} (${v}×)`).join('\n')}\n<i>Misschien iets voor je assortiment?</i>` : '✅ Alles wat gevraagd werd, heb je in je shop.');
+  }
 
   // ---------- Overzicht voor jou ----------
   function statsText(day = nl().day) {
@@ -688,13 +905,15 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
       `💰 /deals – prijzen per peptide\n💰 /prijs bpc – prijs van één peptide\n🧪 /peptides – alle peptides\n` +
       `📚 /info bpc – uitleg over een peptide\n🧮 /reken 10mg 2ml 250mcg – rekenhulp\n🔬 /coa bpc – labrapport (COA)\n` +
       (s.alarms?.enabled !== false ? `🔔 /alarm bpc 8 – bericht als de prijs zakt\n📦 /voorraad reta – bericht als het weer op voorraad is\n📋 /mijnalarmen · /alarmuit\n` : '') +
-      `🎁 /korting – kortingscode\n📜 /regels – groepsregels\n\nPrijzen van ${esc(s.shop)}.\n👮 Beheerders: /adminhelp`;
+      `🎁 /korting – kortingscode\n📜 /regels – groepsregels\n🏆 /top – ranglijst van de quiz\n\nPrijzen van ${esc(s.shop)}.\n👮 Beheerders: /adminhelp`;
   };
 
   // ---------- Berichten verwerken ----------
   const lastReply = new Map();
   async function handle(u) {
     if (u.callback_query) return onCallback(u.callback_query);
+    if (u.poll) return onPoll(u.poll);
+    if (u.poll_answer) return onPollAnswer(u.poll_answer);
     const m = u.message;
     if (!m || !m.chat) return;
     const chat = m.chat, s = st();
@@ -718,7 +937,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
 
     const t = String(m.text || '').trim();
     const c = /^\/([a-z_]+)(?:@(\w+))?(?:\s+([\s\S]*))?$/i.exec(t);
-    if (!c) return;
+    if (!c) { await faq(m); return; }
     const [, cmdRaw, to, arg = ''] = c;
     if (to && status.username && to.toLowerCase() !== status.username.toLowerCase()) return; // voor een andere bot
     const cmd = cmdRaw.toLowerCase();
@@ -762,6 +981,13 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
       case 'stats':
         if (priv && s.adminId && from.id === s.adminId) reply = statsText();
         break;
+      case 'top': case 'ranglijst': reply = cmdTop(); break;
+      case 'concurrentie':
+        if (priv && s.adminId && from.id === s.adminId) reply = competeText(true);
+        break;
+      case 'wensen':
+        if (priv && s.adminId && from.id === s.adminId) reply = wishesText();
+        break;
       default: return;
     }
     if (!reply) return;
@@ -798,8 +1024,35 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
         }
         if (xd.drops && Date.now() - (D.xDropCheck || 0) > 10 * 60e3) {
           D.xDropCheck = Date.now();
-          for (const text of xDrops()) { await toGroup(text); await sendXDraft('drop', text).catch(() => {}); }
+          for (const item of xDrops()) { await toGroup(item); await sendXDraft('drop', item).catch(() => {}); }
         }
+      }
+      // Peiling (wekelijks)
+      const po = s.poll || {};
+      if (po.enabled && D.lastPoll !== t.day && t.wd === Number(po.day ?? 4) && past(t, po.time || '19:30')) { D.lastPoll = t.day; save(); await postPoll(); }
+      // Quiz (op de gekozen dagen)
+      const qz = s.quiz || {};
+      if (qz.enabled && D.lastQuiz !== t.day && (qz.days || [3, 0]).map(Number).includes(t.wd) && past(t, qz.time || '20:00')) { D.lastQuiz = t.day; save(); await postQuiz(); }
+      // Concurrentie (dagelijks, alleen als er iets veranderd is)
+      const co = s.compete || {};
+      if (co.enabled && s.adminId && D.lastCompete !== t.day && past(t, co.time || '10:00')) {
+        D.lastCompete = t.day; save();
+        const { rows } = competition();
+        const sig = rows.map(r => r.pep + ':' + Math.round(r.best.perMg * 100)).join('|');
+        if (rows.length && sig !== D.competeSig) await tg('sendMessage', { chat_id: s.adminId, text: competeText(false), parse_mode: 'HTML', disable_web_page_preview: true }).catch(() => {});
+        D.competeSig = sig; save();
+      }
+      // Wat leden willen (wekelijks)
+      const wi = s.wishes || {};
+      if (wi.enabled && s.adminId && D.lastWishes !== t.day && t.wd === Number(wi.day ?? 1) && past(t, wi.time || '10:00')) {
+        D.lastWishes = t.day; save();
+        await tg('sendMessage', { chat_id: s.adminId, text: wishesText(), parse_mode: 'HTML' }).catch(() => {});
+      }
+      // Aantal leden van de groep, één keer per dag (voor het dashboard)
+      if (D.lastMembers !== t.day && (getSettings().telegram.chats || [])[0]) {
+        D.lastMembers = t.day; save();
+        const n = await tg('getChatMemberCount', { chat_id: getSettings().telegram.chats[0] }).catch(() => null);
+        if (n) statSet('members', n);
       }
       const su = s.summary || {};
       if (su.enabled && s.adminId && D.lastSummary !== t.day && past(t, su.time || '21:00')) {
@@ -830,6 +1083,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
         { command: 'peptides', description: 'Alle peptides' },
         { command: 'korting', description: 'Kortingscode' },
         { command: 'regels', description: 'Groepsregels' },
+        { command: 'top', description: 'Ranglijst van de quiz' },
         { command: 'help', description: 'Wat kan deze bot?' },
       ] }).catch(() => {});
       // Beschrijving in het profiel van de bot (zie je als je op de bot tikt of hem voor het eerst opent).
@@ -845,7 +1099,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     while (!stopFlag && id === loopId) {
       try {
         const s = getSettings();
-        const ups = await tg('getUpdates', { offset: (s.bot.offset || 0) + 1, timeout: 25, allowed_updates: ['message', 'callback_query'] }, 35000);
+        const ups = await tg('getUpdates', { offset: (s.bot.offset || 0) + 1, timeout: 25, allowed_updates: ['message', 'callback_query', 'poll', 'poll_answer'] }, 35000);
         if (id !== loopId) break;
         if (!/^Kan /.test(status.error)) status.error = ''; // waarschuwingen over rechten blijven staan tot een herstart
         status.lastUpdate = Date.now();
@@ -878,9 +1132,12 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
   }
 
   return {
-    sync, restart, info, chats: () => status.chats, postSpotlight, pinHelp, setNews,
+    sync, restart, info, chats: () => status.chats, postSpotlight, pinHelp, setNews, postPoll, postQuiz,
+    dashboard: () => ({ stats: D.stats, scores: Object.values(D.scores || {}).sort((a, b) => b.pts - a.pts).slice(0, 10), alarms: D.alarms.length,
+      polls: (D.polls || []).slice(0, 5), quizzes: (D.quizzes || []).length, compete: competition().rows.length }),
     // "Nu sturen" in de Poster: alleen naar jou, niet ook in de groep.
     sendXNow: async () => { let n = 0; for (const k of ['news', 'tip', 'deal']) if (await makeX(k, { group: false }).catch(() => false)) n++; return n; },
-    preview: { deals: cmdDeals, price: cmdPrice, list: cmdList, info: cmdInfo, calc: cmdCalc, coa: cmdCoa, spotlight: () => { const i = D.spotIdx; const t = spotlightText(); D.spotIdx = i; save(); return t; }, stats: statsText, help, pinhelp: pinHelpText, adminhelp: adminHelp },
+    preview: { deals: cmdDeals, price: cmdPrice, list: cmdList, info: cmdInfo, calc: cmdCalc, coa: cmdCoa, spotlight: () => { const i = D.spotIdx; const t = spotlightText(); D.spotIdx = i; save(); return t; }, stats: statsText, help, pinhelp: pinHelpText, adminhelp: adminHelp, compete: () => competeText(true), wishes: wishesText, top: cmdTop,
+      deal: async () => { const it = xDeal(); return it ? { text: it.text, png: await png(it) } : null; } },
   };
 };

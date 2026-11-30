@@ -61,6 +61,11 @@ Op **http://localhost:3000/poster.html** plaats je berichten op **X (Twitter)** 
   - flood-bescherming (te veel berichten achter elkaar → even gedempt) en verboden woorden
   - beheerderscommando's als antwoord op een bericht: `/warn`, `/mute 30m`, `/unmute`, `/kick`, `/ban`, `/unban`, `/del` (`/adminhelp`)
   - commando's in het menu van Telegram, een beschrijving in het profiel van de bot en een vastgepind helpbericht
+  - 🖼️ plaatjes bij de deal, het weetje, prijsdalingen en de peptide van de week
+  - 📊 wekelijkse peiling (de winnaar wordt de peptide van de week) en 🧠 quiz met ranglijst (`/top`)
+  - 💡 automatische antwoorden op veelgestelde vragen (betalen, verzending, levertijd, COA …)
+  - 🕵️ concurrentie-alarm en 🛒 "wat leden willen", alleen voor jou (`/concurrentie`, `/wensen`)
+  - 📲 X- en WhatsApp-knoppen bij elk kant-en-klaar bericht
   - peptide van de week, het dagelijkse nieuws vastpinnen, en elke dag een overzicht voor jou (`/koppel` en `/stats`)
 - **geschiedenis** met links naar je berichten en een knop om opnieuw te proberen
 
@@ -69,6 +74,10 @@ Koppelen gaat op het tabblad **🔗 Koppelen**, met uitleg per stap:
 - **Telegram**: een bot via [@BotFather](https://t.me/BotFather), die je beheerder maakt van je kanaal.
 
 De sleutels staan alleen op je server in `data/social/` en worden nooit naar de browser gestuurd.
+
+## 📊 Dashboard
+
+**http://localhost:3000/dashboard.html**: groei van je groep, vragen aan de bot, spam, meest gevraagde peptides, wat leden willen, quiz-ranglijst en een knop om je shop te scannen.
 
 ## ☁️ Online zetten (gratis)
 
