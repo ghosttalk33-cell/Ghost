@@ -44,6 +44,7 @@ module.exports = function createSocial({ dir }) {
       xdrafts: { enabled: true, group: true, news: '09:30', tip: '14:00', deal: '19:00', drops: true },
       images: true,
       stock: { enabled: true, times: ['11:00'] },
+      invite: { enabled: true, weekly: true, time: '18:00', prize: '' },
       announce: { enabled: true }, promo: { enabled: true }, watchdog: { enabled: true }, backup: { enabled: true, time: '03:30' },
       ai: { enabled: true, key: '', model: '', daily: 400, perUser: 30 },
       poll: { enabled: true, day: 4, time: '19:30' },
@@ -524,6 +525,7 @@ module.exports = function createSocial({ dir }) {
           if (a.unlinkAdmin) { o.adminId = 0; o.adminName = ''; }
           if ('images' in a) o.images = !!a.images;
           for (const k of ['announce', 'promo', 'watchdog']) if (a[k]) o[k].enabled = !!a[k].enabled;
+          if (a.invite) { const v = o.invite; if ('enabled' in a.invite) v.enabled = !!a.invite.enabled; if ('weekly' in a.invite) v.weekly = !!a.invite.weekly; if (typeof a.invite.prize === 'string') v.prize = a.invite.prize.slice(0, 200); if (/^\d{1,2}:\d{2}$/.test(a.invite.time || '')) v.time = a.invite.time; }
           if (a.backup) { o.backup.enabled = !!a.backup.enabled; if (/^\d{1,2}:\d{2}$/.test(a.backup.time)) o.backup.time = a.backup.time; }
           if (a.stock) { o.stock.enabled = !!a.stock.enabled; if (Array.isArray(a.stock.times)) o.stock.times = a.stock.times.map(String).filter(x => /^\d{1,2}:\d{2}$/.test(x)).map(x => x.padStart(5, '0')).slice(0, 6); }
           if (a.ai) {
@@ -628,7 +630,7 @@ module.exports = function createSocial({ dir }) {
         const q = new URL(req.url, 'http://x').searchParams.get('q');
         const what = new URL(req.url, 'http://x').searchParams.get('what') || 'deals';
         const pv = { deals: () => bot.preview.deals(), price: () => bot.preview.price(q || 'bpc'), info: () => bot.preview.info(q || 'bpc'), calc: () => bot.preview.calc(q || '10mg 2ml 250mcg'),
-          coa: () => bot.preview.coa(q || 'bpc'), stock: () => bot.preview.stock(), pinhelp: () => bot.preview.pinhelp(), adminhelp: () => bot.preview.adminhelp(),
+          coa: () => bot.preview.coa(q || 'bpc'), stock: () => bot.preview.stock(), invite: () => bot.preview.invite(), pinhelp: () => bot.preview.pinhelp(), adminhelp: () => bot.preview.adminhelp(),
           compete: () => bot.preview.compete(), wishes: () => bot.preview.wishes(), top: () => bot.preview.top(), spotlight: () => bot.preview.spotlight() || 'Nog geen prijzen van de shop.', stats: () => bot.preview.stats(), help: () => bot.preview.help() }[what] || (() => '');
         return json(res, 200, { info: bot.info(), preview: pv() });
       }
@@ -643,6 +645,7 @@ module.exports = function createSocial({ dir }) {
         return json(res, 200, { ok: true, answer: out });
       }
       if (p === '/drafts') return json(res, 200, { drafts: bot.drafts() });
+      if (p === '/bot/standings' && req.method === 'POST') { await bot.postStandings(); return json(res, 200, { ok: true }); }
       if (p === '/bot/backup' && req.method === 'POST') { if (!settings.bot.adminId) throw new Error('Koppel eerst jezelf: stuur je bot privé /start.'); await bot.sendBackup(); return json(res, 200, { ok: true }); }
       if (p === '/bot/stock' && req.method === 'POST') { if (!(await bot.postStock())) throw new Error('Nog geen prijzen of geen groep gekoppeld.'); return json(res, 200, { ok: true }); }
       if (p === '/bot/poll' && req.method === 'POST') { if (!(await bot.postPoll())) throw new Error('Er is nog geen groep gekoppeld.'); return json(res, 200, { ok: true }); }

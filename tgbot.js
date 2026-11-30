@@ -539,6 +539,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
       `💰 /deals – alle prijzen van ${esc(s.shop)}\n💰 /prijs bpc – prijs van één peptide\n📚 /info bpc – uitleg over een peptide\n` +
       `🧮 /reken 10mg 2ml 250mcg – rekenhulp\n🔬 /coa bpc – labrapport\n` +
       (s.alarms?.enabled !== false ? `🔔 /alarm bpc 8 – bericht als de prijs zakt\n📦 /voorraad reta – bericht als het weer leverbaar is\n` : '') +
+      ((s.invite || {}).enabled !== false ? `🎟️ /uitnodigen – nodig vrienden uit en win\n` : '') +
       `🎁 /korting · 📜 /regels · ❓ /help\n\n<i>Vervang "bpc" door de peptide die je zoekt.</i>`;
   };
   async function pinHelp() {
@@ -602,6 +603,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     } catch {}
     delete D.pending[key]; save();
     stat('verified');
+    creditInvite(cq.from.id);
     await tg('answerCallbackQuery', { callback_query_id: cq.id, text: '✅ Welkom!' }).catch(() => {});
     await tg('deleteMessage', { chat_id: chatId, message_id: cq.message.message_id }).catch(() => {});
     await sendWelcome(chatId, [cq.from]).catch(() => {});
@@ -1133,6 +1135,91 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     return true;
   }
 
+  // ---------- Uitnodigingswedstrijd ----------
+  // Elk lid een eigen uitnodigingslink; wie via die link lid wordt (en op "ik ben geen bot" tikt) levert een punt op.
+  // Wie binnen 3 dagen weer vertrekt, telt niet mee. Per maand een winnaar.
+  const month = () => nl().day.slice(0, 7);
+  const monthName = m => new Date(m + '-15T12:00:00').toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' });
+  function inv() { D.inv ||= { links: {}, joins: [], pending: {} }; return D.inv; }
+  async function myInviteLink(u) {
+    const I = inv();
+    const chat = (getSettings().telegram.chats || [])[0];
+    if (!chat) throw new Error('Er is nog geen groep gekoppeld.');
+    if (I.links[u.id] && I.links[u.id].chat === chat) return I.links[u.id].link;
+    const r = await tg('createChatInviteLink', { chat_id: chat, name: `${String(u.first_name || u.username || 'lid').slice(0, 20)} · ${u.id}`.slice(0, 32) });
+    I.links[u.id] = { link: r.invite_link, chat, name: u.first_name || u.username || '', t: Date.now() };
+    save();
+    return r.invite_link;
+  }
+  // Telling: alleen bevestigde, niet (binnen 3 dagen) vertrokken leden.
+  function counts(m) {
+    const c = {};
+    for (const j of inv().joins) if ((!m || j.m === m) && !j.left) c[j.by] = (c[j.by] || 0) + 1;
+    return Object.entries(c).map(([id, n]) => ({ id: +id, n, name: (inv().links[id] || {}).name || (D.users[id] || {}).name || 'Lid' })).sort((a, b) => b.n - a.n);
+  }
+  function standings(m = month(), max = 10) {
+    const rows = counts(m).slice(0, max);
+    const medal = ['🥇', '🥈', '🥉'];
+    return rows.length ? rows.map((r, i) => `${medal[i] || (i + 1) + '.'} ${esc(r.name)}: <b>${r.n}</b> ${r.n === 1 ? 'nieuw lid' : 'nieuwe leden'}`).join('\n') : '<i>Nog niemand. Wees de eerste!</i>';
+  }
+  const prizeText = () => (st().invite || {}).prize ? `\n🎁 Prijs: <b>${esc(st().invite.prize)}</b>` : '';
+  async function cmdInvite(u, priv) {
+    const s = st();
+    if ((s.invite || {}).enabled === false) return 'De uitnodigingswedstrijd staat uit.';
+    let link;
+    try { link = await myInviteLink(u); }
+    catch (e) { status.error = 'Kan geen uitnodigingslinks maken: geef de bot het recht "Gebruikers uitnodigen via link".'; return '⚠️ Ik kan nu geen link maken. De beheerder moet mij het recht "Gebruikers uitnodigen via link" geven.'; }
+    const mine = (counts(month()).find(r => r.id === u.id) || {}).n || 0;
+    return `🎟️ <b>Jouw persoonlijke uitnodigingslink</b>\n${esc(link)}\n\nDeel hem met vrienden. Elk nieuw lid dat via jouw link binnenkomt, telt voor jou.\n\n📊 Jij deze maand: <b>${mine}</b>${prizeText()}\n\n🏆 <b>Ranglijst ${esc(monthName(month()))}</b>\n${standings(month(), 5)}` +
+      (priv ? '' : '\n\n<i>Tip: stuur mij privé /uitnodigen, dan blijft je link netjes bij jou.</i>');
+  }
+  // Iemand komt binnen via een link (update "chat_member"): onthouden van wie de link was.
+  function onChatMember(cm) {
+    const I = inv();
+    const was = cm.old_chat_member && cm.old_chat_member.status, now = cm.new_chat_member && cm.new_chat_member.status, user = cm.new_chat_member && cm.new_chat_member.user;
+    if (!user || user.is_bot) return;
+    const joined = ['left', 'kicked'].includes(was) && ['member', 'restricted'].includes(now);
+    const left = ['member', 'restricted'].includes(was) && ['left', 'kicked'].includes(now);
+    if (joined && cm.invite_link) {
+      const owner = Object.entries(I.links).find(([, v]) => v.link === cm.invite_link.invite_link);
+      if (owner && +owner[0] !== user.id && !I.joins.some(j => j.user === user.id)) {
+        I.pending[user.id] = { by: +owner[0], t: Date.now() };
+        if (!((st().captcha || {}).enabled)) creditInvite(user.id); // geen knop: meteen tellen
+        save();
+      }
+    }
+    if (left) {
+      delete I.pending[user.id];
+      // Binnen 3 dagen weer weg: telt niet mee
+      const j = I.joins.find(x => x.user === user.id && !x.left);
+      if (j && Date.now() - j.t < 3 * 864e5) { j.left = true; save(); }
+    }
+  }
+  function creditInvite(userId) {
+    const I = inv();
+    const p = I.pending[userId];
+    if (!p) return;
+    delete I.pending[userId];
+    if (I.joins.some(j => j.user === userId)) return;
+    I.joins.push({ by: p.by, user: userId, t: Date.now(), m: month() });
+    I.joins = I.joins.slice(-5000);
+    stat('invited'); save();
+  }
+  async function postStandings() {
+    const html = `🏆 <b>Uitnodigingswedstrijd: tussenstand ${esc(monthName(month()))}</b>\n\n${standings(month(), 10)}${prizeText()}\n\n🎟️ Doe mee: typ /uitnodigen voor je eigen link en nodig vrienden uit!`;
+    for (const c of getSettings().telegram.chats || []) await tg('sendMessage', { chat_id: c, text: html, parse_mode: 'HTML', disable_web_page_preview: true }).catch(e => { status.error = e.message; });
+  }
+  async function announceWinner() {
+    const prev = new Date(Date.now() - 20 * 864e5).toLocaleDateString('en-CA', { timeZone: 'Europe/Amsterdam' }).slice(0, 7);
+    const rows = counts(prev);
+    if (!rows.length) return;
+    const w = rows[0];
+    const html = `🎉 <b>Winnaar uitnodigingswedstrijd ${esc(monthName(prev))}</b>\n\n🥇 <a href="tg://user?id=${w.id}">${esc(w.name)}</a> met <b>${w.n}</b> nieuwe leden!${prizeText()}\n\n${standings(prev, 5)}\n\nEen nieuwe maand, een nieuwe kans: typ /uitnodigen 🎟️`;
+    for (const c of getSettings().telegram.chats || []) await tg('sendMessage', { chat_id: c, text: html, parse_mode: 'HTML' }).catch(() => {});
+    const s = st();
+    if (s.adminId) await tg('sendMessage', { chat_id: s.adminId, parse_mode: 'HTML', text: `🏆 <b>Winnaar ${esc(monthName(prev))}</b>: <a href="tg://user?id=${w.id}">${esc(w.name)}</a> (${w.n} nieuwe leden).\n\nVergeet niet de prijs te geven${(s.invite || {}).prize ? ` (${esc(s.invite.prize)})` : ''}: tik op de naam om een privébericht te sturen.` }).catch(() => {});
+  }
+
   // ---------- AI-chat (Gemini) ----------
   const ai = createAI({ getKey: () => (st().ai || {}).key || '', getModel: () => (st().ai || {}).model || '' });
   const chats = new Map(); // gespreksgeheugen per persoon per chat (laatste berichten, 30 min)
@@ -1247,6 +1334,7 @@ ${faqs || '-'}`;
       `📚 /info bpc – uitleg over een peptide\n🧮 /reken 10mg 2ml 250mcg – rekenhulp\n🔬 /coa bpc – labrapport (COA)\n` +
       (s.alarms?.enabled !== false ? `🔔 /alarm bpc 8 – bericht als de prijs zakt\n📦 /voorraad reta – bericht als het weer op voorraad is\n📋 /mijnalarmen · /alarmuit\n` : '') +
       ((s.ai || {}).enabled && (s.ai || {}).key ? `🤖 /vraag … – stel me een vraag in gewone taal (of noem @${esc(status.username || 'bot')})\n` : '') +
+      ((s.invite || {}).enabled !== false ? `🎟️ /uitnodigen – jouw eigen link, nodig vrienden uit en win\n` : '') +
       `🎁 /korting – kortingscode\n📜 /regels – groepsregels\n🏆 /top – ranglijst van de quiz\n\nPrijzen van ${esc(s.shop)}.\n👮 Beheerders: /adminhelp`;
   };
 
@@ -1256,6 +1344,7 @@ ${faqs || '-'}`;
     if (u.callback_query) return onCallback(u.callback_query);
     if (u.poll) return onPoll(u.poll);
     if (u.poll_answer) return onPollAnswer(u.poll_answer);
+    if (u.chat_member) return onChatMember(u.chat_member);
     const m = u.message;
     if (!m || !m.chat) return;
     const chat = m.chat, s = st();
@@ -1328,6 +1417,7 @@ ${faqs || '-'}`;
         if (priv && s.adminId && from.id === s.adminId) reply = statsText();
         break;
       case 'top': case 'ranglijst': reply = cmdTop(); break;
+      case 'uitnodigen': case 'invite': case 'uitnodiging': reply = await cmdInvite(from, priv); break;
       case 'vraag': case 'ask':
         if ((s.ai || {}).enabled && (s.ai || {}).key) return aiChat(m, arg.trim());
         reply = 'De AI-chat staat nog niet aan.'; break;
@@ -1397,6 +1487,12 @@ ${faqs || '-'}`;
       // Back-up (elke nacht)
       const bk = s.backup || {};
       if (bk.enabled !== false && s.adminId && D.lastBackup !== t.day && past(t, bk.time || '03:30')) { D.lastBackup = t.day; save(); await sendBackup().catch(e => { status.error = 'Back-up: ' + e.message; }); }
+      // Uitnodigingswedstrijd: tussenstand op zondag, winnaar op de 1e van de maand
+      const iv = s.invite || {};
+      if (iv.enabled !== false) {
+        if (iv.weekly !== false && t.wd === 0 && D.lastStandings !== t.day && past(t, iv.time || '18:00') && counts(month()).length) { D.lastStandings = t.day; save(); await postStandings(); }
+        if (t.day.endsWith('-01') && D.lastWinner !== t.day && past(t, '12:00')) { D.lastWinner = t.day; save(); await announceWinner(); }
+      }
       // Peiling (wekelijks)
       const po = s.poll || {};
       if (po.enabled && D.lastPoll !== t.day && t.wd === Number(po.day ?? 4) && past(t, po.time || '19:30')) { D.lastPoll = t.day; save(); await postPoll(); }
@@ -1454,6 +1550,7 @@ ${faqs || '-'}`;
         { command: 'korting', description: 'Kortingscode' },
         { command: 'regels', description: 'Groepsregels' },
         { command: 'top', description: 'Ranglijst van de quiz' },
+        { command: 'uitnodigen', description: 'Jouw link: nodig vrienden uit en win' },
         { command: 'vraag', description: 'Stel een vraag in gewone taal' },
         { command: 'help', description: 'Wat kan deze bot?' },
       ] }).catch(() => {});
@@ -1470,7 +1567,7 @@ ${faqs || '-'}`;
     while (!stopFlag && id === loopId) {
       try {
         const s = getSettings();
-        const ups = await tg('getUpdates', { offset: (s.bot.offset || 0) + 1, timeout: 25, allowed_updates: ['message', 'callback_query', 'poll', 'poll_answer'] }, 35000);
+        const ups = await tg('getUpdates', { offset: (s.bot.offset || 0) + 1, timeout: 25, allowed_updates: ['message', 'callback_query', 'poll', 'poll_answer', 'chat_member'] }, 35000);
         if (id !== loopId) break;
         if (!/^Kan /.test(status.error)) status.error = ''; // waarschuwingen over rechten blijven staan tot een herstart
         status.lastUpdate = Date.now();
@@ -1505,12 +1602,12 @@ ${faqs || '-'}`;
   return {
     aiTest: async q => { await groupName(); return ai.ask(aiSystem(), [{ role: 'user', text: q }]); }, aiSystem,
     drafts: () => (D.xDrafts || []).slice(0, 40),
-    sync, restart, info, chats: () => status.chats, postSpotlight, pinHelp, setNews, postPoll, postQuiz, postStock, sendBackup, checkPromo, checkAnnouncements,
+    sync, restart, info, chats: () => status.chats, postSpotlight, pinHelp, setNews, postPoll, postQuiz, postStock, sendBackup, checkPromo, checkAnnouncements, postStandings,
     dashboard: () => ({ stats: D.stats, scores: Object.values(D.scores || {}).sort((a, b) => b.pts - a.pts).slice(0, 10), alarms: D.alarms.length,
       polls: (D.polls || []).slice(0, 5), quizzes: (D.quizzes || []).length, compete: competition().rows.length }),
     // "Nu sturen" in de Poster: alleen naar jou, niet ook in de groep.
     sendXNow: async () => { let n = 0; for (const k of ['news', 'tip', 'deal']) if (await makeXDraftOnly(k).catch(() => false)) n++; return n; },
-    preview: { deals: cmdDeals, price: cmdPrice, list: cmdList, info: cmdInfo, calc: cmdCalc, coa: cmdCoa, spotlight: () => { const i = D.spotIdx; const t = spotlightText(); D.spotIdx = i; save(); return t; }, stats: statsText, help, stock: () => stockText(), pinhelp: pinHelpText, adminhelp: adminHelp, compete: () => competeText(true), wishes: wishesText, top: cmdTop,
+    preview: { deals: cmdDeals, price: cmdPrice, list: cmdList, info: cmdInfo, calc: cmdCalc, coa: cmdCoa, spotlight: () => { const i = D.spotIdx; const t = spotlightText(); D.spotIdx = i; save(); return t; }, stats: statsText, help, stock: () => stockText(), invite: () => `🏆 Tussenstand ${monthName(month())}\n\n${standings(month(), 10)}${prizeText()}`, pinhelp: pinHelpText, adminhelp: adminHelp, compete: () => competeText(true), wishes: wishesText, top: cmdTop,
       deal: async () => { const it = xDeal(); return it ? { text: it.text, png: await png(it) } : null; } },
   };
 };

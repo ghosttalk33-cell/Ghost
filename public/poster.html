@@ -284,7 +284,7 @@
       <div id="bShopInfo" class="status"></div>
       <div id="bRights" class="sugg" style="cursor:auto">
         <b>⚙️ Rechten van de bot</b>
-        <div style="color:var(--text);max-height:none">Maak de bot in Telegram <b>beheerder</b> van je groep, met deze rechten aan:<br>✅ Berichten verwijderen<br>✅ Gebruikers verbannen<br>✅ Berichten vastpinnen<br>Zonder die rechten werken anti-spam, de "ik ben geen bot"-knop en vastpinnen niet.</div>
+        <div style="color:var(--text);max-height:none">Maak de bot in Telegram <b>beheerder</b> van je groep, met deze rechten aan:<br>✅ Berichten verwijderen<br>✅ Gebruikers verbannen<br>✅ Berichten vastpinnen<br>✅ Gebruikers uitnodigen via link<br>Zonder die rechten werken anti-spam, de "ik ben geen bot"-knop en vastpinnen niet.</div>
       </div>
 
       <h4>💰 Vragen van leden</h4>
@@ -360,6 +360,13 @@
       <label class="check"><input type="checkbox" id="bXDrops"> <span>📉 Ook meteen een X-bericht bij een prijsdaling bij je shop</span></label>
       <div class="row" style="margin-top:8px"><button class="secondary small" id="bXNow">𝕏 Stuur me nu de berichten van vandaag</button></div>
 
+      <h4>🎟️ Uitnodigingswedstrijd</h4>
+      <label class="check"><input type="checkbox" id="bInv"> <span>Leden krijgen met <b>/uitnodigen</b> een eigen link. Wie via die link lid wordt en op "ik ben geen bot" tikt, telt mee (wie binnen 3 dagen vertrekt niet). Op de 1e van de maand wordt de winnaar bekendgemaakt.</span></label>
+      <div class="field">🎁 Prijs voor de winnaar (zie je in de groep)<input type="text" id="bInvPrize" placeholder="bijv. een kortingscode van 15% bij nlpeptideshop.nl"></div>
+      <label class="check"><input type="checkbox" id="bInvWeek"> <span>Elke zondag om <input type="time" id="bInvTime" style="width:110px;padding:4px 6px;display:inline-block"> de tussenstand in de groep</span></label>
+      <div><small class="muted">De bot heeft hiervoor het beheerdersrecht <b>Gebruikers uitnodigen via link</b> nodig.</small></div>
+      <div class="row" style="margin-top:8px"><button class="secondary small" id="bInvNow">🏆 Nu de tussenstand plaatsen</button></div>
+
       <h4>🆕 Automatische meldingen in de groep</h4>
       <label class="check"><input type="checkbox" id="bAnn"> <span>🆕 Nieuw product en 🎉 weer op voorraad bij je shop meteen melden (met vial-foto)</span></label>
       <label class="check"><input type="checkbox" id="bPromo"> <span>🏷️ Acties van je website aankondigen (bijv. "20% korting"), met een herinnering op de laatste dag</span></label>
@@ -422,7 +429,7 @@
       <h4>👀 Voorbeelden</h4>
       <div class="chips" id="bPrevChips">
         <button data-pv="deals">/deals</button><button data-pv="price">/prijs bpc</button><button data-pv="info">/info bpc</button>
-        <button data-pv="calc">/reken</button><button data-pv="coa">/coa bpc</button><button data-pv="spotlight">⭐ Van de week</button><button data-pv="stats">📊 Overzicht</button><button data-pv="stock">📦 Voorraad</button><button data-pv="help">/help</button><button data-pv="pinhelp">📌 Helpbericht</button><button data-pv="adminhelp">/adminhelp</button><button data-pv="compete">🕵️ Concurrentie</button><button data-pv="wishes">🛒 Wat leden willen</button><button data-pv="top">🏆 /top</button>
+        <button data-pv="calc">/reken</button><button data-pv="coa">/coa bpc</button><button data-pv="spotlight">⭐ Van de week</button><button data-pv="stats">📊 Overzicht</button><button data-pv="stock">📦 Voorraad</button><button data-pv="invite">🎟️ Uitnodigen</button><button data-pv="help">/help</button><button data-pv="pinhelp">📌 Helpbericht</button><button data-pv="adminhelp">/adminhelp</button><button data-pv="compete">🕵️ Concurrentie</button><button data-pv="wishes">🛒 Wat leden willen</button><button data-pv="top">🏆 /top</button>
       </div>
       <div id="bOut"></div>
       <div class="row" style="margin-top:10px">
@@ -824,6 +831,7 @@ function botBody() {
     spotlight: { enabled: $('bSpot').checked, day: $('bSpotDay').value, time: $('bSpotTime').value },
     summary: { enabled: $('bSum').checked, time: $('bSumTime').value },
     images: $('bImg').checked,
+    invite: { enabled: $('bInv').checked, prize: $('bInvPrize').value, weekly: $('bInvWeek').checked, time: $('bInvTime').value },
     announce: { enabled: $('bAnn').checked }, promo: { enabled: $('bPromo').checked }, watchdog: { enabled: $('bWatch').checked },
     backup: { enabled: $('bBackup').checked, time: $('bBackupTime').value },
     stock: { enabled: $('bStock').checked, times: [$('bStock1').value, $('bStock2').value, $('bStock3').value] },
@@ -852,6 +860,7 @@ async function refreshBot() {
     $('bX').checked = st.xdrafts?.enabled; $('bXNews').value = st.xdrafts?.news || ''; $('bXTip').value = st.xdrafts?.tip || ''; $('bXDeal').value = st.xdrafts?.deal || ''; $('bXDrops').checked = st.xdrafts?.drops; $('bXGroup').checked = st.xdrafts?.group;
     $('bPin').checked = st.pinNews;
     $('bImg').checked = st.images !== false;
+    $('bInv').checked = st.invite?.enabled !== false; $('bInvPrize').value = st.invite?.prize || ''; $('bInvWeek').checked = st.invite?.weekly !== false; $('bInvTime').value = st.invite?.time || '18:00';
     $('bAnn').checked = st.announce?.enabled !== false; $('bPromo').checked = st.promo?.enabled !== false; $('bWatch').checked = st.watchdog?.enabled !== false;
     $('bBackup').checked = st.backup?.enabled !== false; $('bBackupTime').value = st.backup?.time || '03:30';
     $('bStock').checked = st.stock?.enabled; ['bStock1', 'bStock2', 'bStock3'].forEach((id, i) => $(id).value = (st.stock?.times || [])[i] || '');
@@ -940,6 +949,7 @@ $('bAiClear').onclick = async e => { e.preventDefault(); if (!confirm('Gemini-sl
 $('bAiQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); aiTest(); } });
 $('bStockNow').onclick = async () => { if (!confirm('Nu het voorraadoverzicht in je groep plaatsen?')) return; try { await api('/bot/stock', { method: 'POST' }); toast('📦 Voorraadoverzicht geplaatst'); } catch (e) { toast(e.message); } };
 $('bBackupNow').onclick = async () => { try { await api('/bot/backup', { method: 'POST' }); toast('💾 Back-up gestuurd naar je privéchat met de bot'); } catch (e) { toast(e.message); } };
+$('bInvNow').onclick = async () => { if (!confirm('Nu de tussenstand van de uitnodigingswedstrijd in je groep plaatsen?')) return; try { await api('/bot/standings', { method: 'POST' }); toast('🏆 Tussenstand geplaatst'); } catch (e) { toast(e.message); } };
 $('bPollNow').onclick = async () => { if (!confirm('Nu een peiling in je groep plaatsen?')) return; try { await api('/bot/poll', { method: 'POST' }); toast('📊 Peiling geplaatst'); } catch (e) { toast(e.message); } };
 $('bQuizNow').onclick = async () => { if (!confirm('Nu een quizvraag in je groep plaatsen?')) return; try { await api('/bot/quiz', { method: 'POST' }); toast('🧠 Quizvraag geplaatst'); } catch (e) { toast(e.message); } };
 const tgHtml = h => h.replace(/<(?!\/?(b|i|a|code)\b)[^>]*>/g, '').replace(/<a /g, '<a target="_blank" rel="noopener" ');
