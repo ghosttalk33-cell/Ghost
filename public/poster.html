@@ -151,7 +151,7 @@
   <section class="panel" id="p-share">
     <div class="card">
       <h3>📤 Delen met plaatje</h3>
-      <small class="muted">De kant-en-klare berichten van de bot. Tik op <b>Delen met plaatje</b> en kies <b>X</b>, <b>WhatsApp</b> of <b>Instagram</b> in het menu: de app opent met het plaatje en de tekst erin. De tekst staat ook op je klembord, voor als een app hem niet overneemt (plak dan even).</small>
+      <small class="muted">De kant-en-klare berichten van de bot. Tik op <b>Delen met plaatje</b> en kies <b>X</b>, <b>WhatsApp</b> of <b>Instagram</b> in het menu: de app opent met het plaatje en de tekst erin. De tekst staat ook op je klembord, voor als een app hem niet overneemt (plak dan even).<br><br>💡 <b>Komt het plaatje niet mee?</b> Gebruik <b>🖼️ Alleen plaatje delen</b> en plak daarna de tekst, of open deze pagina in <b>Chrome</b> in plaats van Brave.</small>
     </div>
     <button id="makeDrafts" style="width:100%;margin-bottom:14px">✨ Nu berichten maken (nieuws, weetje en deal)</button>
     <div id="shareList"></div>
@@ -755,6 +755,7 @@ async function loadDrafts() {
       <div class="row" style="margin-top:8px">
         <button class="grow" data-share="${d.id}">📤 Delen met plaatje</button>
       </div>
+      ${d.img ? `<div class="row" style="margin-top:6px"><button class="secondary grow" data-shareimg="${d.id}">🖼️ Alleen plaatje delen (tekst daarna plakken)</button></div>` : ''}
       <div class="row" style="margin-top:6px">
         <button class="secondary small" data-copytext="${d.id}">📋 Tekst kopiëren</button>
         ${d.img ? `<a href="/api/social/media/${esc(d.img)}" download="ghost-${d.id}.png"><button class="secondary small">⬇️ Plaatje opslaan</button></a>` : ''}
@@ -774,21 +775,29 @@ $('makeDrafts').onclick = async () => {
 async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } }
 $('shareList').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
-  const d = DRAFTS.find(x => x.id === (b.dataset.share || b.dataset.copytext || b.dataset.xonly || b.dataset.waonly)); if (!d) return;
+  const d = DRAFTS.find(x => x.id === (b.dataset.share || b.dataset.shareimg || b.dataset.copytext || b.dataset.xonly || b.dataset.waonly)); if (!d) return;
   if (b.dataset.copytext) { toast(await copyText(d.text) ? '📋 Tekst gekopieerd' : 'Kopiëren lukte niet'); return; }
   if (b.dataset.xonly) { window.open('https://x.com/intent/post?text=' + encodeURIComponent(d.text), '_blank'); return; }
   if (b.dataset.waonly) { window.open('https://wa.me/?text=' + encodeURIComponent(d.text), '_blank'); return; }
-  if (b.dataset.share) {
-    await copyText(d.text);
+  if (b.dataset.share || b.dataset.shareimg) {
+    const copied = await copyText(d.text);
+    const onlyImg = !!b.dataset.shareimg;
     try {
-      const data = { text: d.text };
+      let file = null;
       if (d.img) {
         const blob = await (await fetch('/api/social/media/' + d.img)).blob();
-        const file = new File([blob], 'ghost.png', { type: 'image/png' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) data.files = [file];
+        file = new File([blob], `ghost-${d.id}.png`, { type: 'image/png' });
+      }
+      const canFiles = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+      if (file && !canFiles) {
+        // Deze browser kan geen plaatjes delen: plaatje opslaan, tekst staat op het klembord.
+        const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+        toast('Deze browser kan geen plaatjes delen (probeer Chrome). Het plaatje is opgeslagen' + (copied ? ' en de tekst staat op je klembord' : '') + ': voeg het plaatje in X toe en plak de tekst.', 9000);
+        return;
       }
       if (!navigator.share) throw new Error('Delen wordt door deze browser niet ondersteund. Gebruik "Plaatje opslaan" en "Tekst kopiëren".');
-      await navigator.share(data);
+      await navigator.share(onlyImg && file ? { files: [file] } : file ? { files: [file], text: d.text } : { text: d.text });
+      if (onlyImg && copied) toast('📋 De tekst staat op je klembord: houd het tekstvak in X ingedrukt en kies Plakken.', 7000);
     } catch (err) { if (err.name !== 'AbortError') toast(err.message, 6000); }
   }
 });
