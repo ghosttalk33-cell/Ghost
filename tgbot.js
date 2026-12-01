@@ -13,6 +13,7 @@ const path = require('path');
 const INFO = require('./peptide-info');
 const QUIZ = require('./peptide-quiz');
 const card = require('./card');
+const video = require('./video');
 const createAI = require('./ai');
 
 module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData, money, footer, xLimit = () => 280, xLength = t => t.length, fetchNews = async () => [], makeBackup = null }) {
@@ -845,8 +846,10 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const story = img ? await png(item, 'story') : null, sid = require('crypto').randomBytes(6).toString('hex');
     if (story) fs.writeFileSync(path.join(MEDIA, sid + '.png'), story);
     D.xDrafts = [{ id, kind, label: X_KIND[kind] || '', text, img: img ? id + '.png' : '', story: story ? sid + '.png' : '', t: Date.now() }, ...(D.xDrafts || [])];
-    for (const old of D.xDrafts.slice(40)) { if (old.img) fs.unlink(path.join(MEDIA, old.img), () => {}); if (old.story) fs.unlink(path.join(MEDIA, old.story), () => {}); }
+    for (const old of D.xDrafts.slice(40)) for (const f of [old.img, old.story, old.video]) if (f) fs.unlink(path.join(MEDIA, f), () => {});
     D.xDrafts = D.xDrafts.slice(0, 40); save();
+    // En een korte video (reel) van de story, op de achtergrond: het bericht hoeft daar niet op te wachten.
+    if (story && s.xdrafts?.video !== false) makeVideo(D.xDrafts[0].id, { send: true }).catch(() => {});
     const row1 = [
       { text: '𝕏 Alleen tekst', url: 'https://x.com/intent/post?text=' + encodeURIComponent(text) },
       { text: '📲 WhatsApp', url: 'https://wa.me/?text=' + encodeURIComponent(text) },
@@ -866,6 +869,39 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     }
     stat('xdrafts');
     return true;
+  }
+  // ---------- 🎬 Korte video (reel, 9:16, 10 s) van de story ----------
+  // Story-plaatje dat langzaam inzoomt, daarna het slotbeeld "Join de groep". Muziek kies je zelf in TikTok of Instagram.
+  async function endCard(kind) {
+    const g = groupLink();
+    if (!g) return null;
+    let members = 0;
+    try { const c = (getSettings().telegram.chats || [])[0]; if (c) members = Math.floor((await tg('getChatMemberCount', { chat_id: c })) / 10) * 10; } catch {}
+    const t = card.theme(kind === 'news' || kind === 'weekly' ? 'deal' : kind);
+    const { shop } = shopOffers();
+    return card.renderEnd({ group: g, name: (await groupName()) || shopBrand(), members: members >= 50 ? members : 0, acc: t.acc, bg: t.bg, shop: shop ? host(shop.url) : '' });
+  }
+  async function makeVideo(id, { send = false } = {}) {
+    const d = (D.xDrafts || []).find(x => x.id === id);
+    if (!d || !d.story) return null;
+    const MEDIA = path.join(dir, 'data', 'social', 'media');
+    if (d.video && fs.existsSync(path.join(MEDIA, d.video))) return d.video;
+    if (!(await video.available())) return null;
+    const mp4 = await video.make(fs.readFileSync(path.join(MEDIA, d.story)), await endCard(d.kind));
+    if (!mp4) return null;
+    const vid = require('crypto').randomBytes(6).toString('hex') + '.mp4';
+    fs.writeFileSync(path.join(MEDIA, vid), mp4);
+    d.video = vid; save(); stat('videos');
+    const s = st();
+    if (send && s.adminId) {
+      const fd = new FormData();
+      fd.append('chat_id', String(s.adminId));
+      fd.append('video', new Blob([mp4], { type: 'video/mp4' }), `reel-${d.kind}.mp4`);
+      fd.append('caption', `🎬 <b>Video voor TikTok, Reels en Shorts · ${X_KIND[d.kind] || ''}</b>\n<i>Tik op de video → ⋮ → Opslaan in galerij, en zet hem in de app. Kies daar zelf een muziekje.</i>`);
+      fd.append('parse_mode', 'HTML'); fd.append('supports_streaming', 'true'); fd.append('width', '1080'); fd.append('height', '1920'); fd.append('disable_notification', 'true');
+      await tg('sendVideo', fd, 180000).catch(() => {});
+    }
+    return vid;
   }
   // Hetzelfde bericht ook in de groep zetten (het nieuws gaat daar al apart naartoe). Met plaatje als dat kan.
   async function toGroup(item) {
@@ -1723,7 +1759,7 @@ ${faqs || '-'}`;
       } catch (e) { status.error = 'AI: ' + e.message; return []; }
     },
     aiTest: async q => { await groupName(); return ai.ask(aiSystem(), [{ role: 'user', text: q }]); }, aiSystem,
-    drafts: () => (D.xDrafts || []).slice(0, 40),
+    drafts: () => (D.xDrafts || []).slice(0, 40), makeVideo: id => makeVideo(id), videoReady: () => video.available(),
     sync, restart, info, chats: () => status.chats, postSpotlight, pinHelp, setNews, postPoll, postQuiz, postStock, sendBackup, checkPromo, checkAnnouncements, postStandings, announceWinner, postInviteAnnouncement, postWeekly,
     members: async () => { const c = (getSettings().telegram.chats || [])[0]; return c ? tg('getChatMemberCount', { chat_id: c }) : 0; },
     dashboard: () => ({ stats: D.stats, scores: Object.values(D.scores || {}).sort((a, b) => b.pts - a.pts).slice(0, 10), alarms: D.alarms.length,

@@ -971,6 +971,8 @@ if (require.main === module) {
     require('child_process').exec('npm install --no-audit --no-fund --omit=dev', { cwd: __dirname }, err =>
       console.log(err ? '  ⚠ Installeren lukte niet: ' + err.message.split('\n')[0] : '  ✅ Extra onderdelen geïnstalleerd (plaatjes werken nu).'));
   }
+  // De video-maker (ffmpeg) voor de korte video's: in Termux vanzelf installeren.
+  require('./video').ensure();
 }
 
 if (require.main === module) server.listen(PORT, HOST, () => {

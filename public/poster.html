@@ -370,6 +370,7 @@
       <small class="muted">Laat een tijd leeg om dat bericht over te slaan.</small>
       <label class="check"><input type="checkbox" id="bXGroup"> <span>✈️ Het weetje, de deal en prijsdalingen ook automatisch in je Telegram-groep plaatsen</span></label>
       <label class="check"><input type="checkbox" id="bXLink"> <span>💬 De link naar je Telegram-groep onder elk X- en WhatsApp-bericht</span></label>
+      <label class="check"><input type="checkbox" id="bXVideo"> <span>🎬 Bij elk bericht ook een korte video (10 sec, 9:16) voor TikTok, Reels en Shorts</span></label>
       <label class="check"><input type="checkbox" id="bXDrops"> <span>📉 Ook meteen een X-bericht bij een prijsdaling bij je shop</span></label>
       <div class="row" style="margin-top:8px"><button class="secondary small" id="bXNow">𝕏 Stuur me nu de berichten van vandaag</button></div>
 
@@ -783,9 +784,9 @@ function autoBody() {
 $('saveAuto').onclick = async () => { if (await saveSettings(autoBody())) toast('✅ Opgeslagen'); };
 
 // ---------- 📤 Delen met plaatje (deelmenu van Android: tekst + plaatje in één keer) ----------
-let DRAFTS = [];
+let DRAFTS = [], VIDEO_OK = false;
 async function loadDrafts() {
-  try { DRAFTS = (await api('/drafts')).drafts || []; } catch { DRAFTS = []; }
+  try { const r = await api('/drafts'); DRAFTS = r.drafts || []; VIDEO_OK = !!r.video; } catch { DRAFTS = []; }
   const today = new Date().toDateString();
   $('cntShare').textContent = DRAFTS.filter(d => new Date(d.t).toDateString() === today).length || '';
   $('shareList').innerHTML = DRAFTS.length ? DRAFTS.map(d => `<div class="card" id="d-${d.id}">
@@ -797,6 +798,8 @@ async function loadDrafts() {
       </div>
       ${d.img ? `<div class="row" style="margin-top:6px"><button class="secondary grow" data-shareimg="${d.id}">🖼️ Alleen plaatje delen (tekst daarna plakken)</button></div>` : ''}
       ${d.story ? `<details style="margin-top:8px"><summary>📱 Story (9:16) voor Instagram en TikTok</summary><img src="/api/social/media/${esc(d.story)}" alt="" style="width:60%;display:block;margin:8px auto;border-radius:12px"><div class="row"><button class="grow" data-sharestory="${d.id}">📱 Story delen</button><a href="/api/social/media/${esc(d.story)}" download="story-${d.id}.png"><button class="secondary small">⬇️ Opslaan</button></a></div></details>` : ''}
+      ${d.video ? `<details style="margin-top:8px"><summary>🎬 Video (10 sec) voor TikTok, Reels en Shorts</summary><video src="/api/social/media/${esc(d.video)}" controls muted playsinline loop preload="none" poster="/api/social/media/${esc(d.story)}" style="width:60%;display:block;margin:8px auto;border-radius:12px"></video><small class="muted">Zonder geluid: kies in TikTok of Instagram zelf een muziekje.</small><div class="row" style="margin-top:6px"><button class="grow" data-sharevideo="${d.id}">🎬 Video delen</button><a href="/api/social/media/${esc(d.video)}" download="video-${d.id}.mp4"><button class="secondary small">⬇️ Opslaan</button></a></div></details>`
+        : d.story && VIDEO_OK ? `<div class="row" style="margin-top:6px"><button class="secondary grow" data-makevideo="${d.id}">🎬 Video maken (10 sec, voor TikTok en Reels)</button></div>` : ''}
       <div class="row" style="margin-top:6px">
         <button class="secondary small" data-copytext="${d.id}">📋 Tekst kopiëren</button>
         ${d.img ? `<a href="/api/social/media/${esc(d.img)}" download="ghost-${d.id}.png"><button class="secondary small">⬇️ Plaatje opslaan</button></a>` : ''}
@@ -816,7 +819,22 @@ $('makeDrafts').onclick = async () => {
 async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } }
 $('shareList').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
-  const d = DRAFTS.find(x => x.id === (b.dataset.share || b.dataset.shareimg || b.dataset.sharestory || b.dataset.copytext || b.dataset.xonly || b.dataset.waonly)); if (!d) return;
+  const d = DRAFTS.find(x => x.id === (b.dataset.share || b.dataset.shareimg || b.dataset.sharestory || b.dataset.sharevideo || b.dataset.makevideo || b.dataset.copytext || b.dataset.xonly || b.dataset.waonly)); if (!d) return;
+  if (b.dataset.makevideo) {
+    b.disabled = true; b.textContent = '⏳ Video maken… (± 30 sec)';
+    try { d.video = (await api(`/drafts/${d.id}/video`, { method: 'POST' })).video; toast('🎬 Video klaar'); await loadDrafts(); const el = $('d-' + d.id); if (el) { const det = el.querySelector('video')?.closest('details'); if (det) det.open = true; } }
+    catch (err) { toast(err.message, 8000); b.disabled = false; b.textContent = '🎬 Video maken (10 sec, voor TikTok en Reels)'; }
+    return;
+  }
+  if (b.dataset.sharevideo) {
+    try {
+      const blob = await (await fetch('/api/social/media/' + d.video)).blob();
+      const file = new File([blob], `video-${d.id}.mp4`, { type: 'video/mp4' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { const copied = await copyText(d.text); await navigator.share({ files: [file] }); if (copied) toast('📋 De tekst staat op je klembord: plak hem als beschrijving.', 6000); }
+      else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); toast('Video opgeslagen in je galerij: zet hem in TikTok, Instagram of YouTube Shorts.', 6000); }
+    } catch (err) { if (err.name !== 'AbortError') toast(err.message); }
+    return;
+  }
   if (b.dataset.sharestory) {
     try {
       const blob = await (await fetch('/api/social/media/' + d.story)).blob();
@@ -896,7 +914,7 @@ function botBody() {
     compete: { enabled: $('bComp').checked, time: $('bCompTime').value, minPct: $('bCompPct').value },
     wishes: { enabled: $('bWish').checked, day: $('bWishDay').value, time: $('bWishTime').value },
     faq: { enabled: $('bFaq').checked, items: [...document.querySelectorAll('#bFaqList .faqrow')].map(r => ({ keys: r.querySelector('input').value, answer: r.querySelector('textarea').value })) },
-    xdrafts: { enabled: $('bX').checked, news: $('bXNews').value, tip: $('bXTip').value, deal: $('bXDeal').value, drops: $('bXDrops').checked, group: $('bXGroup').checked },
+    xdrafts: { enabled: $('bX').checked, news: $('bXNews').value, tip: $('bXTip').value, deal: $('bXDeal').value, drops: $('bXDrops').checked, group: $('bXGroup').checked, video: $('bXVideo').checked },
   } };
 }
 let botFilled = false;
@@ -912,7 +930,7 @@ async function refreshBot() {
     $('bRules').value = st.rules?.text || ''; $('bWords').value = st.antispam?.words || '';
     $('bFlood').checked = st.flood?.enabled; $('bFloodN').value = st.flood?.messages || 6; $('bFloodS').value = st.flood?.seconds || 10; $('bFloodM').value = st.flood?.muteMinutes || 10;
     $('bSpot').checked = st.spotlight?.enabled; $('bSpotDay').value = String(st.spotlight?.day ?? 1); $('bSpotTime').value = st.spotlight?.time || '12:00';
-    $('bX').checked = st.xdrafts?.enabled; $('bXNews').value = st.xdrafts?.news || ''; $('bXTip').value = st.xdrafts?.tip || ''; $('bXDeal').value = st.xdrafts?.deal || ''; $('bXDrops').checked = st.xdrafts?.drops; $('bXGroup').checked = st.xdrafts?.group;
+    $('bX').checked = st.xdrafts?.enabled; $('bXNews').value = st.xdrafts?.news || ''; $('bXTip').value = st.xdrafts?.tip || ''; $('bXDeal').value = st.xdrafts?.deal || ''; $('bXDrops').checked = st.xdrafts?.drops; $('bXGroup').checked = st.xdrafts?.group; $('bXVideo').checked = st.xdrafts?.video !== false;
     $('bPin').checked = st.pinNews;
     $('bImg').checked = st.images !== false; $('bXLink').checked = st.xGroupLink !== false;
     $('bWeekly').checked = st.weekly?.enabled !== false; $('bWeeklyDay').value = String(st.weekly?.day ?? 0); $('bWeeklyTime').value = st.weekly?.time || '10:00';

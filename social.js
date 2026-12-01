@@ -41,7 +41,7 @@ module.exports = function createSocial({ dir }) {
       alarms: { enabled: true },
       spotlight: { enabled: true, day: 1, time: '12:00' },
       summary: { enabled: true, time: '21:00' },
-      xdrafts: { enabled: true, group: true, news: '09:30', tip: '14:00', deal: '19:00', drops: true },
+      xdrafts: { enabled: true, group: true, news: '09:30', tip: '14:00', deal: '19:00', drops: true, video: true },
       images: true,
       stock: { enabled: true, times: ['11:00'] },
       invite: { enabled: true, weekly: true, time: '18:00', prize: '', prizes: ['Gratis vial naar keuze (t.w.v. max. €55) bij je volgende bestelling', '15% korting op je volgende bestelling', '10% korting op je volgende bestelling'], min: 3 },
@@ -548,7 +548,7 @@ module.exports = function createSocial({ dir }) {
           if (a.flood) { o.flood.enabled = !!a.flood.enabled; o.flood.messages = Math.min(50, Math.max(2, +a.flood.messages || 6)); o.flood.seconds = Math.min(120, Math.max(2, +a.flood.seconds || 10)); o.flood.muteMinutes = Math.min(10080, Math.max(1, +a.flood.muteMinutes || 10)); }
           if (a.spotlight) { o.spotlight.enabled = !!a.spotlight.enabled; o.spotlight.day = Math.min(6, Math.max(0, +a.spotlight.day || 0)); if (/^\d{1,2}:\d{2}$/.test(a.spotlight.time)) o.spotlight.time = a.spotlight.time; }
           if (a.xdrafts) {
-            const x = o.xdrafts; x.enabled = !!a.xdrafts.enabled; x.drops = !!a.xdrafts.drops; if ('group' in a.xdrafts) x.group = !!a.xdrafts.group;
+            const x = o.xdrafts; x.enabled = !!a.xdrafts.enabled; x.drops = !!a.xdrafts.drops; if ('group' in a.xdrafts) x.group = !!a.xdrafts.group; if ('video' in a.xdrafts) x.video = !!a.xdrafts.video;
             for (const k of ['news', 'tip', 'deal']) if (k in a.xdrafts) x[k] = /^\d{1,2}:\d{2}$/.test(a.xdrafts[k]) ? a.xdrafts[k] : '';
           }
           if (a.summary) { o.summary.enabled = !!a.summary.enabled; if (/^\d{1,2}:\d{2}$/.test(a.summary.time)) o.summary.time = a.summary.time; }
@@ -637,10 +637,10 @@ module.exports = function createSocial({ dir }) {
         }
       }
 
-      const mm = p.match(/^\/media\/([a-f0-9]+\.(png|jpg|gif|webp))$/);
+      const mm = p.match(/^\/media\/([a-f0-9]+\.(png|jpg|gif|webp|mp4))$/);
       if (mm) return fs.readFile(path.join(MEDIA, mm[1]), (err, data) => {
         if (err) return json(res, 404, { error: 'Niet gevonden' });
-        res.writeHead(200, { 'Content-Type': 'image/' + mm[2].replace('jpg', 'jpeg'), 'Cache-Control': 'max-age=86400' }); res.end(data);
+        res.writeHead(200, { 'Content-Type': (mm[2] === 'mp4' ? 'video/' : 'image/') + mm[2].replace('jpg', 'jpeg'), 'Cache-Control': 'max-age=86400' }); res.end(data);
       });
 
       if (p === '/news' && req.method === 'GET') {
@@ -676,7 +676,13 @@ module.exports = function createSocial({ dir }) {
         const out = await bot.aiTest(String(b.q || 'Wat is BPC-157 en wat kost het?').slice(0, 500));
         return json(res, 200, { ok: true, answer: out });
       }
-      if (p === '/drafts') return json(res, 200, { drafts: bot.drafts() });
+      if (p === '/drafts') return json(res, 200, { drafts: bot.drafts(), video: await bot.videoReady() });
+      const vm = p.match(/^\/drafts\/([a-f0-9]+)\/video$/);
+      if (vm && req.method === 'POST') {
+        const file = await bot.makeVideo(vm[1]);
+        if (!file) throw new Error(await bot.videoReady() ? 'Video maken lukte niet. Probeer het later nog eens.' : 'De video-maker (ffmpeg) is er nog niet. Typ in Termux: pkg install ffmpeg (en daarna ghost-update).');
+        return json(res, 200, { video: file });
+      }
       if (p === '/bot/weekly' && req.method === 'POST') { await bot.postWeekly(); return json(res, 200, { ok: true }); }
       if (p === '/bot/members') { let n = 0; try { n = await bot.members(); } catch {} return json(res, 200, { members: n || 0, group: (settings.telegram.chats || [])[0] || '' }); }
       if (p === '/bot/inviteannounce' && req.method === 'POST') { await bot.postInviteAnnouncement(); return json(res, 200, { ok: true }); }

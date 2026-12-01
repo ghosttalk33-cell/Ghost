@@ -47,6 +47,7 @@ Op **http://localhost:3000/poster.html** plaats je berichten op **X (Twitter)** 
 - **tekenteller voor X** (280 tekens, links tellen als 23), plus een eigen kortere tekst voor X
 - **X Premium**: wordt vanzelf herkend, dan kun je lange berichten tot 25.000 tekens plaatsen
 - **deals uit de prijsvolger** als kant-en-klaar bericht: top-deals per mg, goedkoopste per peptide, prijsdalingen
+- **korte video's (10 sec, 9:16)** van elk kant-en-klaar bericht, voor TikTok, Instagram Reels en YouTube Shorts: het plaatje zoomt langzaam in en eindigt met "Join de groep". De bot stuurt ze je privé en ze staan in 📤 Delen (heeft ffmpeg nodig; Ghost installeert dat zelf in Termux)
 - **dagelijks peptide-nieuws**: nieuwe studies, goedkeuringen en ontwikkelingen (retatrutide, tirzepatide, GLP-1, BPC-157 …) uit Google News en Bing News, met Nederlandse koppen, elke dag op jouw tijdstip in je Telegram-groep
 - **📲 X-knop**: opent elk bericht met één tik in de X-app, ook zonder API-sleutels
 - **automatisch**: elke dag de top-deals op een vast tijdstip, en meteen een bericht bij een grote prijsdaling

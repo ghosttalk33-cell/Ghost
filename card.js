@@ -251,4 +251,38 @@ async function render(kind, data, format) {
   } catch { return null; }
 }
 
-module.exports = { render, available: init, _svg: svg, _toPng: toPng };
+// ---------- Slotbeeld voor de video (9:16): oproep om lid te worden van de groep ----------
+// d: { group: 't.me/peptidepraat', name: 'PEPTIDEPRAAT.NL', members: 490, acc: '#38bdf8', bg: '#0b1626', shop: 'nlpeptideshop.nl' }
+function svgEnd(d) {
+  const W = 1080, H = 1920, acc = d.acc || '#38bdf8', bg = d.bg || '#0b1626';
+  const F = 'font-family="Montserrat, DejaVu Sans"';
+  const name = clean(d.name || 'Peptide community').toUpperCase();
+  const ns = fit(name, W - 180, [84, 72, 62, 54], 2, 0.7);
+  const group = clean(d.group || '');
+  const gs = Math.min(64, Math.floor((W - 260) / (group.length * 0.62 || 1)));
+  const lines = ['Dagelijks deals en nieuws', 'Uitleg over peptides', 'Maandelijkse wedstrijd'];
+  let y = 1010;
+  const usps = lines.map(l => { const r = `<circle cx="250" cy="${y - 14}" r="12" fill="${acc}"/><text x="290" y="${y}" font-size="42" font-weight="600" fill="#ffffff" fill-opacity="0.9" ${F}>${esc(l)}</text>`; y += 82; return r; }).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+  <defs><radialGradient id="g" cx="0.5" cy="0.38" r="0.75"><stop offset="0" stop-color="${shade(bg, 2.2)}"/><stop offset="1" stop-color="${bg}"/></radialGradient></defs>
+  <rect width="${W}" height="${H}" fill="url(#g)"/>
+  <circle cx="${W / 2}" cy="520" r="190" fill="${acc}" fill-opacity="0.12"/>
+  <circle cx="${W / 2}" cy="520" r="130" fill="${acc}"/>
+  <path d="M ${W / 2 + 62} ${520 - 58} L ${W / 2 - 72} ${520 + 2} L ${W / 2 - 8} ${520 + 20} L ${W / 2 + 22} ${520 + 70} Z" fill="${shade(bg, 0.6)}"/>
+  <text x="${W / 2}" y="270" font-size="34" font-weight="800" letter-spacing="8" fill="#ffffff" fill-opacity="0.75" text-anchor="middle" ${F}>JOIN DE GROEP</text>
+  ${tspans(ns.lines, W / 2, 800, ns.size, ns.size * 1.08, `font-weight="800" fill="#ffffff" text-anchor="middle" ${F}`)}
+  ${d.members ? `<text x="${W / 2}" y="${800 + (ns.lines.length - 1) * ns.size * 1.08 + 80}" font-size="40" font-weight="600" fill="${acc}" text-anchor="middle" ${F}>${esc(d.members)}+ leden</text>` : ''}
+  ${usps}
+  <rect x="90" y="${H - 560}" width="${W - 180}" height="150" rx="75" fill="${acc}"/>
+  <text x="${W / 2}" y="${H - 485 + gs * 0.36}" font-size="${gs}" font-weight="800" fill="${shade(bg, 0.55)}" text-anchor="middle" ${F}>${esc(group)}</text>
+  ${d.shop ? `<text x="${W / 2}" y="${H - 300}" font-size="36" font-weight="700" fill="#ffffff" fill-opacity="0.7" text-anchor="middle" ${F}>${esc(clean(d.shop))}</text>` : ''}
+  <text x="${W / 2}" y="${H - 240}" font-size="26" font-weight="500" fill="#ffffff" fill-opacity="0.45" text-anchor="middle" ${F}>Research use only · geen medisch advies</text>
+</svg>`;
+}
+async function renderEnd(d) {
+  if (!(await init())) return null;
+  try { return new Resvg(svgEnd(d), { fitTo: { mode: 'width', value: 1080 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: 'Montserrat' } }).render().asPng(); }
+  catch { return null; }
+}
+
+module.exports = { render, renderEnd, theme: k => THEMES[k] || THEMES.deal, available: init, _svg: svg, _toPng: toPng };
