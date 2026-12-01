@@ -23,7 +23,7 @@ module.exports = function createSocial({ dir }) {
     auto: {
       daily: { enabled: false, time: '19:00', region: 'nl', count: 5, targets: ['x', 'telegram'], last: '' },
       drops: { enabled: false, region: 'nl', minPct: 15, targets: ['telegram'], lastSeen: 0 },
-      news: { enabled: false, time: '09:00', count: 5, translate: true, targets: ['telegram'], last: '' },
+      news: { enabled: false, time: '09:00', count: 5, translate: true, explain: true, targets: ['telegram'], last: '' },
     },
     footer: '',
     // Onder elk bericht: wisselende link (elke keer de volgende) en hashtags.
@@ -405,6 +405,11 @@ module.exports = function createSocial({ dir }) {
   async function postNews(targets, source, count, tr) {
     const items = await news.collect({ count, translate: tr });
     if (!items.length) return null;
+    // Korte uitleg per bericht door de AI (als die aan staat)
+    if (settings.auto.news.explain !== false) {
+      const ex = await bot.explainNews(items).catch(() => []);
+      items.forEach((it, i) => { if (ex[i]) it.explain = ex[i]; });
+    }
     const { text, html } = news.format(items);
     const footer = makeFooter(text);
     const textX = xPremium() ? '' : news.formatShort(items, t => xLength(withFooter(t, footer)) <= 280);
@@ -518,7 +523,7 @@ module.exports = function createSocial({ dir }) {
           const a = b.auto.news;
           Object.assign(settings.auto.news, {
             enabled: !!a.enabled, time: /^\d{1,2}:\d{2}$/.test(a.time) ? a.time : '09:00', count: Math.min(10, Math.max(1, +a.count || 5)),
-            translate: a.translate !== false, targets: [].concat(a.targets || []).filter(t => ['x', 'telegram'].includes(t)), retryAt: 0,
+            translate: a.translate !== false, explain: a.explain !== false, targets: [].concat(a.targets || []).filter(t => ['x', 'telegram'].includes(t)), retryAt: 0,
           });
         }
         if (b.bot) {

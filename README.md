@@ -62,6 +62,7 @@ Op **http://localhost:3000/poster.html** plaats je berichten op **X (Twitter)** 
   - beheerderscommando's als antwoord op een bericht: `/warn`, `/mute 30m`, `/unmute`, `/kick`, `/ban`, `/unban`, `/del` (`/adminhelp`)
   - commando's in het menu van Telegram, een beschrijving in het profiel van de bot en een vastgepind helpbericht
   - 🤖 AI-chat (Google Gemini, gratis sleutel): leden stellen vragen in gewone taal, privé of in de groep door de bot te noemen of `/vraag …`; de bot kent de prijzen, de uitleg en de FAQ, noemt alleen de eigen shop en geeft nooit doserings- of medisch advies
+  - 💡 nieuws met uitleg: bij elk nieuwsbericht één zin van de AI over wat het betekent
   - 🧠 weekoverzicht: elke zondag het peptide-nieuws van de week in 5 punten (AI)
   - 📱 stories (9:16) bij elk kant-en-klaar bericht, en de groepslink onder elk X-bericht
   - 🌐 websitebanner (knop naar de Telegram-groep met ledenaantal), te kopiëren in de Poster

@@ -1702,6 +1702,26 @@ ${faqs || '-'}`;
   }
 
   return {
+    // Per nieuwsbericht één zin uitleg (AI). Geeft een lijst met zinnen in dezelfde volgorde, of [] als het niet lukt.
+    explainNews: async items => {
+      const a = st().ai || {};
+      if (a.enabled === false || !a.key || !items.length) return [];
+      const sys = 'Je helpt een Nederlandstalige Telegram-groep over peptides. Geef voor elk nieuwsbericht precies één korte zin (hooguit 20 woorden) in gewoon Nederlands: wat betekent dit nieuws of waarom is het interessant. Alleen op basis van de kop, niets verzinnen. Geen medisch advies, geen doseringen, geen shops of producten. Antwoord ALLEEN met JSON: een lijst met per bericht het nummer en de zin, bijvoorbeeld [{"n":1,"uitleg":"…"},{"n":2,"uitleg":"…"}].';
+      try {
+        const out = await ai.ask(sys, [{ role: 'user', text: items.map((x, i) => `${i + 1}. ${x.titleNl || x.title} (${x.source})`).join('\n') }]);
+        const m = /\[[\s\S]*\]/.exec(out || '');
+        const arr = m ? JSON.parse(m[0]) : [];
+        if (!Array.isArray(arr)) return [];
+        // Op nummer koppelen (zo komt een uitleg nooit bij het verkeerde bericht); losse zinnen op volgorde.
+        const res = [];
+        arr.forEach((x, i) => {
+          const n = x && typeof x === 'object' ? +x.n : i + 1;
+          const t = x && typeof x === 'object' ? x.uitleg || x.text || '' : x;
+          if (n >= 1 && n <= items.length) res[n - 1] = String(t || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+        });
+        return res;
+      } catch (e) { status.error = 'AI: ' + e.message; return []; }
+    },
     aiTest: async q => { await groupName(); return ai.ask(aiSystem(), [{ role: 'user', text: q }]); }, aiSystem,
     drafts: () => (D.xDrafts || []).slice(0, 40),
     sync, restart, info, chats: () => status.chats, postSpotlight, pinHelp, setNews, postPoll, postQuiz, postStock, sendBackup, checkPromo, checkAnnouncements, postStandings, announceWinner, postInviteAnnouncement, postWeekly,

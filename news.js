@@ -140,8 +140,9 @@ module.exports = function createNews({ dir }) {
   // Platte tekst (X, weergave) en HTML (Telegram: koppen als nette links).
   function format(items) {
     const head = `🧬 Peptide-nieuws · ${day()}`;
-    const text = `${head}\n\n` + items.map(i => `• ${i.titleNl || i.title} (${i.source})\n${i.url}`).join('\n\n');
-    const html = `<b>${esc(head)}</b>\n\n` + items.map(i => `🔹 <a href="${esc(i.url)}">${esc(i.titleNl || i.title)}</a>\n<i>${esc(i.source)}</i>`).join('\n\n');
+    // i.explain: korte uitleg van de AI (als die aan staat)
+    const text = `${head}\n\n` + items.map(i => `• ${i.titleNl || i.title} (${i.source})${i.explain ? `\n💡 ${i.explain}` : ''}\n${i.url}`).join('\n\n');
+    const html = `<b>${esc(head)}</b>\n\n` + items.map(i => `🔹 <a href="${esc(i.url)}">${esc(i.titleNl || i.title)}</a>${i.explain ? `\n💡 ${esc(i.explain)}` : ''}\n<i>${esc(i.source)}</i>`).join('\n\n');
     return { text, html };
   }
   // Korte versie voor X zonder Premium: zoveel koppen als in 280 tekens passen.
