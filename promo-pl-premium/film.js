@@ -16,6 +16,31 @@ const sp = (t, cfg = SPRING.snappy) => spring(t, cfg);
 const beat = (b) => BJ.offset + b * BJ.period;
 const toBeat = (s) => (s - BJ.offset) / BJ.period;
 
+// Peptide Lab logo redrawn as vectors (from the brand's profile picture) so it stays sharp at any size.
+function logoVec(ctx, size) {
+  const s = size / 860; ctx.save(); ctx.scale(s, s); ctx.translate(-490, -520);
+  const B = '#1f6fc0', N = '#123a8c';
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.arc(490, 520, 405, 0, Math.PI * 2); ctx.strokeStyle = B; ctx.lineWidth = 9; ctx.stroke();
+  ctx.beginPath(); [[490, 240], [655, 330], [655, 515], [490, 610], [328, 515], [328, 330]].forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath(); ctx.lineWidth = 24; ctx.stroke();
+  // molecule chain
+  ctx.lineWidth = 7;
+  const L = (a, b) => { ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); };
+  L([237, 432], [740, 432]);
+  L([405, 432], [437, 375]); L([405, 432], [437, 485]); L([405, 432], [385, 382]); L([405, 432], [385, 462]);
+  L([437, 375], [463, 402]); L([490, 432], [533, 485]); L([533, 485], [573, 432]); L([573, 432], [605, 472]); L([537, 380], [515, 405]);
+  const open = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke(); };
+  const dot = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = B; ctx.fill(); };
+  [237, 322, 405, 490, 573, 657, 740].forEach((x) => open(x, 432, 16));
+  [[437, 375], [437, 485], [537, 380], [533, 485], [605, 472]].forEach(([x, y]) => open(x, y, 13));
+  [[385, 382], [385, 462], [463, 402], [515, 405]].forEach(([x, y]) => dot(x, y, 8));
+  ctx.textAlign = 'center'; ctx.fillStyle = N;
+  ctx.font = '800 100px UI'; ctx.letterSpacing = '1px'; ctx.fillText('PEPTIDE LAB', 490, 737);
+  ctx.font = '500 54px UI'; ctx.letterSpacing = '5px'; ctx.fillText('99% Purity', 490, 812); ctx.letterSpacing = '0px';
+  ctx.restore();
+}
+
 // ---------------------------------------------------------------- shared drawing
 function bgBlue(ctx, t, amt = 1) {
   ctx.fillStyle = C.navy; ctx.fillRect(0, 0, W, H);
@@ -56,8 +81,7 @@ function logo(ctx, IMG, cx, cy, size, k, glow = 'rgba(74,163,255,0.6)') {
   ctx.save(); ctx.translate(cx, cy); ctx.scale(k, k);
   ctx.shadowColor = glow; ctx.shadowBlur = 80;
   ctx.beginPath(); ctx.arc(0, 0, size / 2, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill(); ctx.shadowColor = 'transparent';
-  const ar = IMG.logo.height / IMG.logo.width;
-  ctx.drawImage(IMG.logo, -size / 2, -size / 2 * ar, size, size * ar);
+  logoVec(ctx, size);
   ctx.restore();
 }
 function waButton(ctx, cx, cy, k, size = P ? 72 : 60) {
