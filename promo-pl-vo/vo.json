@@ -1,0 +1,256 @@
+{
+ "lines": [
+  {
+   "t0": 0.45,
+   "dur": 2.901,
+   "text": "Looking for a reliable peptide supplier?",
+   "words": [
+    {
+     "w": "Looking",
+     "t": 0.53
+    },
+    {
+     "w": "for",
+     "t": 1.064
+    },
+    {
+     "w": "a",
+     "t": 1.347
+    },
+    {
+     "w": "reliable",
+     "t": 1.504
+    },
+    {
+     "w": "peptide",
+     "t": 2.101
+    },
+    {
+     "w": "supplier?",
+     "t": 2.635
+    }
+   ]
+  },
+  {
+   "t0": 3.671,
+   "dur": 3.221,
+   "text": "Meet Peptide Lab. Peptide Source Factory.",
+   "words": [
+    {
+     "w": "Meet",
+     "t": 3.751
+    },
+    {
+     "w": "Peptide",
+     "t": 4.138
+    },
+    {
+     "w": "Lab.",
+     "t": 4.735
+    },
+    {
+     "w": "Peptide",
+     "t": 5.051
+    },
+    {
+     "w": "Source",
+     "t": 5.648
+    },
+    {
+     "w": "Factory.",
+     "t": 6.175
+    }
+   ]
+  },
+  {
+   "t0": 7.213,
+   "dur": 4.224,
+   "text": "Factory-direct research peptides, packed ten vials per box.",
+   "words": [
+    {
+     "w": "Factory-direct",
+     "t": 7.293
+    },
+    {
+     "w": "research",
+     "t": 8.299
+    },
+    {
+     "w": "peptides,",
+     "t": 8.915
+    },
+    {
+     "w": "packed",
+     "t": 9.532
+    },
+    {
+     "w": "ten",
+     "t": 10.019
+    },
+    {
+     "w": "vials",
+     "t": 10.311
+    },
+    {
+     "w": "per",
+     "t": 10.733
+    },
+    {
+     "w": "box.",
+     "t": 11.025
+    }
+   ]
+  },
+  {
+   "t0": 11.757,
+   "dur": 3.157,
+   "text": "Every product colour-coded, and clearly labelled.",
+   "words": [
+    {
+     "w": "Every",
+     "t": 11.837
+    },
+    {
+     "w": "product",
+     "t": 12.214
+    },
+    {
+     "w": "colour-coded,",
+     "t": 12.706
+    },
+    {
+     "w": "and",
+     "t": 13.489
+    },
+    {
+     "w": "clearly",
+     "t": 13.75
+    },
+    {
+     "w": "labelled.",
+     "t": 14.243
+    }
+   ]
+  },
+  {
+   "t0": 15.234,
+   "dur": 2.261,
+   "text": "Up to ninety-nine percent purity.",
+   "words": [
+    {
+     "w": "Up",
+     "t": 15.314
+    },
+    {
+     "w": "to",
+     "t": 15.517
+    },
+    {
+     "w": "ninety-nine",
+     "t": 15.72
+    },
+    {
+     "w": "percent",
+     "t": 16.446
+    },
+    {
+     "w": "purity.",
+     "t": 16.94
+    }
+   ]
+  },
+  {
+   "t0": 17.815,
+   "dur": 2.432,
+   "text": "Wholesale orders, shipped worldwide.",
+   "words": [
+    {
+     "w": "Wholesale",
+     "t": 17.895
+    },
+    {
+     "w": "orders,",
+     "t": 18.529
+    },
+    {
+     "w": "shipped",
+     "t": 18.981
+    },
+    {
+     "w": "worldwide.",
+     "t": 19.494
+    }
+   ]
+  },
+  {
+   "t0": 20.567,
+   "dur": 3.669,
+   "text": "We're open twenty-four seven. Message us on WhatsApp.",
+   "words": [
+    {
+     "w": "We're",
+     "t": 20.647
+    },
+    {
+     "w": "open",
+     "t": 21.05
+    },
+    {
+     "w": "twenty-four",
+     "t": 21.391
+    },
+    {
+     "w": "seven.",
+     "t": 22.165
+    },
+    {
+     "w": "Message",
+     "t": 22.568
+    },
+    {
+     "w": "us",
+     "t": 23.094
+    },
+    {
+     "w": "on",
+     "t": 23.311
+    },
+    {
+     "w": "WhatsApp.",
+     "t": 23.528
+    }
+   ]
+  },
+  {
+   "t0": 24.557,
+   "dur": 2.923,
+   "text": "Peptide Lab. For research use only.",
+   "words": [
+    {
+     "w": "Peptide",
+     "t": 24.637
+    },
+    {
+     "w": "Lab.",
+     "t": 25.262
+    },
+    {
+     "w": "For",
+     "t": 25.593
+    },
+    {
+     "w": "research",
+     "t": 25.924
+    },
+    {
+     "w": "use",
+     "t": 26.623
+    },
+    {
+     "w": "only.",
+     "t": 26.955
+    }
+   ]
+  }
+ ]
+}
