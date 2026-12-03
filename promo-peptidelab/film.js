@@ -70,9 +70,9 @@ function sIntro(ctx, u, IMG) {
 function sKits(ctx, u, IMG) {
   bg(ctx, u, 0.7);
   const k = springU(u, -0.4, SPRING.gentle);
-  const w = P ? W - 80 : W * 0.86, h = P ? H * 0.42 : H * 0.48, x = (W - w) / 2, y = P ? H * 0.34 : H * 0.36;
+  const w = P ? W - 80 : W * 0.86, h = P ? H * 0.5 : H * 0.6, x = (W - w) / 2, y = P ? H * 0.3 : H * 0.3;
   ctx.save(); ctx.translate(0, (1 - k) * H * 0.5);
-  photo(ctx, IMG.kits, x, y, w, h, { zoom: 1.0 * 1.12 ** prog(u, 0, 6), fx: lerp(0.15, 0.85, prog(u, 0, 6)), fy: 0.4 });
+  photo(ctx, IMG.wall, x, y, w, h, { zoom: 1.0 * 1.15 ** prog(u, 0, 6), fx: lerp(0.2, 0.8, prog(u, 0, 6)), fy: 0.45 });
   ctx.restore();
   rows(ctx, [['FACTORY-DIRECT', C.white], ['RESEARCH PEPTIDES', C.blueHi]], W / 2, P ? S.y + 140 : 150, P ? 110 : 88, P ? 112 : 92,
     (i) => springU(u, 0.2 + i * 0.4, SPRING.snappy), 'center', 4);
@@ -82,11 +82,31 @@ function sGrid(ctx, u, IMG) {
   const k = springU(u, -0.4, SPRING.gentle);
   const s = P ? W - 120 : H * 0.6, x = (W - s) / 2, y = P ? H * 0.3 : H * 0.27;
   ctx.save(); ctx.translate(W / 2, y + s / 2); ctx.rotate((1 - k) * 0.2); ctx.scale(lerp(0.6, 1, k), lerp(0.6, 1, k)); ctx.translate(-W / 2, -(y + s / 2));
-  photo(ctx, IMG.grid, x, y, s, s, { zoom: 1.0 * 1.25 ** prog(u, 0, 6), fx: 0.55, fy: 0.45 });
+  photo(ctx, IMG.wall, x, y, s, s, { zoom: 1.6 * 1.15 ** prog(u, 0, 6), fx: 0.45, fy: 0.78 });
   ctx.restore();
   rows(ctx, [['WHOLESALE', C.white], ['KITS', C.blueHi]], W / 2, P ? S.y + 140 : 150, P ? 130 : 96, P ? 130 : 96,
     (i) => springU(u, 0.1 + i * 0.35, SPRING.snappy), 'center', 6);
   chip(ctx, '10 VIALS PER BOX', W / 2, P ? y + s + 110 : H * 0.955, P ? 46 : 36, { fill: C.blue, ink: '#fff', k: springU(u, 1.4, SPRING.bouncy) });
+}
+function sColors(ctx, u, IMG) {         // the colour-coded kits, tall photo panning up
+  bg(ctx, u, 0.7);
+  const k = springU(u, -0.4, SPRING.gentle);
+  const w = P ? W - 80 : W * 0.48, h = P ? H * 0.56 : H * 0.8, x = P ? (W - w) / 2 : W - w - 72, y = P ? H * 0.28 : H * 0.1;
+  ctx.save(); ctx.translate(0, (1 - k) * H * 0.5);
+  photo(ctx, IMG.colors, x, y, w, h, { zoom: 1.08, fx: 0.5, fy: lerp(0.0, 1.0, E.inOutSine(prog(u, 0, 6))) });
+  ctx.restore();
+  if (P) rows(ctx, [['COLOUR-CODED', C.white], ['CAPS', C.blueHi]], W / 2, S.y + 140, 120, 120, (i) => springU(u, 0.2 + i * 0.35, SPRING.snappy), 'center', 6);
+  else { rows(ctx, [['COLOUR-', C.white], ['CODED', C.white], ['CAPS', C.blueHi]], 80, H * 0.42, 96, 100, (i) => springU(u, 0.2 + i * 0.3, SPRING.snappy), 'left', 4); }
+}
+function sRT(ctx, u, IMG) {             // hand-held close-up of a labelled box
+  bg(ctx, u, 0.8);
+  const k = springU(u, -0.4, SPRING.gentle);
+  const w = P ? W - 60 : W * 0.86, h = P ? H * 0.48 : H * 0.62, x = (W - w) / 2, y = P ? H * 0.32 : H * 0.28;
+  ctx.save(); ctx.translate(0, (1 - k) * H * 0.4);
+  photo(ctx, IMG.rt20, x, y, w, h, { zoom: 1.0 * 1.15 ** prog(u, 0, 6), fx: 0.55, fy: 0.45 });
+  ctx.restore();
+  rows(ctx, [['LABELLED', C.white], ['& BATCH-PACKED', C.blueHi]], W / 2, P ? S.y + 140 : 120, P ? 110 : 80, P ? 112 : 84, (i) => springU(u, 0.2 + i * 0.35, SPRING.snappy), 'center', 4);
+  chip(ctx, 'FOR RESEARCH USE ONLY', W / 2, P ? y + h + 100 : H * 0.955, P ? 40 : 30, { stroke: C.blueHi, ink: C.blueHi, k: springU(u, 1.3, SPRING.bouncy) });
 }
 function sPurity(ctx, u) {
   bg(ctx, u, 1.2);
@@ -126,9 +146,11 @@ function sEnd(ctx, u, IMG) {
 const SCENES = [
   [0, sIntro, [[-0.3, 'logo', 'impact'], [1.0, 'r1', 'tick'], [1.35, 'r2', 'tick']]],
   [6, sKits, [[0.2, 'r1', 'thud'], [0.6, 'r2', 'tick']]],
-  [12, sGrid, [[0.1, 'r1', 'thud'], [0.45, 'r2', 'tick'], [1.4, 'chip', 'pop', { pitch: 'A5' }]]],
-  [18, sPurity, [[-0.3, '99', 'impact'], [0.4, 'purity', 'tick'], [1.2, '24/7', 'pop', { pitch: 'C6' }], [1.8, 'ww', 'pop', { pitch: 'E6' }]]],
-  [24, sEnd, [[-0.3, 'logo', 'impact'], [0.6, 'msg', 'tick'], [1.1, 'phone', 'bell', { pitch: 'A5' }]]],
+  [12, sColors, [[0.2, 'r1', 'thud'], [0.55, 'r2', 'tick']]],
+  [18, sGrid, [[0.1, 'r1', 'thud'], [0.45, 'r2', 'tick'], [1.4, 'chip', 'pop', { pitch: 'A5' }]]],
+  [24, sRT, [[0.2, 'r1', 'thud'], [0.55, 'r2', 'tick'], [1.3, 'ruo', 'pop', { pitch: 'C6' }]]],
+  [30, sPurity, [[-0.3, '99', 'impact'], [0.4, 'purity', 'tick'], [1.2, '24/7', 'pop', { pitch: 'C6' }], [1.8, 'ww', 'pop', { pitch: 'E6' }]]],
+  [36, sEnd, [[-0.3, 'logo', 'impact'], [0.6, 'msg', 'tick'], [1.1, 'phone', 'bell', { pitch: 'A5' }]]],
 ];
 const DIRS = [[1, 0], [0, 1], [-1, 0]];
 const WHIPS = {};
@@ -142,7 +164,7 @@ const drawScene = (i, ctx, u, IMG) => SCENES[i][1](ctx, u - SCENES[i][0], IMG);
 
 M.film({
   fonts: [font(100, 700, D), font(40, 500, UI), font(40, 700, UI)],
-  images: { logo: 'assets/logo.png', kits: 'assets/kits.png', grid: 'assets/grid.png' },
+  images: { logo: 'assets/logo.png', wall: 'assets/wall.png', grid: 'assets/grid.png', colors: 'assets/colors.png', rt20: 'assets/rt20.png' },
   hits: HITS,
   draw(ctx, u, t, IMG) {
     for (const [b, [dx, dy]] of Object.entries(WHIPS).map(([b, v]) => [Number(b), v])) {
