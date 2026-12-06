@@ -1520,12 +1520,16 @@ ${faqs || '-'}`;
   // ---------- Prijzen ophalen: persoonlijke code, alleen te zien voor de winnaar ----------
   // De winnaar tikt op een knop (t.me/bot?start=prijs_…), de bot checkt in de privéchat of het echt de winnaar is en geeft de code.
   // Jij ziet alle codes met /winnaars en zet ze op gebruikt met /gebruikt CODE.
+  // Een prijs is maar een paar dagen geldig (standaard 3), zodat winnaars snel bestellen. Een dag van tevoren een herinnering.
+  const prizeDays = () => Math.min(60, Math.max(1, +(st().prize?.days) || 3));
+  const expired = p => !p.used && p.until && Date.now() > p.until;
+  const untilTxt = p => p.until ? new Date(p.until).toLocaleString('nl-NL', { timeZone: 'Europe/Amsterdam', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
   const giftText = () => (st().prize?.text || 'gratis BAC-water (10 ml) bij je volgende bestelling').trim();
   function newPrize(user, reason, what) {
     D.prizes ||= [];
     let code;
     do { code = 'GHOST-' + require('crypto').randomBytes(3).toString('hex').toUpperCase(); } while (D.prizes.some(p => p.code === code));
-    const p = { code, user: user.id, name: user.first_name || user.username || 'Lid', username: user.username || '', reason, what: what || giftText(), t: Date.now(), claimed: false, used: false };
+    const p = { code, user: user.id, name: user.first_name || user.username || 'Lid', username: user.username || '', reason, what: what || giftText(), t: Date.now(), until: Date.now() + prizeDays() * 864e5, claimed: false, used: false };
     D.prizes.unshift(p); D.prizes = D.prizes.slice(0, 500); save();
     return p;
   }
@@ -1535,23 +1539,24 @@ ${faqs || '-'}`;
     const s = st();
     if (!s.adminId) return;
     await tg('sendMessage', { chat_id: s.adminId, parse_mode: 'HTML', disable_web_page_preview: true,
-      text: `🎁 <b>Prijs gewonnen</b> · ${esc(p.reason)}\n\n👤 <a href="tg://user?id=${p.user}">${esc(p.name)}</a>${p.username ? ' (@' + esc(p.username) + ')' : ''}\n🏷️ Code: <code>${esc(p.code)}</code>\n🎁 ${esc(p.what)}\n\n<i>De winnaar zet deze code in het opmerkingenveld bij de bestelling. Gebruikt? Stuur /gebruikt ${esc(p.code)}. Alle codes: /winnaars</i>` }).catch(() => {});
+      text: `🎁 <b>Prijs gewonnen</b> · ${esc(p.reason)}\n\n👤 <a href="tg://user?id=${p.user}">${esc(p.name)}</a>${p.username ? ' (@' + esc(p.username) + ')' : ''}\n🏷️ Code: <code>${esc(p.code)}</code>\n🎁 ${esc(p.what)}\n⏳ Geldig t/m ${esc(untilTxt(p))}\n\n<i>De winnaar zet deze code in het opmerkingenveld bij de bestelling. Gebruikt? Stuur /gebruikt ${esc(p.code)}. Alle codes: /winnaars</i>` }).catch(() => {});
   }
   function claimText(from, code) {
     const p = (D.prizes || []).find(x => x.code === code);
     if (!p) return '🤔 Deze prijs ken ik niet.';
     if (p.user !== from.id) return '🙂 Deze prijs is voor iemand anders. Doe mee met de volgende quiz of het volgende deurtje!';
     if (p.used) return `✅ Je prijs (<code>${esc(p.code)}</code>) is al gebruikt. Bedankt!`;
+    if (expired(p)) return `⌛ Helaas, deze prijs was geldig t/m ${esc(untilTxt(p))} en is verlopen. Doe mee met het volgende deurtje of de volgende quiz!`;
     p.claimed = true; save();
     const shop = st().shop;
-    return `🎉 <b>Gefeliciteerd, ${esc(p.name)}!</b>\n\nJe hebt gewonnen: <b>${esc(p.what)}</b>\n\n🏷️ Jouw code: <code>${esc(p.code)}</code>\n\n👉 Bestel op ${esc(shop)} en zet deze code in het <b>opmerkingenveld</b> bij je bestelling. Wij doen het er dan bij.\n\n<i>De code is persoonlijk en werkt één keer.</i>`;
+    return `🎉 <b>Gefeliciteerd, ${esc(p.name)}!</b>\n\nJe hebt gewonnen: <b>${esc(p.what)}</b>\n\n🏷️ Jouw code: <code>${esc(p.code)}</code>\n⏳ Geldig t/m <b>${esc(untilTxt(p))}</b>\n\n👉 Bestel op ${esc(shop)} en zet deze code in het <b>opmerkingenveld</b> bij je bestelling. Wij doen het er dan bij.\n\n<i>De code is persoonlijk en werkt één keer. Ik stuur je een dag van tevoren nog een herinnering.</i>`;
   }
   function winnersText() {
     const list = (D.prizes || []).slice(0, 30);
     if (!list.length) return '🎁 Nog geen prijzen uitgedeeld.';
-    const open = list.filter(p => !p.used).length;
-    return `🎁 <b>Uitgedeelde prijzen</b> (${open} nog niet gebruikt)\n\n` + list.map(p => `${p.used ? '✅' : p.claimed ? '📬' : '⏳'} <code>${esc(p.code)}</code> · <a href="tg://user?id=${p.user}">${esc(p.name)}</a>${p.username ? ' @' + esc(p.username) : ''} · ${esc(p.reason)} · ${new Date(p.t).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })}`).join('\n') +
-      `\n\n⏳ nog niet opgehaald · 📬 opgehaald · ✅ gebruikt\nGebruikt? Stuur /gebruikt CODE`;
+    const open = list.filter(p => !p.used && !expired(p)).length;
+    return `🎁 <b>Uitgedeelde prijzen</b> (${open} nog niet gebruikt)\n\n` + list.map(p => `${p.used ? '✅' : expired(p) ? '⌛' : p.claimed ? '📬' : '⏳'} <code>${esc(p.code)}</code> · <a href="tg://user?id=${p.user}">${esc(p.name)}</a>${p.username ? ' @' + esc(p.username) : ''} · ${esc(p.reason)} · ${new Date(p.t).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })}`).join('\n') +
+      `\n\n⏳ nog niet opgehaald · 📬 opgehaald · ✅ gebruikt · ⌛ verlopen\nGebruikt? Stuur /gebruikt CODE (dan krijgt de winnaar ook geen herinnering meer)`;
   }
 
   // ---------- 🎄 Adventskalender (1 t/m 24 december) ----------
@@ -1591,7 +1596,7 @@ ${faqs || '-'}`;
     const q = ADVENT[(n - 1) % ADVENT.length];
     const ad = st().advent || {};
     const winners = new Set((D.prizes || []).filter(p => p.reason.startsWith('Adventskalender')).map(p => p.user));
-    const html = `🎄 <b>Adventskalender · deurtje ${n}</b>\n\n❓ ${esc(q.q)}\n\n🎁 Wie als eerste het goede antwoord <b>hier in de groep</b> zet, wint <b>${esc(giftText())}</b>!\n<i>Iedereen kan één keer winnen${winners.size ? ` (${winners.size} winnaar${winners.size > 1 ? 's' : ''} tot nu toe)` : ''}. Morgen weer een deurtje.</i>`;
+    const html = `🎄 <b>Adventskalender · deurtje ${n}</b>\n\n❓ ${esc(q.q)}\n\n🎁 Wie als eerste het goede antwoord <b>hier in de groep</b> zet, wint <b>${esc(giftText())}</b> (${prizeDays()} dagen geldig)!\n<i>Iedereen kan één keer winnen${winners.size ? ` (${winners.size} winnaar${winners.size > 1 ? 's' : ''} tot nu toe)` : ''}. Morgen weer een deurtje.</i>`;
     const img = await png({ card: { kind: 'invite', data: { title: `Deurtje ${n}`, subtitle: 'Adventskalender', from: 'Win', price: 'BAC-water', footer: groupLink() || '' } } });
     D.advent ||= {};
     for (const c of getSettings().telegram.chats || []) {
@@ -1672,11 +1677,11 @@ ${faqs || '-'}`;
   function cmdWelcomeGift(from) {
     if (!welcomeGiftOn()) return '🎁 Er is op dit moment geen welkomstcadeau.';
     const had = (D.prizes || []).find(p => p.user === from.id && p.reason === 'Welkomstcadeau');
-    if (had) return `🎁 Je hebt je welkomstcadeau al: <code>${esc(had.code)}</code> (${esc(had.what)})${had.used ? ' en het is al gebruikt. ✅' : '.\nZet de code in het opmerkingenveld bij je bestelling.'}`;
+    if (had) return `🎁 Je hebt je welkomstcadeau al: <code>${esc(had.code)}</code> (${esc(had.what)})${had.used ? ' en het is al gebruikt. ✅' : expired(had) ? `, maar het was geldig t/m ${esc(untilTxt(had))} en is verlopen. ⌛` : `.\n⏳ Geldig t/m ${esc(untilTxt(had))}. Zet de code in het opmerkingenveld bij je bestelling.`}`;
     const p = newPrize(from, 'Welkomstcadeau', welcomeGiftText());
     p.claimed = true; save();
     tellAdminPrize(p);
-    return `🎁 <b>Welkom, ${esc(p.name)}!</b>\n\nJouw welkomstcadeau: <b>${esc(p.what)}</b>\n\n🏷️ Jouw code: <code>${esc(p.code)}</code>\n\n👉 Bestel op ${esc(st().shop)} en zet de code in het <b>opmerkingenveld</b> bij je bestelling.\n\n<i>De code is persoonlijk en werkt één keer. Alles wat ik kan: /help</i>`;
+    return `🎁 <b>Welkom, ${esc(p.name)}!</b>\n\nJouw welkomstcadeau: <b>${esc(p.what)}</b>\n\n🏷️ Jouw code: <code>${esc(p.code)}</code>\n⏳ Geldig t/m <b>${esc(untilTxt(p))}</b>\n\n👉 Bestel op ${esc(st().shop)} en zet de code in het <b>opmerkingenveld</b> bij je bestelling.\n\n<i>De code is persoonlijk en werkt één keer. Alles wat ik kan: /help</i>`;
   }
   const welcomeMarkup = () => welcomeGiftOn() && botStartLink('welkom') ? { inline_keyboard: [[{ text: '🎁 Haal je welkomstcadeau op', url: botStartLink('welkom') }]] } : null;
 
@@ -1811,6 +1816,13 @@ ${faqs || '-'}`;
     // Mijlpalen ook los van nieuwe leden controleren (één keer per uur)
     if (Date.now() - (D.msCheck || 0) > 3600e3) { D.msCheck = Date.now(); save(); await checkMilestone(); }
     await checkFlash();
+    // Herinnering: een dag voordat een (opgehaalde, nog niet gebruikte) prijs verloopt
+    for (const p of D.prizes || []) {
+      if (p.used || p.reminded || !p.claimed || !p.until || p.until < Date.now() || p.until - Date.now() > 24 * 3600e3) continue;
+      p.reminded = true; save();
+      await tg('sendMessage', { chat_id: p.user, parse_mode: 'HTML', disable_web_page_preview: true,
+        text: `⏰ <b>Niet vergeten, ${esc(p.name)}!</b>\n\nJe ${esc(p.what)} verloopt <b>${esc(untilTxt(p))}</b>.\n\n🏷️ Jouw code: <code>${esc(p.code)}</code>\n👉 Bestel op ${esc(st().shop)} en zet de code in het opmerkingenveld.` }).catch(() => {});
+    }
     // Nieuwe lage prijzen
     if ((s.launch || {}).enabled !== false && Date.now() - (D.launchCheck || 0) > 10 * 60e3) {
       D.launchCheck = Date.now();

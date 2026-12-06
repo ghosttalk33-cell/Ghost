@@ -451,6 +451,7 @@
 
       <h4>🎁 Prijzen en acties</h4>
       <div class="field">Prijs voor winnaars (adventskalender, mijlpalen)<input type="text" id="bPrize" maxlength="200" placeholder="gratis BAC-water (10 ml) bij je volgende bestelling"></div>
+      <div class="field" style="max-width:260px">Prijzen zijn geldig (dagen)<input type="number" id="bPrizeDays" min="1" max="60" placeholder="3"></div>
       <label class="check"><input type="checkbox" id="bAdvent"> <span>🎄 Adventskalender (1 t/m 24 december): elke dag om <input type="time" id="bAdventTime" style="width:110px;padding:4px 6px;display:inline-block"> een vraag in de groep, wie het eerst goed antwoordt wint de prijs (iedereen één keer)</span></label>
       <label class="check"><input type="checkbox" id="bMilestone"> <span>🎉 Feestbericht bij 500, 750, 1000 … leden; het lid dat de mijlpaal haalt wint de prijs</span></label>
       <label class="check"><input type="checkbox" id="bWGift"> <span>🎁 Welkomstcadeau: een knop in het welkomstbericht, nieuwe leden krijgen privé een persoonlijke code</span></label>
@@ -931,7 +932,7 @@ function botBody() {
     quiz: { enabled: $('bQuiz').checked, days: [...document.querySelectorAll('#bQuizDays input:checked')].map(x => +x.value), time: $('bQuizTime').value },
     compete: { enabled: $('bComp').checked, time: $('bCompTime').value, minPct: $('bCompPct').value, discount: $('bCompDisc').value, until: $('bCompUntil').value },
     wishes: { enabled: $('bWish').checked, day: $('bWishDay').value, time: $('bWishTime').value },
-    prize: { text: $('bPrize').value }, advent: { enabled: $('bAdvent').checked, time: $('bAdventTime').value }, milestone: { enabled: $('bMilestone').checked },
+    prize: { text: $('bPrize').value, days: $('bPrizeDays').value }, advent: { enabled: $('bAdvent').checked, time: $('bAdventTime').value }, milestone: { enabled: $('bMilestone').checked },
     welcomeGift: { enabled: $('bWGift').checked, text: $('bWGiftText').value }, launch: { enabled: $('bLaunch').checked },
     weekstart: { enabled: $('bWeekstart').checked, day: $('bWeekDay').value, time: $('bWeekTime').value },
     faq: { enabled: $('bFaq').checked, items: [...document.querySelectorAll('#bFaqList .faqrow')].map(r => ({ keys: r.querySelector('input').value, answer: r.querySelector('textarea').value })) },
@@ -965,7 +966,7 @@ async function refreshBot() {
     document.querySelectorAll('#bQuizDays input').forEach(x => x.checked = (st.quiz?.days || [3, 0]).includes(+x.value));
     $('bComp').checked = st.compete?.enabled; $('bCompTime').value = st.compete?.time || '10:00'; $('bCompPct').value = st.compete?.minPct ?? 5; $('bCompDisc').value = st.compete?.discount || ''; $('bCompUntil').value = st.compete?.until || '';
     $('bWish').checked = st.wishes?.enabled; $('bWishDay').value = String(st.wishes?.day ?? 1); $('bWishTime').value = st.wishes?.time || '10:00';
-    $('bPrize').value = st.prize?.text || ''; $('bAdvent').checked = st.advent?.enabled !== false; $('bAdventTime').value = st.advent?.time || '12:00'; $('bMilestone').checked = st.milestone?.enabled !== false;
+    $('bPrize').value = st.prize?.text || ''; $('bPrizeDays').value = st.prize?.days || 3; $('bAdvent').checked = st.advent?.enabled !== false; $('bAdventTime').value = st.advent?.time || '12:00'; $('bMilestone').checked = st.milestone?.enabled !== false;
     $('bWGift').checked = st.welcomeGift?.enabled !== false; $('bWGiftText').value = st.welcomeGift?.text || ''; $('bLaunch').checked = st.launch?.enabled !== false;
     $('bWeekstart').checked = st.weekstart?.enabled !== false; $('bWeekDay').value = String(st.weekstart?.day ?? 1); $('bWeekTime').value = st.weekstart?.time || '09:15';
     $('bFaq').checked = st.faq?.enabled; renderFaq(st.faq?.items || []); $('bSum').checked = st.summary?.enabled; $('bSumTime').value = st.summary?.time || '21:00';

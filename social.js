@@ -52,7 +52,7 @@ module.exports = function createSocial({ dir }) {
       compete: { enabled: true, time: '10:00', minPct: 5, discount: 0, until: '', ignore: [] },
       wishes: { enabled: true, day: 1, time: '10:00' },
       // Prijzen, adventskalender, mijlpalen (500 leden …), welkomstcadeau, "Nieuwe lage prijzen", weekstart voor jou
-      prize: { text: 'gratis BAC-water (10 ml) bij je volgende bestelling' },
+      prize: { text: 'gratis BAC-water (10 ml) bij je volgende bestelling', days: 3 },
       advent: { enabled: true, time: '12:00' }, milestone: { enabled: true },
       welcomeGift: { enabled: true, text: 'gratis BAC-water (10 ml) bij je eerste bestelling' },
       launch: { enabled: true }, weekstart: { enabled: true, day: 1, time: '09:15' },
@@ -579,6 +579,7 @@ module.exports = function createSocial({ dir }) {
           if (a.quiz) { o.quiz.enabled = !!a.quiz.enabled; if (Array.isArray(a.quiz.days)) o.quiz.days = [...new Set(a.quiz.days.map(wd))]; if (tm(a.quiz.time)) o.quiz.time = a.quiz.time; }
           if (a.compete) { o.compete.enabled = !!a.compete.enabled; if (tm(a.compete.time)) o.compete.time = a.compete.time; if ('minPct' in a.compete) o.compete.minPct = Math.min(50, Math.max(0, +a.compete.minPct || 0)); if ('discount' in a.compete) o.compete.discount = Math.min(80, Math.max(0, Math.round(+a.compete.discount) || 0)); if ('until' in a.compete) o.compete.until = /^\d{4}-\d{2}-\d{2}$/.test(a.compete.until) ? a.compete.until : ''; }
           if (a.prize && typeof a.prize.text === 'string' && a.prize.text.trim()) o.prize.text = a.prize.text.trim().slice(0, 200);
+          if (a.prize && 'days' in a.prize) o.prize.days = Math.min(60, Math.max(1, Math.round(+a.prize.days) || 3));
           if (a.advent) { o.advent.enabled = !!a.advent.enabled; if (tm(a.advent.time)) o.advent.time = a.advent.time; }
           if (a.milestone) o.milestone.enabled = !!a.milestone.enabled;
           if (a.welcomeGift) { o.welcomeGift.enabled = !!a.welcomeGift.enabled; if (typeof a.welcomeGift.text === 'string' && a.welcomeGift.text.trim()) o.welcomeGift.text = a.welcomeGift.text.trim().slice(0, 200); }
