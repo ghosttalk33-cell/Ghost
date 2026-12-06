@@ -1581,11 +1581,12 @@ ${faqs || '-'}`;
       case 'vraag': case 'ask':
         if ((s.ai || {}).enabled && (s.ai || {}).key) return aiChat(m, arg.trim());
         reply = 'De AI-chat staat nog niet aan.'; break;
-      case 'concurrentie':
-        if (priv && s.adminId && from.id === s.adminId) reply = competeText(true);
-        break;
-      case 'mijnkorting':
-        if (priv && s.adminId && from.id === s.adminId) {
+      case 'concurrentie': case 'mijnkorting':
+        // Alleen voor de beheerder, privé. Anders uitleggen waarom er niets gebeurt (in plaats van stil blijven).
+        if (!priv) break;
+        if (!s.adminId || from.id !== s.adminId) { reply = '🔒 Dit commando is alleen voor de beheerder. Koppel jezelf eerst: stuur <code>/koppel CODE</code> (de code staat in Ghost Poster bij 🔗 Koppelen → 🤖 Bot).'; break; }
+        if (cmd === 'concurrentie') { reply = competeText(true); break; }
+        {
           // /mijnkorting 15 · /mijnkorting 15 31-12 (t/m 31 december) · /mijnkorting 0 (uit)
           const mm = /^\s*(\d{1,2})\s*%?\s*(?:t\/m\s*)?(?:(\d{1,2})[-\/.](\d{1,2})(?:[-\/.](\d{2,4}))?)?\s*$/.exec(arg || '');
           if (!mm) { reply = '🏷️ Gebruik: <code>/mijnkorting 15</code> (15% op alles), <code>/mijnkorting 15 31-12</code> (t/m 31 december) of <code>/mijnkorting 0</code> (uit).'; break; }
