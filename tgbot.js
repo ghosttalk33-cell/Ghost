@@ -1802,6 +1802,7 @@ ${faqs || '-'}`;
     if (s.quiz?.enabled) weekly.push(`${(s.quiz.days || []).map(d => days[d]).join(' en ')} ${s.quiz.time || '20:00'}: quiz`);
     if ((s.weekly || {}).enabled !== false) weekly.push(`${days[s.weekly?.day ?? 0]} ${s.weekly?.time || '10:00'}: AI-weekoverzicht`);
     if ((s.invite || {}).enabled !== false) weekly.push(`zondag ${s.invite?.time || '18:00'}: tussenstand uitnodigingswedstrijd`);
+    daily.sort((a, b) => a.padStart(5, '0').localeCompare(b.padStart(5, '0'))); // op tijd
     return `🗓️ <b>Planning van deze week</b>\n📅 Elke dag: ${esc(daily.join(' · ') || '–')}\n` + weekly.map(w => `• ${esc(w)}`).join('\n') + `\n\n<i>Aanpassen: Poster → 🔗 Koppelen → 🤖 Bot. Een flash deal plaatsen: /flash bpc 20% 3u</i>`;
   }
   const weekText = () => `☀️ <b>Goedemorgen! Je week bij ${esc(st().shop)}</b>\n\n${rankText()}\n\n${planText()}` + ((D.prizes || []).some(p => !p.used) ? `\n\n🎁 ${(D.prizes || []).filter(p => !p.used).length} prijs/prijzen nog niet gebruikt: /winnaars` : '');
