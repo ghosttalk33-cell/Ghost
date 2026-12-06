@@ -449,6 +449,22 @@
         <div class="field grow">Tijd<input type="time" id="bWishTime"></div>
       </div>
 
+      <h4>🎁 Prijzen en acties</h4>
+      <div class="field">Prijs voor winnaars (adventskalender, mijlpalen)<input type="text" id="bPrize" maxlength="200" placeholder="gratis BAC-water (10 ml) bij je volgende bestelling"></div>
+      <label class="check"><input type="checkbox" id="bAdvent"> <span>🎄 Adventskalender (1 t/m 24 december): elke dag om <input type="time" id="bAdventTime" style="width:110px;padding:4px 6px;display:inline-block"> een vraag in de groep, wie het eerst goed antwoordt wint de prijs (iedereen één keer)</span></label>
+      <label class="check"><input type="checkbox" id="bMilestone"> <span>🎉 Feestbericht bij 500, 750, 1000 … leden; het lid dat de mijlpaal haalt wint de prijs</span></label>
+      <label class="check"><input type="checkbox" id="bWGift"> <span>🎁 Welkomstcadeau: een knop in het welkomstbericht, nieuwe leden krijgen privé een persoonlijke code</span></label>
+      <div class="field">Welkomstcadeau<input type="text" id="bWGiftText" maxlength="200" placeholder="gratis BAC-water (10 ml) bij je eerste bestelling"></div>
+      <label class="check"><input type="checkbox" id="bLaunch"> <span>📣 Verlaag je 4 of meer prijzen tegelijk? Eén bericht "Nieuwe lage prijzen" in de groep (in plaats van losse prijsdalingen)</span></label>
+      <small class="muted">Winnaars krijgen een persoonlijke code (GHOST-…) die ze bij hun bestelling in het opmerkingenveld zetten. Jij krijgt elke code privé. Stuur de bot privé <b>/winnaars</b> voor de lijst en <b>/gebruikt CODE</b> als een code gebruikt is. Een flash deal: <b>/flash bpc 20% 3u</b>.</small>
+
+      <h4>🗓️ Weekstart (alleen voor jou)</h4>
+      <label class="check"><input type="checkbox" id="bWeekstart"> <span>Elke week een bericht: in welke producten je in de top 3 staat (en welke prijs je anders nodig hebt), plus de planning van de week</span></label>
+      <div class="row">
+        <div class="field grow">Dag<select id="bWeekDay"><option value="1">maandag</option><option value="2">dinsdag</option><option value="3">woensdag</option><option value="4">donderdag</option><option value="5">vrijdag</option><option value="6">zaterdag</option><option value="0">zondag</option></select></div>
+        <div class="field grow">Tijd<input type="time" id="bWeekTime"></div>
+      </div>
+
       <h4>📊 Overzicht voor jou</h4>
       <label class="check"><input type="checkbox" id="bSum"> <span>Elke dag om <input type="time" id="bSumTime" style="width:110px;padding:4px 6px;display:inline-block"> een privébericht met nieuwe leden, vragen, alarmen en verwijderde spam</span></label>
       <div id="bAdmin" class="status"></div>
@@ -915,6 +931,9 @@ function botBody() {
     quiz: { enabled: $('bQuiz').checked, days: [...document.querySelectorAll('#bQuizDays input:checked')].map(x => +x.value), time: $('bQuizTime').value },
     compete: { enabled: $('bComp').checked, time: $('bCompTime').value, minPct: $('bCompPct').value, discount: $('bCompDisc').value, until: $('bCompUntil').value },
     wishes: { enabled: $('bWish').checked, day: $('bWishDay').value, time: $('bWishTime').value },
+    prize: { text: $('bPrize').value }, advent: { enabled: $('bAdvent').checked, time: $('bAdventTime').value }, milestone: { enabled: $('bMilestone').checked },
+    welcomeGift: { enabled: $('bWGift').checked, text: $('bWGiftText').value }, launch: { enabled: $('bLaunch').checked },
+    weekstart: { enabled: $('bWeekstart').checked, day: $('bWeekDay').value, time: $('bWeekTime').value },
     faq: { enabled: $('bFaq').checked, items: [...document.querySelectorAll('#bFaqList .faqrow')].map(r => ({ keys: r.querySelector('input').value, answer: r.querySelector('textarea').value })) },
     xdrafts: { enabled: $('bX').checked, news: $('bXNews').value, tip: $('bXTip').value, deal: $('bXDeal').value, drops: $('bXDrops').checked, group: $('bXGroup').checked, video: $('bXVideo').checked },
   } };
@@ -946,6 +965,9 @@ async function refreshBot() {
     document.querySelectorAll('#bQuizDays input').forEach(x => x.checked = (st.quiz?.days || [3, 0]).includes(+x.value));
     $('bComp').checked = st.compete?.enabled; $('bCompTime').value = st.compete?.time || '10:00'; $('bCompPct').value = st.compete?.minPct ?? 5; $('bCompDisc').value = st.compete?.discount || ''; $('bCompUntil').value = st.compete?.until || '';
     $('bWish').checked = st.wishes?.enabled; $('bWishDay').value = String(st.wishes?.day ?? 1); $('bWishTime').value = st.wishes?.time || '10:00';
+    $('bPrize').value = st.prize?.text || ''; $('bAdvent').checked = st.advent?.enabled !== false; $('bAdventTime').value = st.advent?.time || '12:00'; $('bMilestone').checked = st.milestone?.enabled !== false;
+    $('bWGift').checked = st.welcomeGift?.enabled !== false; $('bWGiftText').value = st.welcomeGift?.text || ''; $('bLaunch').checked = st.launch?.enabled !== false;
+    $('bWeekstart').checked = st.weekstart?.enabled !== false; $('bWeekDay').value = String(st.weekstart?.day ?? 1); $('bWeekTime').value = st.weekstart?.time || '09:15';
     $('bFaq').checked = st.faq?.enabled; renderFaq(st.faq?.items || []); $('bSum').checked = st.summary?.enabled; $('bSumTime').value = st.summary?.time || '21:00';
   }
   try {

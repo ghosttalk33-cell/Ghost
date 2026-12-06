@@ -462,7 +462,8 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
   const adminHelp = () => '👮 <b>Beheerderscommando\'s</b>\n<i>Antwoord op een bericht van iemand en typ:</i>\n\n' +
     '/warn – waarschuwing geven (na ' + ((st().antispam || {}).maxWarn || 3) + ' keer gedempt)\n/unwarn – waarschuwingen wissen\n' +
     '/mute – dempen (24 uur), of bijv. <code>/mute 30m</code>, <code>/mute 2u</code>, <code>/mute 3d</code>\n/unmute – weer laten praten\n' +
-    '/kick – uit de groep halen (kan opnieuw lid worden)\n/ban – verbannen (kan niet terugkomen)\n/unban – verbanning opheffen\n/del – het bericht verwijderen';
+    '/kick – uit de groep halen (kan opnieuw lid worden)\n/ban – verbannen (kan niet terugkomen)\n/unban – verbanning opheffen\n/del – het bericht verwijderen' +
+    '\n\n<b>Privé met de bot:</b>\n⚡ /flash bpc 20% 3u – flash deal in de groep\n🎁 /winnaars – uitgedeelde prijzen · /gebruikt CODE\n🗓️ /week – top-3-check en planning\n🕵️ /concurrentie · /mijnkorting 15 · /negeer shop.nl';
   async function permsOf(chatId) {
     try { const c = await tg('getChat', { chat_id: chatId }); if (c.permissions) return c.permissions; } catch {}
     return { can_send_messages: true, can_send_audios: true, can_send_documents: true, can_send_photos: true, can_send_videos: true, can_send_video_notes: true, can_send_voice_notes: true, can_send_polls: true, can_send_other_messages: true, can_add_web_page_previews: true };
@@ -567,13 +568,15 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     // Alleen het laatste welkomstbericht laten staan, zodat de groep niet volloopt.
     const prev = D.welcomeMsg[chatId];
     if (prev) tg('deleteMessage', { chat_id: chatId, message_id: prev }).catch(() => {});
-    const m = await tg('sendMessage', { chat_id: chatId, text: welcomeText(users), parse_mode: 'HTML', disable_web_page_preview: true });
+    const wm = welcomeMarkup();
+    const m = await tg('sendMessage', { chat_id: chatId, text: welcomeText(users), parse_mode: 'HTML', disable_web_page_preview: true, ...(wm ? { reply_markup: wm } : {}) });
     D.welcomeMsg[chatId] = m.message_id; save();
   }
   async function onJoin(m) {
     const people = m.new_chat_members.filter(x => !x.is_bot);
     if (!people.length) return;
     for (const p of people) stat('joins');
+    await checkMilestone(m.chat.id, people).catch(() => {});
     const cap = st().captcha || {};
     if (!cap.enabled) return sendWelcome(m.chat.id, people);
     for (const p of people) {
@@ -742,6 +745,8 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const fresh = (changes || []).filter(c => c.shopId === shop.id && c.t > D.xDropSeen && c.old && c.new < c.old);
     if (changes && changes[0] && changes[0].t > D.xDropSeen) { D.xDropSeen = changes[0].t; save(); }
     const { list } = shopOffers();
+    // Veel producten tegelijk goedkoper (nieuwe prijslijst)? Dan één bericht "Nieuwe lage prijzen" (zie postLaunch), geen losse meldingen.
+    if (fresh.length >= 4 && (st().launch || {}).enabled !== false) return [];
     return fresh.slice(0, 3).map(c => {
       const pct = Math.round((1 - c.new / c.old) * 100), cu = c.currency || cur();
       const off = list.find(o => o.key === c.key) || list.find(o => o.url === c.url) || null;
@@ -1507,8 +1512,318 @@ ${faqs || '-'}`;
       (s.alarms?.enabled !== false ? `🔔 /alarm bpc 8 – bericht als de prijs zakt\n📦 /voorraad reta – bericht als het weer op voorraad is\n📋 /mijnalarmen · /alarmuit\n` : '') +
       ((s.ai || {}).enabled && (s.ai || {}).key ? `🤖 /vraag … – stel me een vraag in gewone taal (of noem @${esc(status.username || 'bot')})\n` : '') +
       ((s.invite || {}).enabled !== false ? `🎟️ /uitnodigen – jouw eigen link, nodig vrienden uit en win\n` : '') +
-      `🎁 /korting – kortingscode\n📜 /regels – groepsregels\n🏆 /top – ranglijst van de quiz\n\nPrijzen van ${esc(s.shop)}.\n👮 Beheerders: /adminhelp`;
+      (welcomeGiftOn() ? `🎁 /welkom – je welkomstcadeau (privé)\n` : '') + `🎁 /korting – kortingscode\n📜 /regels – groepsregels\n🏆 /top – ranglijst van de quiz\n\nPrijzen van ${esc(s.shop)}.\n👮 Beheerders: /adminhelp`;
   };
+
+  // ================= Extra's: prijzen (gratis BAC-water), adventskalender, mijlpalen, welkomstcadeau, flash deal, prijslancering, weekstart =================
+
+  // ---------- Prijzen ophalen: persoonlijke code, alleen te zien voor de winnaar ----------
+  // De winnaar tikt op een knop (t.me/bot?start=prijs_…), de bot checkt in de privéchat of het echt de winnaar is en geeft de code.
+  // Jij ziet alle codes met /winnaars en zet ze op gebruikt met /gebruikt CODE.
+  const giftText = () => (st().prize?.text || 'gratis BAC-water (10 ml) bij je volgende bestelling').trim();
+  function newPrize(user, reason, what) {
+    D.prizes ||= [];
+    let code;
+    do { code = 'GHOST-' + require('crypto').randomBytes(3).toString('hex').toUpperCase(); } while (D.prizes.some(p => p.code === code));
+    const p = { code, user: user.id, name: user.first_name || user.username || 'Lid', username: user.username || '', reason, what: what || giftText(), t: Date.now(), claimed: false, used: false };
+    D.prizes.unshift(p); D.prizes = D.prizes.slice(0, 500); save();
+    return p;
+  }
+  const claimLink = p => botStartLink('prijs_' + p.code);
+  const claimButton = p => claimLink(p) ? { inline_keyboard: [[{ text: '🎁 Haal je prijs op', url: claimLink(p) }]] } : null;
+  async function tellAdminPrize(p) {
+    const s = st();
+    if (!s.adminId) return;
+    await tg('sendMessage', { chat_id: s.adminId, parse_mode: 'HTML', disable_web_page_preview: true,
+      text: `🎁 <b>Prijs gewonnen</b> · ${esc(p.reason)}\n\n👤 <a href="tg://user?id=${p.user}">${esc(p.name)}</a>${p.username ? ' (@' + esc(p.username) + ')' : ''}\n🏷️ Code: <code>${esc(p.code)}</code>\n🎁 ${esc(p.what)}\n\n<i>De winnaar zet deze code in het opmerkingenveld bij de bestelling. Gebruikt? Stuur /gebruikt ${esc(p.code)}. Alle codes: /winnaars</i>` }).catch(() => {});
+  }
+  function claimText(from, code) {
+    const p = (D.prizes || []).find(x => x.code === code);
+    if (!p) return '🤔 Deze prijs ken ik niet.';
+    if (p.user !== from.id) return '🙂 Deze prijs is voor iemand anders. Doe mee met de volgende quiz of het volgende deurtje!';
+    if (p.used) return `✅ Je prijs (<code>${esc(p.code)}</code>) is al gebruikt. Bedankt!`;
+    p.claimed = true; save();
+    const shop = st().shop;
+    return `🎉 <b>Gefeliciteerd, ${esc(p.name)}!</b>\n\nJe hebt gewonnen: <b>${esc(p.what)}</b>\n\n🏷️ Jouw code: <code>${esc(p.code)}</code>\n\n👉 Bestel op ${esc(shop)} en zet deze code in het <b>opmerkingenveld</b> bij je bestelling. Wij doen het er dan bij.\n\n<i>De code is persoonlijk en werkt één keer.</i>`;
+  }
+  function winnersText() {
+    const list = (D.prizes || []).slice(0, 30);
+    if (!list.length) return '🎁 Nog geen prijzen uitgedeeld.';
+    const open = list.filter(p => !p.used).length;
+    return `🎁 <b>Uitgedeelde prijzen</b> (${open} nog niet gebruikt)\n\n` + list.map(p => `${p.used ? '✅' : p.claimed ? '📬' : '⏳'} <code>${esc(p.code)}</code> · <a href="tg://user?id=${p.user}">${esc(p.name)}</a>${p.username ? ' @' + esc(p.username) : ''} · ${esc(p.reason)} · ${new Date(p.t).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })}`).join('\n') +
+      `\n\n⏳ nog niet opgehaald · 📬 opgehaald · ✅ gebruikt\nGebruikt? Stuur /gebruikt CODE`;
+  }
+
+  // ---------- 🎄 Adventskalender (1 t/m 24 december) ----------
+  // Elke dag een deurtje: een vraag in de groep. Wie als eerste het goede antwoord stuurt, wint (iedereen maar één keer).
+  // Alleen weetjes over peptides en onderzoek: nooit iets over gebruik of dosering.
+  const ADVENT = [
+    { q: 'Uit hoeveel aminozuren bestaat BPC-157?', a: ['15', 'vijftien'], e: 'BPC-157 is een peptide van 15 aminozuren.' },
+    { q: 'Waar staan de letters BAC voor in BAC-water?', a: ['bacteriostatisch', 'bacteriostatic', 'bacteriostatische'], e: 'BAC staat voor bacteriostatisch: het water remt de groei van bacteriën.' },
+    { q: 'Welk metaal zit er in GHK-Cu?', a: ['koper', 'copper', 'cu'], e: 'Cu is het scheikundige symbool voor koper.' },
+    { q: 'Waar staat COA voor?', a: ['certificate of analysis', 'certificaat van analyse'], e: 'Een COA (Certificate of Analysis) is het labrapport dat laat zien hoe zuiver een product is.' },
+    { q: 'Van welk dier komt het gif waar het eerste GLP-1-middel (exenatide) van afgeleid is?', a: ['gila', 'gilamonster', 'gila monster'], e: 'Exenatide is afgeleid van een stof uit het speeksel van het gilamonster, een hagedis.' },
+    { q: 'Retatrutide werkt op drie receptoren: GLP-1, GIP en …?', a: ['glucagon'], e: 'Retatrutide is een "triple agonist": GLP-1, GIP en glucagon.' },
+    { q: 'TB-500 is een synthetisch stukje van welk eiwit?', a: ['thymosine', 'thymosin', 'tb4', 'tβ4', 'beta-4', 'beta 4'], e: 'TB-500 is een synthetisch fragment van thymosine bèta-4.' },
+    { q: 'Uit welk land komen Semax en Selank oorspronkelijk?', a: ['rusland', 'russia'], e: 'Semax en Selank zijn ontwikkeld in Rusland.' },
+    { q: 'MOTS-c wordt gecodeerd door het DNA van welk onderdeel van de cel?', a: ['mitochondri', 'mitochondrion', 'mitochondrium'], e: 'MOTS-c komt uit het DNA van de mitochondriën, de "energiecentrales" van de cel.' },
+    { q: 'Uit hoeveel aminozuren bestaat KPV?', a: ['3', 'drie'], e: 'KPV is een tripeptide: lysine, proline en valine.' },
+    { q: 'Cagrilintide lijkt op welk lichaamseigen hormoon?', a: ['amyline', 'amylin'], e: 'Cagrilintide is een analoog van amyline.' },
+    { q: 'ARA-290 is afgeleid van welk hormoon?', a: ['epo', 'erytropo', 'erythropo'], e: 'ARA-290 is afgeleid van EPO (erytropoëtine).' },
+    { q: 'Tirzepatide werkt op GLP-1 en op welke andere receptor?', a: ['gip'], e: 'Tirzepatide is een dubbele agonist: GLP-1 en GIP.' },
+    { q: 'Waar staat BPC voor in BPC-157?', a: ['body protection compound'], e: 'BPC staat voor Body Protection Compound.' },
+    { q: 'In welk land zit het bekende onafhankelijke peptidelab Janoshik?', a: ['tsjechi', 'czech', 'praag', 'prague'], e: 'Janoshik Analytical zit in Praag, Tsjechië.' },
+    { q: 'Welk stofje zorgt ervoor dat BAC-water bacteriostatisch is?', a: ['benzylalcohol', 'benzyl alcohol', 'benzylalkohol'], e: 'BAC-water bevat 0,9% benzylalcohol.' },
+    { q: 'Hoe heet gevriesdroogd poeder in het Engels? (begint met een L)', a: ['lyophilized', 'lyophilised', 'lyofilized', 'lyofilised'], e: 'Lyophilized betekent gevriesdroogd.' },
+    { q: 'Ipamorelin bootst welk "hongerhormoon" na?', a: ['ghreline', 'ghrelin'], e: 'Ipamorelin werkt via de ghreline-receptor.' },
+    { q: 'Tesamorelin is een analoog van welk hormoon? (afkorting van 4 letters)', a: ['ghrh'], e: 'Tesamorelin lijkt op GHRH (growth hormone-releasing hormone).' },
+    { q: 'Welk farmaceutisch bedrijf ontwikkelt retatrutide?', a: ['lilly', 'eli lilly'], e: 'Retatrutide wordt ontwikkeld door Eli Lilly.' },
+    { q: 'Aan welke Amerikaanse universiteit werd Melanotan ontwikkeld?', a: ['arizona'], e: 'Melanotan werd ontwikkeld aan de University of Arizona.' },
+    { q: 'Waar staat NAD voor in NAD+? (de eerste twee woorden zijn genoeg)', a: ['nicotinamide adenine', 'nicotinamide-adenine', 'nicotinamide adenine dinucleotide'], e: 'NAD staat voor nicotinamide-adenine-dinucleotide.' },
+    { q: 'Hoeveel aminozuren heeft GHK (zonder koper)?', a: ['3', 'drie'], e: 'GHK is een tripeptide: glycine, histidine en lysine.' },
+    { q: 'Kerstvraag 🎄 Bij welke webshop horen de prijzen van deze bot?', a: ['nlpeptideshop', 'nl peptideshop', 'nl peptides'], e: 'Alle prijzen in de bot komen van nlpeptideshop.nl. Fijne feestdagen!' },
+  ];
+  const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9+β ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  // Korte antwoorden (zoals "3", "cu", "gip") moeten een heel woord zijn; langere mogen het begin van een woord zijn ("mitochondriën").
+  const isAnswer = (text, answers) => { const t = ` ${fold(text)} `; return answers.some(a => { const f = fold(a); return f.length <= 3 ? t.includes(` ${f} `) : t.includes(` ${f}`); }); };
+  async function postAdvent(day) {
+    const n = +day.slice(8);
+    const q = ADVENT[(n - 1) % ADVENT.length];
+    const ad = st().advent || {};
+    const winners = new Set((D.prizes || []).filter(p => p.reason.startsWith('Adventskalender')).map(p => p.user));
+    const html = `🎄 <b>Adventskalender · deurtje ${n}</b>\n\n❓ ${esc(q.q)}\n\n🎁 Wie als eerste het goede antwoord <b>hier in de groep</b> zet, wint <b>${esc(giftText())}</b>!\n<i>Iedereen kan één keer winnen${winners.size ? ` (${winners.size} winnaar${winners.size > 1 ? 's' : ''} tot nu toe)` : ''}. Morgen weer een deurtje.</i>`;
+    const img = await png({ card: { kind: 'invite', data: { title: `Deurtje ${n}`, subtitle: 'Adventskalender', from: 'Win', price: 'BAC-water', footer: groupLink() || '' } } });
+    D.advent ||= {};
+    for (const c of getSettings().telegram.chats || []) {
+      try {
+        const m = img ? await sendPhoto(c, img, html) : await tg('sendMessage', { chat_id: c, text: html, parse_mode: 'HTML' });
+        D.advent.open = { day, n, chat: String(c), msg: m.message_id, t: Date.now(), won: false, tries: 0 };
+      } catch (e) { status.error = e.message; }
+    }
+    D.advent.last = day; save();
+    if (ad.pin !== false && D.advent.open) tg('pinChatMessage', { chat_id: D.advent.open.chat, message_id: D.advent.open.msg, disable_notification: true }).catch(() => {});
+  }
+  async function adventAnswer(m) {
+    const o = D.advent && D.advent.open;
+    if (!o || o.won || String(m.chat.id) !== o.chat || !m.text || !m.from || m.from.is_bot) return false;
+    if (o.day !== nl().day) return false;
+    const q = ADVENT[(o.n - 1) % ADVENT.length];
+    if (!isAnswer(m.text, q.a)) { o.tries = (o.tries || 0) + 1; return false; }
+    const already = (D.prizes || []).some(p => p.user === m.from.id && p.reason.startsWith('Adventskalender'));
+    if (already) {
+      await tg('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', reply_to_message_id: m.message_id, allow_sending_without_reply: true, text: `✅ Goed, ${mention(m.from)}! Maar jij hebt al eens gewonnen, dus deze gunnen we een ander. 🙂` }).catch(() => {});
+      return true;
+    }
+    o.won = true; o.winner = m.from.id; save();
+    const p = newPrize(m.from, `Adventskalender deurtje ${o.n}`);
+    await tg('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', reply_to_message_id: m.message_id, allow_sending_without_reply: true, disable_web_page_preview: true,
+      text: `🎉 <b>Goed!</b> ${mention(m.from)} wint deurtje ${o.n}: <b>${esc(p.what)}</b>!\n\n💡 ${esc(q.e)}\n\n${claimLink(p) ? 'Tik op de knop om je prijs op te halen 👇' : 'Stuur de bot even een privébericht om je prijs op te halen.'}`,
+      ...(claimButton(p) ? { reply_markup: claimButton(p) } : {}) }).catch(() => {});
+    await tellAdminPrize(p);
+    tg('unpinChatMessage', { chat_id: o.chat, message_id: o.msg }).catch(() => {});
+    stat('advent');
+    return true;
+  }
+  async function closeAdvent() {
+    const o = D.advent && D.advent.open;
+    if (!o || o.won || o.closed) return;
+    o.closed = true; save();
+    const q = ADVENT[(o.n - 1) % ADVENT.length];
+    await tg('sendMessage', { chat_id: o.chat, parse_mode: 'HTML', reply_to_message_id: o.msg, allow_sending_without_reply: true,
+      text: `🔒 Deurtje ${o.n} is dicht: niemand had het goede antwoord.\n\n✅ Het antwoord was: <b>${esc(q.a[0])}</b>\n💡 ${esc(q.e)}\n\nMorgen een nieuwe kans!` }).catch(() => {});
+    tg('unpinChatMessage', { chat_id: o.chat, message_id: o.msg }).catch(() => {});
+  }
+
+  // ---------- 🎉 Mijlpalen (500, 750, 1000 … leden) ----------
+  // Het lid dat de mijlpaal haalt, wint een prijs. Oude mijlpalen (van vóór deze functie) worden overgeslagen.
+  const MILESTONES = [500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000];
+  async function checkMilestone(chatId, joiners) {
+    const ms = st().milestone || {};
+    if (ms.enabled === false) return;
+    const c = chatId || (getSettings().telegram.chats || [])[0];
+    if (!c) return;
+    let n = 0;
+    try { n = await tg('getChatMemberCount', { chat_id: c }); } catch { return; }
+    D.milestones ||= null;
+    if (D.milestones === null) { D.milestones = MILESTONES.filter(x => x <= n); save(); return; } // eerste keer: alleen nieuwe mijlpalen vieren
+    const hit = MILESTONES.filter(x => x <= n && !D.milestones.includes(x)).pop();
+    if (!hit) return;
+    D.milestones = [...new Set([...D.milestones, ...MILESTONES.filter(x => x <= n)])]; save();
+    const lucky = (joiners || []).filter(x => !x.is_bot).pop();
+    const p = lucky ? newPrize(lucky, `${hit} leden`) : null;
+    const html = `🎉🎉 <b>We zijn met ${hit} leden!</b> 🎉🎉\n\nBedankt allemaal voor het meepraten, de vragen en het delen. Zonder jullie geen ${esc((await groupName()) || 'groep')}! 💙` +
+      (p ? `\n\n🎁 ${mention(lucky)} is ons <b>${hit}e lid</b> en wint <b>${esc(p.what)}</b>!` : '') +
+      `\n\n🎟️ Nodig ook je vrienden uit met /uitnodigen: elke maand winnen de beste uitnodigers een prijs.`;
+    const item = { text: forX(`🎉 We zijn met ${hit} leden in onze Telegram-groep! Bedankt allemaal 💙`, ''), card: { kind: 'invite', data: { title: `${hit} leden!`, subtitle: 'Bedankt allemaal', from: 'Mijlpaal', price: String(hit), footer: groupLink() || '' } } };
+    const img = await png(item);
+    try {
+      if (img) await sendPhoto(c, img, html, p ? claimButton(p) : null);
+      else await tg('sendMessage', { chat_id: c, text: html, parse_mode: 'HTML', ...(p && claimButton(p) ? { reply_markup: claimButton(p) } : {}) });
+    } catch (e) { status.error = e.message; }
+    if (p) await tellAdminPrize(p);
+    if ((st().xdrafts || {}).enabled) await sendXDraft('promo', item).catch(() => {});
+  }
+
+  // ---------- 🎁 Welkomstcadeau ----------
+  // Telegram laat een bot geen privébericht sturen aan iemand die de bot nooit gestart heeft. Daarom: een knop in het
+  // welkomstbericht ("🎁 Welkomstcadeau"), die opent de bot privé en geeft een persoonlijke code (één per persoon).
+  const welcomeGiftOn = () => (st().welcomeGift || {}).enabled !== false;
+  const welcomeGiftText = () => (st().welcomeGift?.text || 'gratis BAC-water (10 ml) bij je eerste bestelling').trim();
+  function cmdWelcomeGift(from) {
+    if (!welcomeGiftOn()) return '🎁 Er is op dit moment geen welkomstcadeau.';
+    const had = (D.prizes || []).find(p => p.user === from.id && p.reason === 'Welkomstcadeau');
+    if (had) return `🎁 Je hebt je welkomstcadeau al: <code>${esc(had.code)}</code> (${esc(had.what)})${had.used ? ' en het is al gebruikt. ✅' : '.\nZet de code in het opmerkingenveld bij je bestelling.'}`;
+    const p = newPrize(from, 'Welkomstcadeau', welcomeGiftText());
+    p.claimed = true; save();
+    tellAdminPrize(p);
+    return `🎁 <b>Welkom, ${esc(p.name)}!</b>\n\nJouw welkomstcadeau: <b>${esc(p.what)}</b>\n\n🏷️ Jouw code: <code>${esc(p.code)}</code>\n\n👉 Bestel op ${esc(st().shop)} en zet de code in het <b>opmerkingenveld</b> bij je bestelling.\n\n<i>De code is persoonlijk en werkt één keer. Alles wat ik kan: /help</i>`;
+  }
+  const welcomeMarkup = () => welcomeGiftOn() && botStartLink('welkom') ? { inline_keyboard: [[{ text: '🎁 Haal je welkomstcadeau op', url: botStartLink('welkom') }]] } : null;
+
+  // ---------- ⚡ Flash deal ----------
+  // /flash bpc 20% 3u [CODE] → bericht met plaatje in de groep, vastgepind; na afloop weggehaald.
+  async function cmdFlash(arg) {
+    const m = /^(.+?)\s+(\d{1,2})\s*%(?:\s+(\d{1,2})\s*(?:u|uur|h)?)?(?:\s+([A-Za-z0-9_-]{3,20}))?\s*$/i.exec(arg || '');
+    if (!m) return '⚡ Gebruik: <code>/flash bpc 20% 3u</code>\nOf met een kortingscode: <code>/flash bpc 20% 3u FLASH20</code>\n\n<i>Let op: de bot plaatst alleen het bericht. Zet de korting zelf ook op je website (of maak de code aan).</i>';
+    const [, q, pctS, hS, code] = m;
+    const pct = Math.min(70, +pctS), hours = Math.min(48, Math.max(1, +(hS || 3)));
+    const { shop, list } = shopOffers();
+    if (!shop) return 'De prijzen van je shop zijn nog niet bekend.';
+    const hits = match(list.filter(o => o.inStock !== false), q.trim());
+    if (!hits.length) return `🤔 Ik vind "${esc(q)}" niet in je shop.`;
+    const o = hits.slice().sort((a, b) => a.price - b.price)[0];
+    const until = Date.now() + hours * 3600e3;
+    const endTxt = new Date(until).toLocaleTimeString('nl-NL', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit' });
+    const now = money((o.priceBase ?? o.price) * (1 - pct / 100), cur());
+    const html = `⚡ <b>FLASH DEAL · ${pct}% korting</b>\n\n🧪 <b>${esc(labelOf(o))}${o.dose ? ' ' + esc(o.dose) : ''}</b>: nu <b>${esc(now)}</b>\n⏰ Alleen vandaag tot <b>${esc(endTxt)}</b> (${hours} uur)` +
+      (code ? `\n🏷️ Code: <code>${esc(code.toUpperCase())}</code>` : '') + `\n\n👉 <a href="${esc(o.url)}">Naar ${esc(host(shop.url))}</a>`;
+    const item = { text: forX(`⚡ FLASH DEAL: ${pct}% korting op ${labelOf(o)}${o.dose ? ' ' + o.dose : ''}, nu ${now}. Alleen vandaag tot ${endTxt}!${code ? ' Code: ' + code.toUpperCase() : ''}\n\n👉 ${o.url}`, o.peptide), card: { kind: 'promo', offer: o, data: { title: labelOf(o), subtitle: [o.dose, `nog ${hours} uur`].filter(Boolean).join(' · '), from: 'Flash deal', price: now, badge: `−${pct}%`, footer: host(shop.url) } } };
+    const img = await png(item);
+    D.flash = [];
+    for (const c of getSettings().telegram.chats || []) {
+      try {
+        const msg = img && html.length <= 1024 ? await sendPhoto(c, img, html) : await tg('sendMessage', { chat_id: c, text: html, parse_mode: 'HTML', disable_web_page_preview: true });
+        D.flash.push({ chat: String(c), msg: msg.message_id, until, name: labelOf(o), reminded: hours < 2 });
+        tg('pinChatMessage', { chat_id: c, message_id: msg.message_id, disable_notification: false }).catch(() => {});
+      } catch (e) { status.error = e.message; }
+    }
+    save();
+    if ((st().xdrafts || {}).enabled) sendXDraft('promo', item).catch(() => {});
+    return D.flash.length ? `✅ Flash deal geplaatst en vastgepind (${hours} uur, tot ${esc(endTxt)}). Na afloop haal ik hem weg.\n\n⚠️ <b>Zet de korting ook op je website</b>${code ? ` (maak code ${esc(code.toUpperCase())} aan)` : ''}, anders betalen klanten de gewone prijs.` : '⚠️ Plaatsen lukte niet. Is de bot beheerder in de groep?';
+  }
+  async function checkFlash() {
+    for (const f of D.flash || []) {
+      if (!f.reminded && f.until - Date.now() < 3600e3 && f.until > Date.now()) {
+        f.reminded = true; save();
+        await tg('sendMessage', { chat_id: f.chat, parse_mode: 'HTML', reply_to_message_id: f.msg, allow_sending_without_reply: true, text: `⏰ <b>Nog 1 uur!</b> De flash deal op ${esc(f.name)} stopt bijna.` }).catch(() => {});
+      }
+      if (f.until <= Date.now() && !f.done) {
+        f.done = true; save();
+        await tg('unpinChatMessage', { chat_id: f.chat, message_id: f.msg }).catch(() => {});
+        await tg('deleteMessage', { chat_id: f.chat, message_id: f.msg }).catch(() => {});
+        await tg('sendMessage', { chat_id: f.chat, text: `⏰ De flash deal op ${esc(f.name)} is voorbij. Volgende keer sneller zijn! Alle prijzen: /deals`, parse_mode: 'HTML' }).catch(() => {});
+      }
+    }
+    if ((D.flash || []).length && D.flash.every(f => f.done)) { D.flash = []; save(); }
+  }
+
+  // ---------- 📣 Nieuwe lage prijzen (bijvoorbeeld op 1 januari) ----------
+  // Verlaag je in één keer 4 of meer producten, dan komt er één bericht "Nieuwe lage prijzen" in plaats van losse prijsdalingen.
+  // Zonder "was/nu"-prijzen (EU-regels voor kortingen): alleen de nieuwe prijzen.
+  function bulkDrops() {
+    const { shop, list } = shopOffers();
+    if (!shop) return null;
+    const { changes } = pwData(st().region || 'nl');
+    const day = Date.now() - 24 * 3600e3;
+    const drops = (changes || []).filter(c => c.shopId === shop.id && c.t > day && c.old && c.new < c.old * 0.97);
+    const byKey = new Map();
+    for (const c of drops) if (!byKey.has(c.key || c.url + c.variant)) byKey.set(c.key || c.url + c.variant, c);
+    const rows = [...byKey.values()].map(c => ({ c, o: list.find(x => x.key === c.key) || list.find(x => x.url === c.url) })).filter(r => r.o);
+    return { shop, rows };
+  }
+  async function postLaunch(rows, shop) {
+    const items = rows.sort((a, b) => (b.c.old - b.c.new) / b.c.old - (a.c.old - a.c.new) / a.c.old);
+    const lines = items.slice(0, 12).map(({ o }) => `• ${esc(labelOf(o))}${o.dose ? ' ' + esc(o.dose) : ''}: <b>${esc(price(o))}</b>`).join('\n');
+    const html = `🎉 <b>Nieuwe lage prijzen bij ${esc(host(shop.url))}!</b>\n\nWe hebben onze prijzen verlaagd. Dit zijn de nieuwe vaste prijzen:\n\n${lines}${items.length > 12 ? `\n…en nog ${items.length - 12} meer` : ''}\n\n💰 Alle prijzen: /deals\n👉 <a href="${esc(shop.url)}">Naar ${esc(host(shop.url))}</a>`;
+    const plain = `🎉 Nieuwe lage prijzen bij ${host(shop.url)}!\n\n${items.slice(0, 6).map(({ o }) => `• ${labelOf(o)}${o.dose ? ' ' + o.dose : ''}: ${price(o)}`).join('\n')}\n\n👉 ${shop.url}`;
+    const top = items[0].o;
+    await announce('promo', html, plain, { title: 'Nieuwe lage prijzen', subtitle: `${labelOf(top)}${top.dose ? ' ' + top.dose : ''} nu`, from: 'Vanaf vandaag', price: price(top), footer: host(shop.url) }, top);
+    D.launchAt = Date.now(); save();
+    const s = st();
+    if (s.adminId) await tg('sendMessage', { chat_id: s.adminId, parse_mode: 'HTML', text: `📣 Je nieuwe prijzen zijn opgemerkt (${items.length} producten goedkoper). Ik heb "Nieuwe lage prijzen" in de groep gezet en berichten voor X en WhatsApp klaargezet (📤 Delen).\n\n${competeText(false)}`, disable_web_page_preview: true }).catch(() => {});
+  }
+
+  // ---------- 🗓️ Weekstart voor jou (maandag): top-3-check + planning van de week ----------
+  function rankText() {
+    const s = st();
+    const { shop, list } = shopOffers();
+    if (!shop) return '';
+    const { shops, offers } = pwData(s.region || 'nl');
+    const ignore = new Set((s.compete?.ignore || []).map(h => host(h)));
+    const ignored = id => ignore.has(host((shops.find(x => x.id === id) || {}).url || ''));
+    const vial = o => o.peptide && o.perMg && o.price > 0 && o.inStock !== false && (!o.peptides || o.peptides.length === 1)
+      && (o.count || 1) === 1 && vialMg(o) > 0 && !NOT_VIAL.test(`${o.name || ''} ${o.variant || ''} ${o.dose || ''}`);
+    const ours = new Map();
+    for (const o of list.filter(vial)) { const k = o.peptide + '|' + vialMg(o); if (!ours.has(k) || o.price < ours.get(k).price) ours.set(k, o); }
+    const good = [], bad = [];
+    for (const me of ours.values()) {
+      const mg = vialMg(me);
+      const per = new Map();
+      for (const o of offers) if (o.shopId !== shop.id && !ignored(o.shopId) && o.peptide === me.peptide && vial(o) && Math.abs(vialMg(o) - mg) <= mg * 0.15) per.set(o.shopId, Math.min(per.get(o.shopId) || 1e9, o.price * mg / vialMg(o)));
+      const others = [...per.values()].sort((a, b) => a - b);
+      if (others.length < 2) continue;
+      const median = others[Math.floor(others.length / 2)];
+      const fair = others.filter(x => x >= median * 0.5);
+      const rank = 1 + fair.filter(x => x < me.price - 0.005).length;
+      const label = `${labelOf(me)} ${me.dose && !/[x×]/.test(me.dose) ? me.dose : mg + ' mg'}`;
+      if (rank <= 3) good.push(`${label} (#${rank})`);
+      else { const third = fair[2]; bad.push(`• <b>${esc(label)}</b>: #${rank} van ${fair.length + 1} · jij ${esc(price(me))} · voor de top 3: <b>${esc(money(Math.floor(third + 0.05) - 0.05, cur()))}</b> of lager`); }
+    }
+    return `🏁 <b>Sta je in de top 3?</b> <i>(gewone prijzen, zelfde vial)</i>\n` + (good.length ? `✅ ${esc(good.join(', '))}\n` : '') + (bad.length ? `\n⚠️ <b>Niet in de top 3:</b>\n${bad.join('\n')}` : '\n🎉 Alles staat in de top 3!');
+  }
+  function planText() {
+    const s = st();
+    const days = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
+    const daily = [];
+    if (getSettings().auto?.news?.enabled) daily.push(`${getSettings().auto.news.time || '09:00'} nieuws`);
+    if (s.stock?.enabled) daily.push(`${(s.stock.times || ['11:00']).join(' en ')} voorraad`);
+    const xd = s.xdrafts || {};
+    if (xd.enabled && xd.group) { if (xd.tip) daily.push(`${xd.tip} weetje`); if (xd.deal) daily.push(`${xd.deal} deal`); }
+    const t = nl();
+    if ((s.advent || {}).enabled !== false && t.day.slice(5, 7) === '12' && +t.day.slice(8) <= 24) daily.push(`${s.advent?.time || '12:00'} adventsdeurtje`);
+    const weekly = [];
+    if (s.spotlight?.enabled) weekly.push(`${days[s.spotlight.day ?? 1]} ${s.spotlight.time || '12:00'}: peptide van de week`);
+    if (s.poll?.enabled) weekly.push(`${days[s.poll.day ?? 4]} ${s.poll.time || '19:30'}: peiling`);
+    if (s.quiz?.enabled) weekly.push(`${(s.quiz.days || []).map(d => days[d]).join(' en ')} ${s.quiz.time || '20:00'}: quiz`);
+    if ((s.weekly || {}).enabled !== false) weekly.push(`${days[s.weekly?.day ?? 0]} ${s.weekly?.time || '10:00'}: AI-weekoverzicht`);
+    if ((s.invite || {}).enabled !== false) weekly.push(`zondag ${s.invite?.time || '18:00'}: tussenstand uitnodigingswedstrijd`);
+    return `🗓️ <b>Planning van deze week</b>\n📅 Elke dag: ${esc(daily.join(' · ') || '–')}\n` + weekly.map(w => `• ${esc(w)}`).join('\n') + `\n\n<i>Aanpassen: Poster → 🔗 Koppelen → 🤖 Bot. Een flash deal plaatsen: /flash bpc 20% 3u</i>`;
+  }
+  const weekText = () => `☀️ <b>Goedemorgen! Je week bij ${esc(st().shop)}</b>\n\n${rankText()}\n\n${planText()}` + ((D.prizes || []).some(p => !p.used) ? `\n\n🎁 ${(D.prizes || []).filter(p => !p.used).length} prijs/prijzen nog niet gebruikt: /winnaars` : '');
+
+  // Alles wat elke 30 seconden gecontroleerd moet worden
+  async function extrasTick(t) {
+    const s = st();
+    // Adventskalender: 1 t/m 24 december
+    const ad = s.advent || {};
+    if (ad.enabled !== false && t.day.slice(5, 7) === '12' && +t.day.slice(8) <= 24 && (D.advent || {}).last !== t.day && past(t, ad.time || '12:00') && t.h < 21) await postAdvent(t.day);
+    if (D.advent && D.advent.open && !D.advent.open.won && !D.advent.open.closed && (D.advent.open.day !== t.day || t.h >= 22)) await closeAdvent();
+    // Mijlpalen ook los van nieuwe leden controleren (één keer per uur)
+    if (Date.now() - (D.msCheck || 0) > 3600e3) { D.msCheck = Date.now(); save(); await checkMilestone(); }
+    await checkFlash();
+    // Nieuwe lage prijzen
+    if ((s.launch || {}).enabled !== false && Date.now() - (D.launchCheck || 0) > 10 * 60e3) {
+      D.launchCheck = Date.now();
+      const b = bulkDrops();
+      if (b && b.rows.length >= 4 && Date.now() - (D.launchAt || 0) > 7 * 864e5) await postLaunch(b.rows, b.shop);
+    }
+    // Weekstart (maandag)
+    const wk = s.weekstart || {};
+    if (wk.enabled !== false && s.adminId && t.wd === Number(wk.day ?? 1) && D.lastWeekstart !== t.day && past(t, wk.time || '09:15')) {
+      D.lastWeekstart = t.day; save();
+      await tg('sendMessage', { chat_id: s.adminId, text: weekText(), parse_mode: 'HTML', disable_web_page_preview: true }).catch(() => {});
+    }
+  }
 
   // ---------- Berichten verwerken ----------
   const lastReply = new Map();
@@ -1541,6 +1856,7 @@ ${faqs || '-'}`;
     const t = String(m.text || '').trim();
     const c = /^\/([a-z_]+)(?:@(\w+))?(?:\s+([\s\S]*))?$/i.exec(t);
     if (!c) {
+      if (await adventAnswer(m).catch(() => false)) return;
       const q = aiTarget(m);
       if (q !== null) return aiChat(m, q);
       await faq(m); return;
@@ -1556,7 +1872,8 @@ ${faqs || '-'}`;
     const cmds = s.commands !== false;
     switch (cmd) {
       case 'start':
-        reply = priv && /uitnodig/.test(arg) ? await cmdInvite(from, true) : priv && /alarm/.test(arg) ? '✅ Top, nu kan ik je een bericht sturen als je alarm afgaat.\n\n' + cmdMyAlarms(from) : help();
+        reply = priv && /^prijs_/.test(arg.trim()) ? claimText(from, arg.trim().slice(6).toUpperCase()) : priv && /^welkom/.test(arg.trim()) ? cmdWelcomeGift(from)
+          : priv && /uitnodig/.test(arg) ? await cmdInvite(from, true) : priv && /alarm/.test(arg) ? '✅ Top, nu kan ik je een bericht sturen als je alarm afgaat.\n\n' + cmdMyAlarms(from) : help();
         // Nog niemand gekoppeld voor het overzicht? Een beheerder van de groep die de bot privé start, wordt automatisch gekoppeld.
         if (priv && !s.adminId && await isGroupAdmin(from.id)) {
           s.adminId = from.id; s.adminName = from.first_name || from.username || ''; saveSettings();
@@ -1593,6 +1910,20 @@ ${faqs || '-'}`;
       case 'vraag': case 'ask':
         if ((s.ai || {}).enabled && (s.ai || {}).key) return aiChat(m, arg.trim());
         reply = 'De AI-chat staat nog niet aan.'; break;
+      case 'welkom': case 'welkomstcadeau':
+        reply = priv ? cmdWelcomeGift(from) : (welcomeMarkup() ? '🎁 Tik op de knop in het welkomstbericht, of stuur me privé /welkom.' : ''); break;
+      case 'flash': case 'winnaars': case 'gebruikt': case 'week':
+        if (!priv) break;
+        if (!s.adminId || from.id !== s.adminId) { reply = '🔒 Dit commando is alleen voor de beheerder.'; break; }
+        if (cmd === 'flash') reply = await cmdFlash(arg.trim());
+        else if (cmd === 'winnaars') reply = winnersText();
+        else if (cmd === 'week') reply = weekText();
+        else {
+          const p = (D.prizes || []).find(x => x.code === arg.trim().toUpperCase());
+          if (!p) reply = '🤔 Die code ken ik niet. Alle codes: /winnaars';
+          else { p.used = !p.used; save(); reply = p.used ? `✅ <code>${esc(p.code)}</code> van ${esc(p.name)} staat op gebruikt.` : `↩️ <code>${esc(p.code)}</code> staat weer op niet gebruikt.`; }
+        }
+        break;
       case 'concurrentie': case 'mijnkorting': case 'negeer':
         // Alleen voor de beheerder, privé. Anders uitleggen waarom er niets gebeurt (in plaats van stil blijven).
         if (!priv) break;
@@ -1643,6 +1974,7 @@ ${faqs || '-'}`;
     const s = st(), t = nl();
     try {
       await checkPending();
+      await extrasTick(t).catch(e => { status.error = 'Extra\'s: ' + e.message; });
       if (Date.now() - lastAlarmCheck > 10 * 60e3) { lastAlarmCheck = Date.now(); await checkAlarms(); }
       const sp = s.spotlight || {};
       if (sp.enabled && D.lastSpot !== t.day && t.wd === Number(sp.day ?? 1) && past(t, sp.time || '12:00')) {
@@ -1747,6 +2079,7 @@ ${faqs || '-'}`;
         { command: 'voorraad', description: 'Bericht als het weer op voorraad is' },
         { command: 'mijnalarmen', description: 'Je alarmen' },
         { command: 'peptides', description: 'Alle peptides' },
+        { command: 'welkom', description: 'Je welkomstcadeau (privé)' },
         { command: 'korting', description: 'Kortingscode' },
         { command: 'regels', description: 'Groepsregels' },
         { command: 'top', description: 'Ranglijst van de quiz' },
@@ -1800,6 +2133,7 @@ ${faqs || '-'}`;
   }
 
   return {
+    _t: { handle: u => handle(u), extrasTick, data: () => D, status }, // alleen voor tests
     // Per nieuwsbericht één zin uitleg (AI). Geeft een lijst met zinnen in dezelfde volgorde, of [] als het niet lukt.
     explainNews: async items => {
       const a = st().ai || {};
