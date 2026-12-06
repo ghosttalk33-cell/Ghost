@@ -49,7 +49,7 @@ module.exports = function createSocial({ dir }) {
       ai: { enabled: true, key: '', model: '', daily: 400, perUser: 30 },
       poll: { enabled: true, day: 4, time: '19:30' },
       quiz: { enabled: true, days: [3, 0], time: '20:00' },
-      compete: { enabled: true, time: '10:00', minPct: 5 },
+      compete: { enabled: true, time: '10:00', minPct: 5, discount: 0, until: '' },
       wishes: { enabled: true, day: 1, time: '10:00' },
       faq: { enabled: true, items: [
         { keys: 'betalen, betaal, ideal, betaling, bunq', answer: 'Betalen gaat met iDEAL via een bunq-betaallink. Je ziet de betaalknop meteen na je bestelling en krijgt de link ook per mail.' },
@@ -572,7 +572,7 @@ module.exports = function createSocial({ dir }) {
           const wd = v => Math.min(6, Math.max(0, +v || 0));
           if (a.poll) { o.poll.enabled = !!a.poll.enabled; if ('day' in a.poll) o.poll.day = wd(a.poll.day); if (tm(a.poll.time)) o.poll.time = a.poll.time; }
           if (a.quiz) { o.quiz.enabled = !!a.quiz.enabled; if (Array.isArray(a.quiz.days)) o.quiz.days = [...new Set(a.quiz.days.map(wd))]; if (tm(a.quiz.time)) o.quiz.time = a.quiz.time; }
-          if (a.compete) { o.compete.enabled = !!a.compete.enabled; if (tm(a.compete.time)) o.compete.time = a.compete.time; if ('minPct' in a.compete) o.compete.minPct = Math.min(50, Math.max(0, +a.compete.minPct || 0)); }
+          if (a.compete) { o.compete.enabled = !!a.compete.enabled; if (tm(a.compete.time)) o.compete.time = a.compete.time; if ('minPct' in a.compete) o.compete.minPct = Math.min(50, Math.max(0, +a.compete.minPct || 0)); if ('discount' in a.compete) o.compete.discount = Math.min(80, Math.max(0, Math.round(+a.compete.discount) || 0)); if ('until' in a.compete) o.compete.until = /^\d{4}-\d{2}-\d{2}$/.test(a.compete.until) ? a.compete.until : ''; }
           if (a.wishes) { o.wishes.enabled = !!a.wishes.enabled; if ('day' in a.wishes) o.wishes.day = wd(a.wishes.day); if (tm(a.wishes.time)) o.wishes.time = a.wishes.time; }
           if (a.faq) {
             o.faq.enabled = !!a.faq.enabled;

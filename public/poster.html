@@ -439,6 +439,8 @@
       <h4>🕵️ Concurrentie-alarm (alleen voor jou)</h4>
       <label class="check"><input type="checkbox" id="bComp"> <span>Elke dag om <input type="time" id="bCompTime" style="width:110px;padding:4px 6px;display:inline-block"> een privébericht als andere shops per mg goedkoper zijn (alleen als er iets veranderd is)</span></label>
       <div class="field" style="max-width:260px">Pas melden vanaf (% goedkoper)<input type="number" id="bCompPct" min="0" max="50"></div>
+      <div class="row"><div class="field" style="max-width:200px">🏷️ Jouw korting op alles nu (%)<input type="number" id="bCompDisc" min="0" max="80" placeholder="0"></div><div class="field" style="max-width:200px">Geldig t/m (leeg = tot je hem uitzet)<input type="date" id="bCompUntil"></div></div>
+      <small class="muted">Dan vergelijkt de bot met je prijzen ná korting. Een actie die op je website staat (zoals Black Friday) telt vanzelf mee. In Telegram kan het ook: stuur de bot privé <b>/mijnkorting 15</b> (of <b>/mijnkorting 0</b> om uit te zetten).</small>
 
       <h4>🛒 Wat leden willen (alleen voor jou)</h4>
       <label class="check"><input type="checkbox" id="bWish"> <span>Elke week een overzicht van de meest gevraagde peptides, en wat gevraagd werd maar je shop niet heeft</span></label>
@@ -911,7 +913,7 @@ function botBody() {
     ai: { enabled: $('bAi').checked, daily: $('bAiDaily').value, perUser: $('bAiUser').value },
     poll: { enabled: $('bPoll').checked, day: $('bPollDay').value, time: $('bPollTime').value },
     quiz: { enabled: $('bQuiz').checked, days: [...document.querySelectorAll('#bQuizDays input:checked')].map(x => +x.value), time: $('bQuizTime').value },
-    compete: { enabled: $('bComp').checked, time: $('bCompTime').value, minPct: $('bCompPct').value },
+    compete: { enabled: $('bComp').checked, time: $('bCompTime').value, minPct: $('bCompPct').value, discount: $('bCompDisc').value, until: $('bCompUntil').value },
     wishes: { enabled: $('bWish').checked, day: $('bWishDay').value, time: $('bWishTime').value },
     faq: { enabled: $('bFaq').checked, items: [...document.querySelectorAll('#bFaqList .faqrow')].map(r => ({ keys: r.querySelector('input').value, answer: r.querySelector('textarea').value })) },
     xdrafts: { enabled: $('bX').checked, news: $('bXNews').value, tip: $('bXTip').value, deal: $('bXDeal').value, drops: $('bXDrops').checked, group: $('bXGroup').checked, video: $('bXVideo').checked },
@@ -942,7 +944,7 @@ async function refreshBot() {
     $('bPoll').checked = st.poll?.enabled; $('bPollDay').value = String(st.poll?.day ?? 4); $('bPollTime').value = st.poll?.time || '19:30';
     $('bQuiz').checked = st.quiz?.enabled; $('bQuizTime').value = st.quiz?.time || '20:00';
     document.querySelectorAll('#bQuizDays input').forEach(x => x.checked = (st.quiz?.days || [3, 0]).includes(+x.value));
-    $('bComp').checked = st.compete?.enabled; $('bCompTime').value = st.compete?.time || '10:00'; $('bCompPct').value = st.compete?.minPct ?? 5;
+    $('bComp').checked = st.compete?.enabled; $('bCompTime').value = st.compete?.time || '10:00'; $('bCompPct').value = st.compete?.minPct ?? 5; $('bCompDisc').value = st.compete?.discount || ''; $('bCompUntil').value = st.compete?.until || '';
     $('bWish').checked = st.wishes?.enabled; $('bWishDay').value = String(st.wishes?.day ?? 1); $('bWishTime').value = st.wishes?.time || '10:00';
     $('bFaq').checked = st.faq?.enabled; renderFaq(st.faq?.items || []); $('bSum').checked = st.summary?.enabled; $('bSumTime').value = st.summary?.time || '21:00';
   }

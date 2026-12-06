@@ -1073,6 +1073,14 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
   // Geen pakken van 100 capsules, injectiepennen, bundels of kits: die zijn per mg altijd goedkoper en zeggen niets.
   const NOT_VIAL = /injectiepen|\bpens?\b|caps|capsul|tablet|\bpill|bundle|bundel|\bkit\b|stack|nasal|neus|spray|cr[eè]me|serum|\boral|druppel|\d+\s*[x×]\s*\d|[x×]\s*\d+\s*(mg|mcg)/i;
   const vialMg = o => +(o.totalMg || o.mg) || 0;
+  // Jouw korting op alles: zelf ingesteld (/mijnkorting 15), anders een lopende actie op de website (SITE_PROMO).
+  function myDiscount() {
+    const co = st().compete || {}, today = nl().day;
+    if (+co.discount > 0 && (!co.until || co.until >= today)) return { pct: +co.discount, until: co.until || '', from: 'zelf' };
+    const p = catalog.promo;
+    if (p && p.percent > 0 && (!p.untilDate || p.untilDate >= today)) return { pct: +p.percent, until: p.untilDate || '', from: 'site' };
+    return { pct: 0 };
+  }
   function competition() {
     const s = st();
     const { shop, list } = shopOffers();
@@ -1082,8 +1090,12 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const vial = o => o.peptide && o.perMg && o.price > 0 && o.inStock !== false && (!o.peptides || o.peptides.length === 1)
       && (o.count || 1) === 1 && vialMg(o) > 0 && !NOT_VIAL.test(`${o.name || ''} ${o.variant || ''} ${o.dose || ''}`);
     // Per peptide en grootte jouw goedkoopste aanbod
+    const disc = myDiscount(), f = 1 - disc.pct / 100;
     const ours = new Map();
-    for (const o of list.filter(vial)) { const k = o.peptide + '|' + vialMg(o); if (!ours.has(k) || o.price < ours.get(k).price) ours.set(k, o); }
+    for (const x of list.filter(vial)) {
+      const o = disc.pct ? { ...x, price: x.price * f, priceBase: (x.priceBase ?? x.price) * f, perMg: x.perMg * f, before: x.priceBase ?? x.price } : x;
+      const k = o.peptide + '|' + vialMg(o); if (!ours.has(k) || o.price < ours.get(k).price) ours.set(k, o);
+    }
     const min = (s.compete?.minPct ?? 5) / 100;
     const byPep = new Map();
     for (const me of ours.values()) {
@@ -1096,16 +1108,18 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
       if (!byPep.has(row.pep) || row.gap > byPep.get(row.pep).gap) byPep.set(row.pep, row);
     }
     const rows = [...byPep.values()].sort((a, b) => b.gap - a.gap);
-    return { shop, rows };
+    return { shop, rows, disc };
   }
   function competeText(all) {
-    const { shop, rows } = competition();
+    const { shop, rows, disc } = competition();
     if (!shop) return 'De prijzen van je shop zijn nog niet bekend.';
-    if (!rows.length) return `✅ <b>Concurrentie</b>\n\nGeen enkele andere shop in de prijsvolger is goedkoper voor dezelfde vial dan ${esc(host(shop.url))}. 💪`;
+    const until = disc.until ? ' t/m ' + new Date(disc.until + 'T12:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' }) : '';
+    const dl = disc.pct ? `\n🏷️ <i>Met jouw korting van ${disc.pct}%${until} (${disc.from === 'site' ? 'actie op de website' : 'ingesteld met /mijnkorting'}): jouw prijzen ná korting.</i>` : `\n<i>Zonder korting. Heb je nu korting op alles? Stuur /mijnkorting 15</i>`;
+    if (!rows.length) return `✅ <b>Concurrentie</b>\n\nGeen enkele andere shop in de prijsvolger is goedkoper voor dezelfde vial dan ${esc(host(shop.url))}. 💪${dl}`;
     const show = all ? rows : rows.slice(0, 12);
     const size = o => (o.dose && !/[x×]/.test(o.dose) ? o.dose : vialMg(o) + ' mg');
-    return `🕵️ <b>Concurrentie: hier zijn anderen goedkoper</b>\n<i>Dezelfde losse vial (zelfde grootte) bij een andere shop. Pakken, capsules, pennen en bundels tellen niet mee.</i>\n\n` +
-      show.map(r => `• <b>${esc(labelOf(r.me))} ${esc(size(r.me))}</b>: jij ${esc(price(r.me))} · <a href="${esc(r.best.url)}">${esc(r.shopName)}</a> ${esc(price(r.best))}${vialMg(r.best) !== vialMg(r.me) ? ` (${esc(size(r.best))})` : ''} <b>−${Math.round(r.gap * 100)}%</b>${r.n > 1 ? ` · nog ${r.n - 1} shop${r.n > 2 ? 's' : ''} goedkoper` : ''}`).join('\n') +
+    return `🕵️ <b>Concurrentie: hier zijn anderen goedkoper</b>\n<i>Dezelfde losse vial (zelfde grootte) bij een andere shop. Pakken, capsules, pennen en bundels tellen niet mee.</i>${dl}\n\n` +
+      show.map(r => `• <b>${esc(labelOf(r.me))} ${esc(size(r.me))}</b>: jij ${r.me.before ? `<s>${esc(money(r.me.before, cur()))}</s> ` : ''}${esc(price(r.me))} · <a href="${esc(r.best.url)}">${esc(r.shopName)}</a> ${esc(price(r.best))}${vialMg(r.best) !== vialMg(r.me) ? ` (${esc(size(r.best))})` : ''} <b>−${Math.round(r.gap * 100)}%</b>${r.n > 1 ? ` · nog ${r.n - 1} shop${r.n > 2 ? 's' : ''} goedkoper` : ''}`).join('\n') +
       (rows.length > show.length ? `\n\n…en nog ${rows.length - show.length}. Alles: /concurrentie` : '') + '\n\n<i>Alleen voor jou zichtbaar.</i>';
   }
 
@@ -1569,6 +1583,19 @@ ${faqs || '-'}`;
         reply = 'De AI-chat staat nog niet aan.'; break;
       case 'concurrentie':
         if (priv && s.adminId && from.id === s.adminId) reply = competeText(true);
+        break;
+      case 'mijnkorting':
+        if (priv && s.adminId && from.id === s.adminId) {
+          // /mijnkorting 15 · /mijnkorting 15 31-12 (t/m 31 december) · /mijnkorting 0 (uit)
+          const mm = /^\s*(\d{1,2})\s*%?\s*(?:t\/m\s*)?(?:(\d{1,2})[-\/.](\d{1,2})(?:[-\/.](\d{2,4}))?)?\s*$/.exec(arg || '');
+          if (!mm) { reply = '🏷️ Gebruik: <code>/mijnkorting 15</code> (15% op alles), <code>/mijnkorting 15 31-12</code> (t/m 31 december) of <code>/mijnkorting 0</code> (uit).'; break; }
+          const pct = Math.min(80, +mm[1]);
+          let until = '';
+          if (mm[2]) { const y = mm[4] ? (mm[4].length === 2 ? '20' + mm[4] : mm[4]) : nl().day.slice(0, 4); until = `${y}-${mm[3].padStart(2, '0')}-${mm[2].padStart(2, '0')}`; if (until < nl().day) until = `${+y + 1}${until.slice(4)}`; }
+          s.compete = { ...(s.compete || {}), discount: pct, until };
+          saveSettings();
+          reply = (pct ? `✅ Genoteerd: <b>${pct}% korting op alles</b>${until ? ` t/m ${esc(until.split('-').reverse().join('-'))}` : ' (tot je /mijnkorting 0 stuurt)'}. Het concurrentie-alarm rekent nu met je prijzen ná korting.` : '✅ Korting uitgezet. Het concurrentie-alarm rekent weer met de gewone prijzen.') + '\n\n' + competeText(true);
+        }
         break;
       case 'wensen':
         if (priv && s.adminId && from.id === s.adminId) reply = wishesText();
