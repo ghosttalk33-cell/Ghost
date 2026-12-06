@@ -53,7 +53,7 @@ module.exports = function createSocial({ dir }) {
       wishes: { enabled: true, day: 1, time: '10:00' },
       // Prijzen, adventskalender, mijlpalen (500 leden …), welkomstcadeau, "Nieuwe lage prijzen", weekstart voor jou
       prize: { text: 'gratis BAC-water (10 ml) bij je volgende bestelling', days: 3 },
-      advent: { enabled: true, time: '12:00' }, milestone: { enabled: true },
+      advent: { enabled: true, time: '12:00', prizes: ['gratis BAC-water (10 ml) bij je volgende bestelling', 'gratis 10 naalden bij je volgende bestelling', 'gratis alcoholdoekjes bij je volgende bestelling'] }, milestone: { enabled: true },
       welcomeGift: { enabled: true, text: 'gratis BAC-water (10 ml) bij je eerste bestelling' },
       launch: { enabled: true, from: '2027-01-01' }, weekstart: { enabled: true, day: 1, time: '09:15' },
       faq: { enabled: true, items: [
@@ -580,7 +580,7 @@ module.exports = function createSocial({ dir }) {
           if (a.compete) { o.compete.enabled = !!a.compete.enabled; if (tm(a.compete.time)) o.compete.time = a.compete.time; if ('minPct' in a.compete) o.compete.minPct = Math.min(50, Math.max(0, +a.compete.minPct || 0)); if ('discount' in a.compete) o.compete.discount = Math.min(80, Math.max(0, Math.round(+a.compete.discount) || 0)); if ('until' in a.compete) o.compete.until = /^\d{4}-\d{2}-\d{2}$/.test(a.compete.until) ? a.compete.until : ''; }
           if (a.prize && typeof a.prize.text === 'string' && a.prize.text.trim()) o.prize.text = a.prize.text.trim().slice(0, 200);
           if (a.prize && 'days' in a.prize) o.prize.days = Math.min(60, Math.max(1, Math.round(+a.prize.days) || 3));
-          if (a.advent) { o.advent.enabled = !!a.advent.enabled; if (tm(a.advent.time)) o.advent.time = a.advent.time; }
+          if (a.advent) { o.advent.enabled = !!a.advent.enabled; if (tm(a.advent.time)) o.advent.time = a.advent.time; if (Array.isArray(a.advent.prizes)) { const l = a.advent.prizes.map(x => String(x).trim().slice(0, 200)).filter(Boolean).slice(0, 10); if (l.length) o.advent.prizes = l; } }
           if (a.milestone) o.milestone.enabled = !!a.milestone.enabled;
           if (a.welcomeGift) { o.welcomeGift.enabled = !!a.welcomeGift.enabled; if (typeof a.welcomeGift.text === 'string' && a.welcomeGift.text.trim()) o.welcomeGift.text = a.welcomeGift.text.trim().slice(0, 200); }
           if (a.launch) o.launch.enabled = !!a.launch.enabled;

@@ -1588,6 +1588,15 @@ ${faqs || '-'}`;
     { q: 'Hoeveel aminozuren heeft GHK (zonder koper)?', a: ['3', 'drie'], e: 'GHK is een tripeptide: glycine, histidine en lysine.' },
     { q: 'Kerstvraag 🎄 Bij welke webshop horen de prijzen van deze bot?', a: ['nlpeptideshop', 'nl peptideshop', 'nl peptides'], e: 'Alle prijzen in de bot komen van nlpeptideshop.nl. Fijne feestdagen!' },
   ];
+  // Per deurtje een andere prijs (ze wisselen elkaar af): deurtje 6 = 1e, 7 = 2e, 8 = 3e, 9 = weer de 1e …
+  const ADVENT_PRIZES = ['gratis BAC-water (10 ml) bij je volgende bestelling', 'gratis 10 naalden bij je volgende bestelling', 'gratis alcoholdoekjes bij je volgende bestelling'];
+  function adventPrize(n) {
+    const list = ((st().advent || {}).prizes || []).map(x => String(x).trim()).filter(Boolean);
+    const all = list.length ? list : ADVENT_PRIZES;
+    return all[n % all.length];
+  }
+  // Kort voor op het plaatje: "BAC-water (10 ml)" → "BAC-water"
+  const prizeShort = t => String(t).replace(/^gratis\s+/i, '').replace(/\s+bij je.*$/i, '').replace(/\s*\(.*?\)\s*/g, ' ').trim().replace(/^./, c => c.toUpperCase()).slice(0, 18);
   const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9+β ]+/g, ' ').replace(/\s+/g, ' ').trim();
   // Korte antwoorden (zoals "3", "cu", "gip") moeten een heel woord zijn; langere mogen het begin van een woord zijn ("mitochondriën").
   const isAnswer = (text, answers) => { const t = ` ${fold(text)} `; return answers.some(a => { const f = fold(a); return f.length <= 3 ? t.includes(` ${f} `) : t.includes(` ${f}`); }); };
@@ -1596,8 +1605,8 @@ ${faqs || '-'}`;
     const q = ADVENT[(n - 1) % ADVENT.length];
     const ad = st().advent || {};
     const winners = new Set((D.prizes || []).filter(p => p.reason.startsWith('Adventskalender')).map(p => p.user));
-    const html = `🎄 <b>Adventskalender · deurtje ${n}</b>\n\n❓ ${esc(q.q)}\n\n🎁 Wie als eerste het goede antwoord <b>hier in de groep</b> zet, wint <b>${esc(giftText())}</b> (${prizeDays()} dagen geldig)!\n<i>Iedereen kan één keer winnen${winners.size ? ` (${winners.size} winnaar${winners.size > 1 ? 's' : ''} tot nu toe)` : ''}. Morgen weer een deurtje.</i>`;
-    const img = await png({ card: { kind: 'invite', data: { title: `Deurtje ${n}`, subtitle: 'Adventskalender', from: 'Win', price: 'BAC-water', footer: groupLink() || '' } } });
+    const html = `🎄 <b>Adventskalender · deurtje ${n}</b>\n\n❓ ${esc(q.q)}\n\n🎁 Wie als eerste het goede antwoord <b>hier in de groep</b> zet, wint <b>${esc(adventPrize(n))}</b> (${prizeDays()} dagen geldig)!\n<i>Iedereen kan één keer winnen${winners.size ? ` (${winners.size} winnaar${winners.size > 1 ? 's' : ''} tot nu toe)` : ''}. Morgen weer een deurtje.</i>`;
+    const img = await png({ card: { kind: 'invite', data: { title: `Deurtje ${n}`, subtitle: 'Adventskalender', from: 'Win', price: prizeShort(adventPrize(n)), footer: groupLink() || '' } } });
     D.advent ||= {};
     for (const c of getSettings().telegram.chats || []) {
       try {
@@ -1620,7 +1629,7 @@ ${faqs || '-'}`;
       return true;
     }
     o.won = true; o.winner = m.from.id; save();
-    const p = newPrize(m.from, `Adventskalender deurtje ${o.n}`);
+    const p = newPrize(m.from, `Adventskalender deurtje ${o.n}`, adventPrize(o.n));
     await tg('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', reply_to_message_id: m.message_id, allow_sending_without_reply: true, disable_web_page_preview: true,
       text: `🎉 <b>Goed!</b> ${mention(m.from)} wint deurtje ${o.n}: <b>${esc(p.what)}</b>!\n\n💡 ${esc(q.e)}\n\n${claimLink(p) ? 'Tik op de knop om je prijs op te halen 👇' : 'Stuur de bot even een privébericht om je prijs op te halen.'}`,
       ...(claimButton(p) ? { reply_markup: claimButton(p) } : {}) }).catch(() => {});
