@@ -1069,31 +1069,43 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
   }
 
   // ---------- Concurrentie-alarm (alleen voor jou) ----------
+  // Eerlijk vergelijken: alleen losse vials met dezelfde peptide en dezelfde grootte (±15%).
+  // Geen pakken van 100 capsules, injectiepennen, bundels of kits: die zijn per mg altijd goedkoper en zeggen niets.
+  const NOT_VIAL = /injectiepen|\bpens?\b|caps|capsul|tablet|\bpill|bundle|bundel|\bkit\b|stack|nasal|neus|spray|cr[eè]me|serum|\boral|druppel|\d+\s*[x×]\s*\d|[x×]\s*\d+\s*(mg|mcg)/i;
+  const vialMg = o => +(o.totalMg || o.mg) || 0;
   function competition() {
     const s = st();
     const { shop, list } = shopOffers();
     if (!shop) return { shop: null, rows: [] };
     const { shops, offers } = pwData(s.region || 'nl');
     const nameOf = id => (shops.find(x => x.id === id) || {}).name || id;
-    const single = o => o.peptide && o.perMg && o.inStock !== false && (!o.peptides || o.peptides.length === 1);
+    const vial = o => o.peptide && o.perMg && o.price > 0 && o.inStock !== false && (!o.peptides || o.peptides.length === 1)
+      && (o.count || 1) === 1 && vialMg(o) > 0 && !NOT_VIAL.test(`${o.name || ''} ${o.variant || ''} ${o.dose || ''}`);
+    // Per peptide en grootte jouw goedkoopste aanbod
     const ours = new Map();
-    for (const o of list.filter(single)) if (!ours.has(o.peptide) || o.perMg < ours.get(o.peptide).perMg) ours.set(o.peptide, o);
-    const rows = [];
+    for (const o of list.filter(vial)) { const k = o.peptide + '|' + vialMg(o); if (!ours.has(k) || o.price < ours.get(k).price) ours.set(k, o); }
     const min = (s.compete?.minPct ?? 5) / 100;
-    for (const [pep, me] of ours) {
-      const cheaper = offers.filter(o => o.shopId !== shop.id && o.peptide === pep && single(o) && o.perMg < me.perMg * (1 - min)).sort((a, b) => a.perMg - b.perMg);
-      if (cheaper.length) rows.push({ pep, me, best: cheaper[0], shopName: nameOf(cheaper[0].shopId), n: new Set(cheaper.map(o => o.shopId)).size, gap: 1 - cheaper[0].perMg / me.perMg });
+    const byPep = new Map();
+    for (const me of ours.values()) {
+      const mg = vialMg(me);
+      const cheaper = offers.filter(o => o.shopId !== shop.id && o.peptide === me.peptide && vial(o) && Math.abs(vialMg(o) - mg) <= mg * 0.15 && o.perMg < me.perMg * (1 - min))
+        .sort((a, b) => a.perMg - b.perMg);
+      if (!cheaper.length) continue;
+      const row = { pep: me.peptide, me, best: cheaper[0], shopName: nameOf(cheaper[0].shopId), n: new Set(cheaper.map(o => o.shopId)).size, gap: 1 - cheaper[0].perMg / me.perMg };
+      // Per peptide alleen de grootte met het grootste verschil
+      if (!byPep.has(row.pep) || row.gap > byPep.get(row.pep).gap) byPep.set(row.pep, row);
     }
-    rows.sort((a, b) => b.gap - a.gap);
+    const rows = [...byPep.values()].sort((a, b) => b.gap - a.gap);
     return { shop, rows };
   }
   function competeText(all) {
     const { shop, rows } = competition();
     if (!shop) return 'De prijzen van je shop zijn nog niet bekend.';
-    if (!rows.length) return `✅ <b>Concurrentie</b>\n\nGeen enkele andere shop in de prijsvolger is per mg goedkoper dan ${esc(host(shop.url))}. 💪`;
+    if (!rows.length) return `✅ <b>Concurrentie</b>\n\nGeen enkele andere shop in de prijsvolger is goedkoper voor dezelfde vial dan ${esc(host(shop.url))}. 💪`;
     const show = all ? rows : rows.slice(0, 12);
-    return `🕵️ <b>Concurrentie: hier zijn anderen goedkoper</b>\n<i>Per mg, vergeleken met de voordeligste verpakking van ${esc(host(shop.url))}</i>\n\n` +
-      show.map(r => `• <b>${esc(labelOf(r.me))}</b>: jij ${money(r.me.perMg, cur())}/mg · <a href="${esc(r.best.url)}">${esc(r.shopName)}</a> ${money(r.best.perMg, cur())}/mg (${esc(r.best.dose || '')} ${esc(price(r.best))}) <b>−${Math.round(r.gap * 100)}%</b>${r.n > 1 ? ` · nog ${r.n - 1} shop${r.n > 2 ? 's' : ''}` : ''}`).join('\n') +
+    const size = o => (o.dose && !/[x×]/.test(o.dose) ? o.dose : vialMg(o) + ' mg');
+    return `🕵️ <b>Concurrentie: hier zijn anderen goedkoper</b>\n<i>Dezelfde losse vial (zelfde grootte) bij een andere shop. Pakken, capsules, pennen en bundels tellen niet mee.</i>\n\n` +
+      show.map(r => `• <b>${esc(labelOf(r.me))} ${esc(size(r.me))}</b>: jij ${esc(price(r.me))} · <a href="${esc(r.best.url)}">${esc(r.shopName)}</a> ${esc(price(r.best))}${vialMg(r.best) !== vialMg(r.me) ? ` (${esc(size(r.best))})` : ''} <b>−${Math.round(r.gap * 100)}%</b>${r.n > 1 ? ` · nog ${r.n - 1} shop${r.n > 2 ? 's' : ''} goedkoper` : ''}`).join('\n') +
       (rows.length > show.length ? `\n\n…en nog ${rows.length - show.length}. Alles: /concurrentie` : '') + '\n\n<i>Alleen voor jou zichtbaar.</i>';
   }
 
