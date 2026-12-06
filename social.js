@@ -49,7 +49,7 @@ module.exports = function createSocial({ dir }) {
       ai: { enabled: true, key: '', model: '', daily: 400, perUser: 30 },
       poll: { enabled: true, day: 4, time: '19:30' },
       quiz: { enabled: true, days: [3, 0], time: '20:00' },
-      compete: { enabled: true, time: '10:00', minPct: 5, discount: 0, until: '' },
+      compete: { enabled: true, time: '10:00', minPct: 5, discount: 0, until: '', ignore: [] },
       wishes: { enabled: true, day: 1, time: '10:00' },
       faq: { enabled: true, items: [
         { keys: 'betalen, betaal, ideal, betaling, bunq', answer: 'Betalen gaat met iDEAL via een bunq-betaallink. Je ziet de betaalknop meteen na je bestelling en krijgt de link ook per mail.' },

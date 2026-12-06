@@ -1097,21 +1097,30 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
       const k = o.peptide + '|' + vialMg(o); if (!ours.has(k) || o.price < ours.get(k).price) ours.set(k, o);
     }
     const min = (s.compete?.minPct ?? 5) / 100;
+    // Shops die je zelf hebt uitgesloten (/negeer shop.nl)
+    const ignore = new Set((s.compete?.ignore || []).map(h => host(h)));
+    const ignored = id => ignore.has(host((shops.find(x => x.id === id) || {}).url || ''));
     const byPep = new Map();
+    const odd = [];
     for (const me of ours.values()) {
       const mg = vialMg(me);
-      const cheaper = offers.filter(o => o.shopId !== shop.id && o.peptide === me.peptide && vial(o) && Math.abs(vialMg(o) - mg) <= mg * 0.15 && o.perMg < me.perMg * (1 - min))
-        .sort((a, b) => a.perMg - b.perMg);
+      const same = offers.filter(o => o.shopId !== shop.id && !ignored(o.shopId) && o.peptide === me.peptide && vial(o) && Math.abs(vialMg(o) - mg) <= mg * 0.15);
+      // Verdacht lage prijs (minder dan de helft van het midden van alle shops): waarschijnlijk verkeerd uitgelezen
+      // (bijv. de prijs van een kleinere vial). Niet meetellen, wel apart noemen zodat je het zelf kunt nakijken.
+      const all = [...same.map(o => o.perMg), me.perMg / (1 - (myDiscount().pct || 0) / 100)].sort((a, b) => a - b);
+      const median = all[Math.floor(all.length / 2)];
+      const fair = all.length >= 3 ? same.filter(o => { const bad = o.perMg < median * 0.5; if (bad) odd.push({ o, me, shopName: nameOf(o.shopId) }); return !bad; }) : same;
+      const cheaper = fair.filter(o => o.perMg < me.perMg * (1 - min)).sort((a, b) => a.perMg - b.perMg);
       if (!cheaper.length) continue;
       const row = { pep: me.peptide, me, best: cheaper[0], shopName: nameOf(cheaper[0].shopId), n: new Set(cheaper.map(o => o.shopId)).size, gap: 1 - cheaper[0].perMg / me.perMg };
       // Per peptide alleen de grootte met het grootste verschil
       if (!byPep.has(row.pep) || row.gap > byPep.get(row.pep).gap) byPep.set(row.pep, row);
     }
     const rows = [...byPep.values()].sort((a, b) => b.gap - a.gap);
-    return { shop, rows, disc };
+    return { shop, rows, disc, odd };
   }
   function competeText(all) {
-    const { shop, rows, disc } = competition();
+    const { shop, rows, disc, odd } = competition();
     if (!shop) return 'De prijzen van je shop zijn nog niet bekend.';
     const until = disc.until ? ' t/m ' + new Date(disc.until + 'T12:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' }) : '';
     const dl = disc.pct ? `\n🏷️ <i>Met jouw korting van ${disc.pct}%${until} (${disc.from === 'site' ? 'actie op de website' : 'ingesteld met /mijnkorting'}): jouw prijzen ná korting.</i>` : `\n<i>Zonder korting. Heb je nu korting op alles? Stuur /mijnkorting 15</i>`;
@@ -1120,7 +1129,10 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const size = o => (o.dose && !/[x×]/.test(o.dose) ? o.dose : vialMg(o) + ' mg');
     return `🕵️ <b>Concurrentie: hier zijn anderen goedkoper</b>\n<i>Dezelfde losse vial (zelfde grootte) bij een andere shop. Pakken, capsules, pennen en bundels tellen niet mee.</i>${dl}\n\n` +
       show.map(r => `• <b>${esc(labelOf(r.me))} ${esc(size(r.me))}</b>: jij ${r.me.before ? `<s>${esc(money(r.me.before, cur()))}</s> ` : ''}${esc(price(r.me))} · <a href="${esc(r.best.url)}">${esc(r.shopName)}</a> ${esc(price(r.best))}${vialMg(r.best) !== vialMg(r.me) ? ` (${esc(size(r.best))})` : ''} <b>−${Math.round(r.gap * 100)}%</b>${r.n > 1 ? ` · nog ${r.n - 1} shop${r.n > 2 ? 's' : ''} goedkoper` : ''}`).join('\n') +
-      (rows.length > show.length ? `\n\n…en nog ${rows.length - show.length}. Alles: /concurrentie` : '') + '\n\n<i>Alleen voor jou zichtbaar.</i>';
+      (rows.length > show.length ? `\n\n…en nog ${rows.length - show.length}. Alles: /concurrentie` : '') +
+      (odd.length ? `\n\n⚠️ <b>Niet meegeteld, verdacht laag</b> <i>(minder dan de helft van wat de andere shops vragen, waarschijnlijk verkeerd uitgelezen):</i>\n` + odd.slice(0, 6).map(x => `• ${esc(labelOf(x.me))} ${esc(vialMg(x.me) + ' mg')}: <a href="${esc(x.o.url)}">${esc(x.shopName)}</a> ${esc(price(x.o))}`).join('\n') : '') +
+      ((st().compete?.ignore || []).length ? `\n\n🙈 Genegeerd: ${esc(st().compete.ignore.join(', '))}` : '') +
+      '\n\n<i>Klopt een shop niet? Stuur /negeer shopnaam.nl. Alleen voor jou zichtbaar.</i>';
   }
 
   // ---------- Wat leden willen (wekelijks, alleen voor jou) ----------
@@ -1581,11 +1593,21 @@ ${faqs || '-'}`;
       case 'vraag': case 'ask':
         if ((s.ai || {}).enabled && (s.ai || {}).key) return aiChat(m, arg.trim());
         reply = 'De AI-chat staat nog niet aan.'; break;
-      case 'concurrentie': case 'mijnkorting':
+      case 'concurrentie': case 'mijnkorting': case 'negeer':
         // Alleen voor de beheerder, privé. Anders uitleggen waarom er niets gebeurt (in plaats van stil blijven).
         if (!priv) break;
         if (!s.adminId || from.id !== s.adminId) { reply = '🔒 Dit commando is alleen voor de beheerder. Koppel jezelf eerst: stuur <code>/koppel CODE</code> (de code staat in Ghost Poster bij 🔗 Koppelen → 🤖 Bot).'; break; }
         if (cmd === 'concurrentie') { reply = competeText(true); break; }
+        if (cmd === 'negeer') {
+          // /negeer shop.nl (uitsluiten) · /negeer -shop.nl (weer meetellen) · /negeer (lijst)
+          const list = new Set(s.compete?.ignore || []);
+          const a = arg.trim().toLowerCase(), undo = a.startsWith('-'), h = host(a.replace(/^-/, ''));
+          if (!h) { reply = list.size ? `🙈 Genegeerd in het concurrentie-alarm: ${esc([...list].join(', '))}\n\nWeer meetellen: <code>/negeer -shopnaam.nl</code>` : '🙈 Je negeert nog geen shops. Gebruik: <code>/negeer shopnaam.nl</code>'; break; }
+          if (undo) list.delete(h); else list.add(h);
+          s.compete = { ...(s.compete || {}), ignore: [...list] }; saveSettings();
+          reply = (undo ? `✅ ${esc(h)} telt weer mee.` : `✅ ${esc(h)} telt niet meer mee in het concurrentie-alarm. Terugdraaien: <code>/negeer -${esc(h)}</code>`) + '\n\n' + competeText(true);
+          break;
+        }
         {
           // /mijnkorting 15 · /mijnkorting 15 31-12 (t/m 31 december) · /mijnkorting 0 (uit)
           const mm = /^\s*(\d{1,2})\s*%?\s*(?:t\/m\s*)?(?:(\d{1,2})[-\/.](\d{1,2})(?:[-\/.](\d{2,4}))?)?\s*$/.exec(arg || '');
