@@ -1825,7 +1825,8 @@ ${faqs || '-'}`;
         text: `⏰ <b>Niet vergeten, ${esc(p.name)}!</b>\n\nJe ${esc(p.what)} verloopt <b>${esc(untilTxt(p))}</b>.\n\n🏷️ Jouw code: <code>${esc(p.code)}</code>\n👉 Bestel op ${esc(st().shop)} en zet de code in het opmerkingenveld.` }).catch(() => {});
     }
     // Nieuwe lage prijzen
-    if ((s.launch || {}).enabled !== false && Date.now() - (D.launchCheck || 0) > 10 * 60e3) {
+    // launch.from: niet vóór deze datum (bijv. pas op 1 januari, niet als je vandaag alleen de pagina's gelijktrekt)
+    if ((s.launch || {}).enabled !== false && !(s.launch?.from && t.day < s.launch.from) && Date.now() - (D.launchCheck || 0) > 10 * 60e3) {
       D.launchCheck = Date.now();
       const b = bulkDrops();
       if (b && b.rows.length >= 4 && Date.now() - (D.launchAt || 0) > 7 * 864e5) await postLaunch(b.rows, b.shop);

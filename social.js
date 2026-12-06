@@ -55,7 +55,7 @@ module.exports = function createSocial({ dir }) {
       prize: { text: 'gratis BAC-water (10 ml) bij je volgende bestelling', days: 3 },
       advent: { enabled: true, time: '12:00' }, milestone: { enabled: true },
       welcomeGift: { enabled: true, text: 'gratis BAC-water (10 ml) bij je eerste bestelling' },
-      launch: { enabled: true }, weekstart: { enabled: true, day: 1, time: '09:15' },
+      launch: { enabled: true, from: '2027-01-01' }, weekstart: { enabled: true, day: 1, time: '09:15' },
       faq: { enabled: true, items: [
         { keys: 'betalen, betaal, ideal, betaling, bunq', answer: 'Betalen gaat met iDEAL via een bunq-betaallink. Je ziet de betaalknop meteen na je bestelling en krijgt de link ook per mail.' },
         { keys: 'verzendkosten, verzending kost, wat kost verzend, gratis verzend, verzenden naar', answer: 'Verzending: Nederland €7,50, België €9,95, Duitsland en andere EU-landen vanaf €10,50. Binnen de EU gratis vanaf €175. Je ziet de verzendkosten altijd voordat je bestelt.' },
