@@ -4,7 +4,9 @@
   "description": "Eenvoudige website-crawler met webinterface",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "trading": "node tradingbot/bot.js",
+    "backtest": "node tradingbot/backtest.js"
   },
   "engines": {
     "node": ">=18"
