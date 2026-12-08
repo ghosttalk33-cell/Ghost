@@ -27,6 +27,12 @@ nano tradingbot/.env        # instellingen aanpassen
 npm run trading             # of: node tradingbot/bot.js
 ```
 
+Nog makkelijker: één regel die alles voor je doet (ook Telegram koppelen):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ghosttalk33-cell/Ghost/ccr-478edd1f-vn0vxf/tradingbot/setup.sh | bash
+```
+
 ### Telegram koppelen
 
 1. Open **@BotFather** in Telegram, stuur `/newbot` en kopieer het token naar `TELEGRAM_TOKEN`.
