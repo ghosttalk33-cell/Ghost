@@ -979,7 +979,7 @@ if (require.main === module) server.listen(PORT, HOST, () => {
   console.log(`\n  👻 Ghost Crawler v3 draait op http://localhost:${PORT}\n`);
   console.log(`  🇳🇱 Prijsvolger NL:   http://localhost:${PORT}/prijzen.html`);
   console.log(`  🇺🇸 Price tracker US: http://localhost:${PORT}/prices.html`);
-  console.log(`  📣 Ghost Poster (X + Telegram): http://localhost:${PORT}/poster.html\n`);
+  console.log(`  📣 Ghost Poster (X, Telegram, Facebook, Instagram): http://localhost:${PORT}/poster.html\n`);
   console.log(auth.enabled() ? '  🔒 Inloggen staat aan.\n' : '');
   console.log('  Open dit adres in je browser. Stoppen: CTRL + C\n');
 });

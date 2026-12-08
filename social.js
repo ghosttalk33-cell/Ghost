@@ -1,5 +1,6 @@
-// Ghost Poster: berichten plaatsen op X (Twitter) en Telegram.
+// Ghost Poster: berichten plaatsen op X (Twitter), Telegram, Facebook en Instagram.
 // - direct plaatsen of inplannen, met foto
+// - kant-en-klare berichten van de bot met één tik (of automatisch) op X, Facebook, Instagram (feed, reel, story)
 // - aparte tekst voor X (280 tekens) mogelijk; met X Premium lange berichten tot 25.000 tekens
 // - deal-berichten maken uit de prijsvolger (beste prijs per mg, prijsdalingen)
 // - automatisch: dagelijkse top-deals en grote prijsdalingen
@@ -20,6 +21,7 @@ module.exports = function createSocial({ dir }) {
   const DEFAULTS = {
     x: { apiKey: '', apiSecret: '', accessToken: '', accessSecret: '' },
     telegram: { botToken: '', chats: [] },
+    meta: { appId: '', pageId: '', pageName: '', pageToken: '', igId: '', igUser: '', pages: [], longLived: false, linkedAt: 0 },
     auto: {
       daily: { enabled: false, time: '19:00', region: 'nl', count: 5, targets: ['x', 'telegram'], last: '' },
       drops: { enabled: false, region: 'nl', minPct: 15, targets: ['telegram'], lastSeen: 0 },
@@ -56,6 +58,10 @@ module.exports = function createSocial({ dir }) {
       advent: { enabled: true, time: '12:00', prizes: ['gratis BAC-water (10 ml) bij je volgende bestelling', 'gratis 10 naalden bij je volgende bestelling', 'gratis alcoholdoekjes bij je volgende bestelling'] }, milestone: { enabled: true },
       welcomeGift: { enabled: true, text: 'gratis BAC-water (10 ml) bij je eerste bestelling' },
       launch: { enabled: true, from: '2027-01-01' }, weekstart: { enabled: true, day: 1, time: '09:15' },
+      // Kant-en-klare berichten van de bot meteen zelf plaatsen (zonder op een knop te tikken). Standaard uit.
+      autopost: { enabled: false, targets: ['x', 'facebook', 'instagram'] },
+      // AI-weekplanning: elke week schrijft de AI posts voor de komende week; jij keurt ze goed in Telegram.
+      plan: { enabled: true, day: 0, time: '17:00', count: 7, postTime: '12:00', targets: ['telegram', 'x', 'facebook', 'instagram'] },
       faq: { enabled: true, items: [
         { keys: 'betalen, betaal, ideal, betaling, bunq', answer: 'Betalen gaat met iDEAL via een bunq-betaallink. Je ziet de betaalknop meteen na je bestelling en krijgt de link ook per mail.' },
         { keys: 'verzendkosten, verzending kost, wat kost verzend, gratis verzend, verzenden naar', answer: 'Verzending: Nederland €7,50, België €9,95, Duitsland en andere EU-landen vanaf €10,50. Binnen de EU gratis vanaf €175. Je ziet de verzendkosten altijd voordat je bestelt.' },
@@ -122,10 +128,13 @@ module.exports = function createSocial({ dir }) {
   const xPremium = () => settings.x.premium != null ? !!settings.x.premium : /premium/i.test(settings.x.premiumAuto || '');
   const xLimit = () => xPremium() ? 25000 : 280;
   const hasTg = () => !!(settings.telegram.botToken && settings.telegram.chats.length);
+  const meta = require('./meta')({ getSettings: () => settings, saveSettings });
+  const TARGETS = ['x', 'telegram', 'facebook', 'instagram'];
   const mask = s => s ? '••••' + String(s).slice(-4) : '';
   const publicSettings = () => ({
     x: { apiKey: mask(settings.x.apiKey), apiSecret: mask(settings.x.apiSecret), accessToken: mask(settings.x.accessToken), accessSecret: mask(settings.x.accessSecret), ready: hasX(), user: settings.x.user || '', premium: xPremium(), premiumAuto: settings.x.premiumAuto || '', premiumSet: settings.x.premium ?? null, limit: xLimit() },
     telegram: { botToken: mask(settings.telegram.botToken), chats: settings.telegram.chats, ready: hasTg(), bot: settings.telegram.bot || '' },
+    meta: { ready: meta.ready(), igReady: meta.igReady(), pageName: settings.meta.pageName, igUser: settings.meta.igUser, pages: settings.meta.pages || [], longLived: !!settings.meta.longLived, appId: settings.meta.appId || '', linkedAt: settings.meta.linkedAt || 0 },
     bot: { ...settings.bot, offset: undefined, ai: { ...settings.bot.ai, key: mask(settings.bot.ai.key), hasKey: !!settings.bot.ai.key } },
     auto: settings.auto, footer: settings.footer, promos: settings.promos, promoIdx: settings.promoIdx, hashtags: settings.hashtags, autoTags: settings.autoTags,
   });
@@ -303,12 +312,84 @@ module.exports = function createSocial({ dir }) {
         post.results.telegram = { ok: !bad.length, chats: per, url: (vals.find(v => v.url) || {}).url || '', error: bad.map(v => v.error).join(' · '), t: Date.now() };
       })());
     }
+    // Facebook en Instagram (Instagram alleen met foto)
+    const buf = post.media ? fs.readFileSync(path.join(MEDIA, post.media.file)) : null;
+    for (const t of ['facebook', 'instagram']) {
+      if (!post.targets.includes(t) || (post.results[t] && post.results[t].ok)) continue;
+      jobs.push((async () => {
+        try {
+          const cap = captionFor(text);
+          post.results[t] = { ok: true, ...(t === 'facebook' ? await meta.fbPost(buf, cap) : await meta.igPhoto(buf, cap)), t: Date.now() };
+        } catch (e) { post.results[t] = { ok: false, error: e.message, t: Date.now() }; }
+      })());
+    }
     await Promise.all(jobs);
     const res = post.targets.map(t => post.results[t]).filter(Boolean);
     post.status = res.every(r => r.ok) ? 'sent' : res.some(r => r.ok) ? 'partial' : 'failed';
     post.sentAt = Date.now();
     savePosts();
     return post;
+  }
+
+  // Facebook en Instagram: dezelfde tekst, met hashtags (op Instagram vinden mensen je daarmee).
+  function captionFor(text) {
+    const tags = tagsFor(text);
+    return tags.length ? `${text}\n\n${tags.join(' ')}` : text;
+  }
+
+  // ---------- Kant-en-klare berichten van de bot plaatsen ----------
+  // d = bericht uit "📤 Delen" ({ id, text, img, story, video, kind, label }).
+  // targets: x, facebook, instagram (foto in de feed), reel (video op Instagram), story (Instagram-story).
+  const DRAFT_TARGETS = ['x', 'facebook', 'instagram', 'reel', 'story'];
+  // Facebook en Instagram (net als TikTok en YouTube) staan geen reclame of verkoop van peptides toe.
+  // Daar gaan alleen informatieve berichten heen (d.safe): geen prijzen, deals, productfoto's of shoplinks.
+  // X en Telegram krijgen alles.
+  const STRICT = ['facebook', 'instagram', 'reel', 'story'];
+  const infoCaption = text => captionFor(String(text).split('\n')
+    .filter(l => !/https?:\/\/|\bt\.me\/|www\.|\b[a-z0-9-]+\.(nl|com|be|de|eu|shop|net|org|io|co)\b|[€$]\s?\d|\d\s?[€$]|\b(korting|kopen|bestel|deal|actie|aanbieding)\b/i.test(l))
+    .join('\n').replace(/\n{3,}/g, '\n\n').trim());
+  const pubAvailable = (d) => {
+    const ok = !d || d.safe;
+    return { x: hasX(), facebook: ok && meta.ready(), instagram: ok && meta.igReady(), reel: ok && meta.igReady(), story: ok && meta.igReady() };
+  };
+  async function publishDraft(d, targets, { makeVideo } = {}) {
+    const read = f => f && fs.existsSync(path.join(MEDIA, f)) ? fs.readFileSync(path.join(MEDIA, f)) : null;
+    const img = read(d.img), cap = infoCaption(d.text);
+    d.published = d.published || {};
+    const res = {};
+    for (const t of targets.filter(x => DRAFT_TARGETS.includes(x))) {
+      if (d.published[t] && d.published[t].ok) { res[t] = d.published[t]; continue; }
+      try {
+        let r;
+        if (STRICT.includes(t) && !d.safe) throw new Error('Dit bericht gaat over prijzen of producten. Dat is op Facebook en Instagram niet toegestaan, dus alleen op X en Telegram.');
+        if (t === 'x') {
+          if (!hasX()) throw new Error('X is nog niet gekoppeld');
+          if (xLength(d.text) > xLimit()) throw new Error(`Tekst is te lang voor X (${xLength(d.text)}/${xLimit()})`);
+          r = await xPost(d.text, img ? { file: d.img, type: 'image/png' } : null);
+        } else if (t === 'facebook') r = await meta.fbPost(img, cap);
+        else if (t === 'instagram') r = await meta.igPhoto(img, cap);
+        else if (t === 'story') r = await meta.igStory(read(d.story));
+        else if (t === 'reel') {
+          const v = d.video || (makeVideo ? await makeVideo(d.id) : null);
+          if (!v) throw new Error('Er is geen video (ffmpeg ontbreekt of het bericht heeft geen plaatje)');
+          r = await meta.igReel(read(v), cap);
+        }
+        res[t] = { ok: true, ...r, t: Date.now() };
+      } catch (e) { res[t] = { ok: false, error: e.message, t: Date.now() }; }
+      d.published[t] = res[t];
+    }
+    // Ook in de geschiedenis van de Poster (📜 Geplaatst) zetten.
+    const vals = Object.values(res);
+    if (vals.length) {
+      const hist = { x: 'x', facebook: 'facebook', instagram: 'instagram', reel: 'instagram', story: 'instagram' };
+      const results = {};
+      for (const [t, r] of Object.entries(res)) if (!results[hist[t]] || r.ok) results[hist[t]] = r;
+      posts.unshift({ id: crypto.randomBytes(6).toString('hex'), created: Date.now(), sentAt: Date.now(), text: d.text, textX: '', targets: Object.keys(results), chats: [],
+        scheduleAt: 0, footer: '', media: d.img ? { file: d.img, type: 'image/png' } : null, html: '', source: 'bot: ' + (d.label || d.kind || 'bericht').replace(/^\S+\s/, ''),
+        status: vals.every(r => r.ok) ? 'sent' : vals.some(r => r.ok) ? 'partial' : 'failed', results });
+      savePosts();
+    }
+    return res;
   }
 
   function saveMedia(dataUrl) {
@@ -325,8 +406,9 @@ module.exports = function createSocial({ dir }) {
   function newPost({ text, textX, html, targets, chats, scheduleAt, media, source, footer }) {
     text = String(text || '').trim();
     if (!text) throw new Error('Tekst is leeg');
-    targets = [].concat(targets || []).filter(t => ['x', 'telegram'].includes(t));
+    targets = [].concat(targets || []).filter(t => TARGETS.includes(t));
     if (!targets.length) throw new Error('Kies minstens één platform');
+    if (targets.includes('instagram') && !media) throw new Error('Instagram heeft een foto nodig. Voeg een foto toe of vink Instagram uit.');
     const post = {
       id: crypto.randomBytes(6).toString('hex'), created: Date.now(), text, textX: String(textX || '').trim(), targets,
       chats: [].concat(chats || []).filter(Boolean), scheduleAt: scheduleAt ? Number(scheduleAt) : 0,
@@ -475,6 +557,7 @@ module.exports = function createSocial({ dir }) {
   // ---------- Bot in de groep ----------
   if (!settings.bot.adminCode) { settings.bot.adminCode = String(crypto.randomInt(100000, 999999)); saveSettings(); }
   const bot = require('./tgbot')({ dir, getSettings: () => settings, saveSettings, tg, pwData, money, footer: t => makeFooter(t),
+    pub: { available: pubAvailable, draft: publishDraft },
     xLimit, xLength, fetchNews: () => news.collect({ count: 5, translate: settings.auto.news.translate !== false }),
     // Zelfde inhoud als "Back-up downloaden" (zonder inloggegevens)
     makeBackup: () => {
@@ -511,6 +594,13 @@ module.exports = function createSocial({ dir }) {
           if (Array.isArray(b.telegram.chats)) settings.telegram.chats = [...new Set(b.telegram.chats.map(c => String(c).trim()).filter(Boolean).map(c => /^-?\d+$/.test(c) || c.startsWith('@') ? c : '@' + c.replace(/^https?:\/\/t\.me\//, '')))];
           settings.telegram.bot = '';
           if (settings.telegram.botToken) { try { settings.telegram.bot = (await tg('getMe')).username; } catch (e) { saveSettings(); return json(res, 400, { error: e.message, settings: publicSettings() }); } }
+        }
+        if (b.meta) {
+          if (b.meta.clear) meta.unlink();
+          else if (b.meta.userToken) {
+            try { await meta.link({ appId: String(b.meta.appId || settings.meta.appId || '').trim(), appSecret: String(b.meta.appSecret || '').trim(), userToken: String(b.meta.userToken).trim(), pageId: b.meta.pageId }); }
+            catch (e) { return json(res, 400, { error: e.message, settings: publicSettings() }); }
+          }
         }
         if (b.auto) {
           for (const k of ['daily', 'drops']) if (b.auto[k]) {
@@ -584,6 +674,17 @@ module.exports = function createSocial({ dir }) {
           if (a.milestone) o.milestone.enabled = !!a.milestone.enabled;
           if (a.welcomeGift) { o.welcomeGift.enabled = !!a.welcomeGift.enabled; if (typeof a.welcomeGift.text === 'string' && a.welcomeGift.text.trim()) o.welcomeGift.text = a.welcomeGift.text.trim().slice(0, 200); }
           if (a.launch) o.launch.enabled = !!a.launch.enabled;
+          const dt = v => [].concat(v || []).filter(x => DRAFT_TARGETS.includes(x) || x === 'telegram');
+          if (a.autopost) { if ('enabled' in a.autopost) o.autopost.enabled = !!a.autopost.enabled; if (a.autopost.targets) o.autopost.targets = dt(a.autopost.targets).filter(x => x !== 'telegram'); }
+          if (a.plan) {
+            const pl = o.plan;
+            if ('enabled' in a.plan) pl.enabled = !!a.plan.enabled;
+            if ('day' in a.plan) pl.day = wd(a.plan.day);
+            if (tm(a.plan.time)) pl.time = a.plan.time;
+            if (tm(a.plan.postTime)) pl.postTime = a.plan.postTime;
+            if ('count' in a.plan) pl.count = Math.min(14, Math.max(1, Math.round(+a.plan.count) || 7));
+            if (a.plan.targets) pl.targets = dt(a.plan.targets);
+          }
           if (a.weekstart) { o.weekstart.enabled = !!a.weekstart.enabled; if ('day' in a.weekstart) o.weekstart.day = wd(a.weekstart.day); if (tm(a.weekstart.time)) o.weekstart.time = a.weekstart.time; }
           if (a.wishes) { o.wishes.enabled = !!a.wishes.enabled; if ('day' in a.wishes) o.wishes.day = wd(a.wishes.day); if (tm(a.wishes.time)) o.wishes.time = a.wishes.time; }
           if (a.faq) {
@@ -603,6 +704,7 @@ module.exports = function createSocial({ dir }) {
       if (p === '/test' && req.method === 'POST') {
         const b = await body(req);
         if (b.target === 'x') { const me = await xMe(); return json(res, 200, { ok: true, msg: `Gekoppeld als @${me.username}` + (me.subscription_type ? ` (${me.subscription_type})` : '') }); }
+        if (b.target === 'meta') return json(res, 200, { ok: true, msg: await meta.test() });
         if (b.target === 'telegram') {
           const me = await tg('getMe');
           const ok = [], bad = [];

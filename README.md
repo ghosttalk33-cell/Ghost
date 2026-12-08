@@ -38,9 +38,16 @@ Twee versies van de prijsvolger voor peptidewebshops:
 - **Automatisch** prijzen bijwerken en opnieuw naar nieuwe shops zoeken
 - export naar **CSV**
 
-## 📣 Ghost Poster (X en Telegram)
+## 📣 Ghost Poster (X, Telegram, Facebook en Instagram)
 
-Op **http://localhost:3000/poster.html** plaats je berichten op **X (Twitter)** en **Telegram**:
+Op **http://localhost:3000/poster.html** plaats je berichten op **X (Twitter)**, **Telegram**, **Facebook** en **Instagram**:
+
+- **🚀 met één tik plaatsen**: elk kant-en-klaar bericht van de bot komt in Telegram met knoppen 𝕏 X · 📘 Facebook · 📸 Instagram · 🎬 Reel · 📱 Story. De bot plaatst het met plaatje en stuurt je de links
+- **🤖 automatisch plaatsen**: `/autopost aan` (of 🤖 Automatisch in de Poster), dan gaan de berichten meteen online
+- **🗓️ AI-weekplanning**: elke zondag schrijft de AI posts voor de komende week. Jij keurt ze goed met ✅, gooit ze weg met 🗑️, vraagt een nieuwe versie met 🔄, of antwoordt met je eigen tekst. Alleen goedgekeurde posts gaan op het geplande tijdstip online. Ook `/planning` en `/planning nieuw`
+- **✅ binnen de regels**: Facebook, Instagram, TikTok en YouTube staan geen reclame of verkoop van peptides toe. Daar gaan alleen informatieve berichten heen: zonder prijzen, deals, productfoto's of shoplinks. Berichten over prijzen of producten gaan alleen naar X en Telegram. Video's krijgen een label of ze geschikt zijn voor TikTok en YouTube
+- **📘 Facebook + 📸 Instagram koppelen**: Poster → 🔗 Koppelen (stap voor stap uitgelegd). Je hebt een zakelijk Instagram-account nodig dat aan een Facebook-pagina gekoppeld is
+- **TikTok en YouTube**: automatisch plaatsen kan nog niet, want die laten apps pas openbaar plaatsen na een keuring. De bot stuurt je de video's om ze zelf te plaatsen
 
 - **één bericht naar beide** tegelijk, met een foto
 - **inplannen** op een datum en tijd

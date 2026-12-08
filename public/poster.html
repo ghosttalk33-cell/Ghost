@@ -99,7 +99,10 @@
       <div class="plat">
         <label id="lx"><input type="checkbox" id="tX" checked> 𝕏 X</label>
         <label id="ltg"><input type="checkbox" id="tTg" checked> ✈️ Telegram</label>
+        <label id="lfb"><input type="checkbox" id="tFb"> 📘 Facebook</label>
+        <label id="lig"><input type="checkbox" id="tIg"> 📸 Instagram</label>
       </div>
+      <small class="muted" id="strictNote" style="display:none">⚠️ Op Facebook en Instagram zijn prijzen, deals en verkoop van peptides niet toegestaan. Plaats daar alleen informatieve berichten, anders kan je account geblokkeerd worden.</small>
 
       <div class="field">Bericht
         <textarea id="text" placeholder="Wat wil je delen?"></textarea>
@@ -165,6 +168,39 @@
 
   <!-- Automatisch -->
   <section class="panel" id="p-auto">
+    <div class="card">
+      <h3>🗓️ AI-weekplanning</h3>
+      <small class="muted">Elke week schrijft de AI posts voor de komende week en stuurt ze naar jou in Telegram. Je keurt ze goed met ✅ (of past ze aan door op de post te antwoorden). Alleen goedgekeurde posts gaan online. Informatieve posts gaan naar alle gekozen platforms, posts over de shop alleen naar X en Telegram. Nodig: de Gemini-sleutel (🤖 Bot → AI) en jezelf gekoppeld als beheerder.</small>
+      <div><label class="check"><input type="checkbox" id="plOn"> Aan</label></div>
+      <div class="row">
+        <div class="field grow">Planning maken op<select id="plDay"><option value="0">zondag</option><option value="1">maandag</option><option value="2">dinsdag</option><option value="3">woensdag</option><option value="4">donderdag</option><option value="5">vrijdag</option><option value="6">zaterdag</option></select></div>
+        <div class="field grow">om<input type="time" id="plTime" value="17:00"></div>
+      </div>
+      <div class="row">
+        <div class="field grow">Aantal posts per week<input type="number" id="plCount" min="1" max="14" value="7"></div>
+        <div class="field grow">Posten om<input type="time" id="plPostTime" value="12:00"></div>
+      </div>
+      <div class="plat">
+        <label class="check"><input type="checkbox" id="plTg"> ✈️ Telegram-groep</label>
+        <label class="check"><input type="checkbox" id="plX"> 𝕏 X</label>
+        <label class="check"><input type="checkbox" id="plFb"> 📘 Facebook</label>
+        <label class="check"><input type="checkbox" id="plIg"> 📸 Instagram</label>
+        <label class="check"><input type="checkbox" id="plReel"> 🎬 Reel</label>
+        <label class="check"><input type="checkbox" id="plStory"> 📱 Story</label>
+      </div>
+      <h3 style="margin-top:16px">🤖 Kant-en-klare berichten automatisch plaatsen</h3>
+      <small class="muted">De bot maakt elke dag berichten (nieuws, weetje, deal …). Uit: je krijgt ze in Telegram met knoppen om ze met één tik te plaatsen. Aan: ze gaan meteen online. Berichten met prijzen of producten gaan alleen naar X.</small>
+      <div><label class="check"><input type="checkbox" id="apOn"> Automatisch plaatsen</label></div>
+      <div class="plat">
+        <label class="check"><input type="checkbox" id="apX"> 𝕏 X</label>
+        <label class="check"><input type="checkbox" id="apFb"> 📘 Facebook</label>
+        <label class="check"><input type="checkbox" id="apIg"> 📸 Instagram</label>
+        <label class="check"><input type="checkbox" id="apReel"> 🎬 Reel</label>
+        <label class="check"><input type="checkbox" id="apStory"> 📱 Story</label>
+      </div>
+      <div class="row" style="margin-top:12px"><button id="savePlan" class="grow">Opslaan</button></div>
+      <div id="planMsg" class="status"></div>
+    </div>
     <div class="card">
       <h3>🧬 Dagelijks peptide-nieuws</h3>
       <small class="muted">Elke dag het nieuwste nieuws over peptides: nieuwe studies, goedkeuringen, retatrutide, tirzepatide, GLP-1, BPC-157 en meer. Uit Google News en Bing News, nooit twee keer hetzelfde.</small>
@@ -263,6 +299,37 @@
       </div>
       <div id="tgMsg" class="status"></div>
       <div id="tgFound"></div>
+    </div>
+
+    <div class="card">
+      <h3>📘 Facebook + 📸 Instagram <span id="metaState"></span></h3>
+      <small class="muted">Daarna plaatst de bot informatieve berichten met één tik (of automatisch) op je Facebook-pagina en Instagram: foto, reel en story. Berichten met prijzen of deals gaan daar nooit heen, want dat staat Meta niet toe.</small>
+      <details>
+        <summary>Hoe koppel ik Facebook en Instagram?</summary>
+        <ol class="steps">
+          <li>Je Instagram moet een <b>zakelijk account of creator-account</b> zijn en gekoppeld aan een <b>Facebook-pagina</b> (Instagram → Instellingen → Accounttype; en in Meta Business Suite de pagina koppelen).</li>
+          <li>Ga naar <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">developers.facebook.com/apps</a> → <b>App maken</b> → kies <b>Overig</b> → type <b>Zakelijk</b>. Open bij de app <b>Instellingen → Basis</b> en kopieer de <b>App-ID</b> en het <b>App-geheim</b>.</li>
+          <li>Open de <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noopener">Graph API Explorer</a>, kies rechts je app, en voeg bij <b>Machtigingen</b> toe: <code>pages_show_list</code>, <code>pages_read_engagement</code>, <code>pages_manage_posts</code>, <code>instagram_basic</code>, <code>instagram_content_publish</code>, <code>business_management</code>.</li>
+          <li>Klik op <b>Generate Access Token</b>, kies je pagina en Instagram-account en geef toestemming. Kopieer de token.</li>
+          <li>Vul alles hieronder in. Ghost maakt er een blijvende koppeling van (de token zelf verloopt na een uur, dat geeft niet).</li>
+        </ol>
+        <small class="muted">De app hoeft niet door Meta goedgekeurd te worden: jij bent de beheerder, dus je mag op je eigen pagina en Instagram plaatsen.</small>
+      </details>
+      <div class="field">App-ID<input type="text" id="metaApp" autocomplete="off" inputmode="numeric"></div>
+      <div class="field">App-geheim<input type="password" id="metaSecret" autocomplete="off"></div>
+      <div class="field">Toegangstoken (uit de Graph API Explorer)<input type="password" id="metaToken" autocomplete="off"></div>
+      <div class="field" id="metaPageBox" style="display:none">Pagina<select id="metaPage"></select></div>
+      <div class="row" style="margin-top:12px">
+        <button id="saveMeta" class="grow">Koppelen en testen</button>
+        <button id="clearMeta" class="danger small">Ontkoppelen</button>
+      </div>
+      <div id="metaMsg" class="status"></div>
+    </div>
+
+    <div class="card">
+      <h3>🎵 TikTok en ▶️ YouTube Shorts</h3>
+      <small class="muted">Automatisch plaatsen kan hier (nog) niet: TikTok en YouTube laten apps pas openbaar plaatsen na een keuring van de app, die weken kan duren. Tot die tijd staan video's die via een app geplaatst worden op <i>privé</i>.<br>
+      Wat wel kan: de bot stuurt je bij elk bericht een video (9:16). Bij informatieve video's staat ✅ <i>geschikt voor TikTok en YouTube</i>. Die zet je met twee tikken in de app. Video's met prijzen of producten zijn daar niet toegestaan.</small>
     </div>
 
     <div class="card" id="moveCard">
@@ -547,10 +614,10 @@ function counters() {
   const nx = xLength(withFooter(x));
   $('cntX').textContent = `𝕏 ${nx}/${xLimit()}`; $('cntX').className = 'counter' + (nx > xLimit() ? ' bad' : '');
   const tooLong = $('tX').checked && xLength(withFooter(own ? x : main)) > xLimit();
-  $('send').disabled = !main.trim() || (!$('tX').checked && !$('tTg').checked) || tooLong;
+  $('send').disabled = !main.trim() || (!$('tX').checked && !$('tTg').checked && !$('tFb').checked && !$('tIg').checked) || tooLong;
 }
 ['text', 'textX'].forEach(id => $(id).addEventListener('input', counters));
-['tX', 'tTg'].forEach(id => $(id).addEventListener('change', () => { platLabels(); counters(); }));
+['tX', 'tTg', 'tFb', 'tIg'].forEach(id => $(id).addEventListener('change', () => { platLabels(); counters(); }));
 $('ownX').onchange = () => { $('xBox').style.display = $('ownX').checked ? '' : 'none'; if ($('ownX').checked && !$('textX').value) $('textX').value = $('text').value; counters(); };
 $('doSchedule').onchange = () => {
   $('schedBox').style.display = $('doSchedule').checked ? '' : 'none';
@@ -561,6 +628,10 @@ function platLabels() {
   const st = S.settings || { x: {}, telegram: {} };
   $('lx').className = ($('tX').checked ? 'on' : '') + (st.x.ready ? '' : ' off');
   $('ltg').className = ($('tTg').checked ? 'on' : '') + (st.telegram.ready ? '' : ' off');
+  const m = st.meta || {};
+  $('lfb').className = ($('tFb').checked ? 'on' : '') + (m.ready ? '' : ' off');
+  $('lig').className = ($('tIg').checked ? 'on' : '') + (m.igReady ? '' : ' off');
+  $('strictNote').style.display = $('tFb').checked || $('tIg').checked ? '' : 'none';
 }
 
 // ---------- Openen in de X-app (zonder API) ----------
@@ -595,7 +666,8 @@ function renderImg() {
 
 // ---------- Plaatsen ----------
 $('send').onclick = async () => {
-  const targets = [$('tX').checked && 'x', $('tTg').checked && 'telegram'].filter(Boolean);
+  const targets = [$('tX').checked && 'x', $('tTg').checked && 'telegram', $('tFb').checked && 'facebook', $('tIg').checked && 'instagram'].filter(Boolean);
+  if (targets.includes('instagram') && !image) return toast('Instagram heeft een foto nodig');
   let scheduleAt = 0;
   if ($('doSchedule').checked) {
     scheduleAt = new Date($('when').value).getTime();
@@ -611,7 +683,7 @@ $('send').onclick = async () => {
   counters();
 };
 
-const PN = { x: '𝕏 X', telegram: '✈️ Telegram' };
+const PN = { x: '𝕏 X', telegram: '✈️ Telegram', facebook: '📘 Facebook', instagram: '📸 Instagram' };
 function resultHtml(p) {
   return p.targets.map(t => {
     const r = p.results?.[t];
@@ -654,7 +726,7 @@ document.addEventListener('click', async e => {
     if (b.dataset.retry || b.dataset.now) { b.disabled = true; b.textContent = 'Bezig…'; await api('/posts/' + id + '/retry', { method: 'POST' }); }
     if (b.dataset.copy) {
       $('text').value = p.text; $('textX').value = p.textX || ''; $('ownX').checked = !!p.textX; $('ownX').onchange();
-      $('tX').checked = p.targets.includes('x'); $('tTg').checked = p.targets.includes('telegram'); platLabels(); counters(); show('new'); window.scrollTo(0, 0); return;
+      $('tX').checked = p.targets.includes('x'); $('tTg').checked = p.targets.includes('telegram'); $('tFb').checked = p.targets.includes('facebook'); $('tIg').checked = p.targets.includes('instagram'); platLabels(); counters(); show('new'); window.scrollTo(0, 0); return;
     }
     await load();
   } catch (err) { toast(err.message); await load(); }
@@ -734,6 +806,21 @@ function renderSettings() {
   $('tgToken').placeholder = st.telegram.botToken || '123456:ABC…';
   if (document.activeElement !== $('tgChats')) $('tgChats').value = st.telegram.chats.join('\n');
   $('notConnected').style.display = st.x.ready || st.telegram.ready ? 'none' : '';
+  const mt = st.meta || {};
+  $('metaState').innerHTML = mt.ready ? `<span class="b ok">✓ ${esc(mt.pageName)}${mt.igUser ? ' · @' + esc(mt.igUser) : ''}</span>` + (mt.igReady ? '' : ' <span class="b warn">geen Instagram</span>') : '<span class="b">niet gekoppeld</span>';
+  if (mt.appId && !$('metaApp').value) $('metaApp').value = mt.appId;
+  $('metaPageBox').style.display = (mt.pages || []).length > 1 ? '' : 'none';
+  $('metaPage').innerHTML = (mt.pages || []).map(p => `<option value="${esc(p.id)}"${p.name === mt.pageName ? ' selected' : ''}>${esc(p.name)}${p.ig ? ' (Instagram: ' + esc(p.ig) + ')' : ''}</option>`).join('');
+  const pl = st.bot.plan || {}, ap = st.bot.autopost || {};
+  if (!renderSettings.planDone) {
+    renderSettings.planDone = true;
+    $('plOn').checked = !!pl.enabled; $('plDay').value = pl.day ?? 0; $('plTime').value = pl.time || '17:00'; $('plCount').value = pl.count || 7; $('plPostTime').value = pl.postTime || '12:00';
+    const pt = pl.targets || [];
+    [['plTg', 'telegram'], ['plX', 'x'], ['plFb', 'facebook'], ['plIg', 'instagram'], ['plReel', 'reel'], ['plStory', 'story']].forEach(([id, t]) => $(id).checked = pt.includes(t));
+    $('apOn').checked = !!ap.enabled;
+    const at = ap.targets || [];
+    [['apX', 'x'], ['apFb', 'facebook'], ['apIg', 'instagram'], ['apReel', 'reel'], ['apStory', 'story']].forEach(([id, t]) => $(id).checked = at.includes(t));
+  }
   if (renderSettings.done) { platLabels(); return; }
   renderSettings.done = true;
   // X nog niet gekoppeld: standaard niet via de server naar X sturen (gebruik dan de knop "Open in X-app").
@@ -777,6 +864,29 @@ $('saveTg').onclick = async () => {
   if (!S.settings.telegram.chats.length) { $('tgMsg').innerHTML = `✅ Bot <b>@${esc(S.settings.telegram.bot)}</b> gevonden. Vul nu je kanaal in.`; return; }
   try { const r = await api('/test', { method: 'POST', body: { target: 'telegram' } }); $('tgMsg').innerHTML = (r.ok ? '✅ ' : '') + esc(r.msg); }
   catch (e) { $('tgMsg').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+};
+$('saveMeta').onclick = async () => {
+  const body = { meta: { appId: $('metaApp').value.trim(), appSecret: $('metaSecret').value.trim(), userToken: $('metaToken').value.trim(), pageId: $('metaPage').value || '' } };
+  if (!body.meta.userToken && S.settings.meta?.ready) {
+    try { const r = await api('/test', { method: 'POST', body: { target: 'meta' } }); $('metaMsg').innerHTML = '✅ ' + esc(r.msg); } catch (e) { $('metaMsg').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+    return;
+  }
+  if (!body.meta.userToken) return toast('Vul de toegangstoken in');
+  if (!body.meta.appSecret) toast('Zonder app-geheim verloopt de koppeling binnen een uur');
+  if (!(await saveSettings(body, $('metaMsg')))) return;
+  $('metaSecret').value = ''; $('metaToken').value = '';
+  try { const r = await api('/test', { method: 'POST', body: { target: 'meta' } }); $('metaMsg').innerHTML = '✅ ' + esc(r.msg); }
+  catch (e) { $('metaMsg').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+};
+$('clearMeta').onclick = async () => { if (confirm('Facebook en Instagram ontkoppelen?')) { await saveSettings({ meta: { clear: true } }, $('metaMsg')); $('metaMsg').textContent = 'Ontkoppeld.'; } };
+$('savePlan').onclick = async () => {
+  const pick = list => list.filter(([id]) => $(id).checked).map(([, t]) => t);
+  const body = { bot: {
+    plan: { enabled: $('plOn').checked, day: $('plDay').value, time: $('plTime').value, count: $('plCount').value, postTime: $('plPostTime').value,
+      targets: pick([['plTg', 'telegram'], ['plX', 'x'], ['plFb', 'facebook'], ['plIg', 'instagram'], ['plReel', 'reel'], ['plStory', 'story']]) },
+    autopost: { enabled: $('apOn').checked, targets: pick([['apX', 'x'], ['apFb', 'facebook'], ['apIg', 'instagram'], ['apReel', 'reel'], ['apStory', 'story']]) },
+  } };
+  if (await saveSettings(body, $('planMsg'))) $('planMsg').textContent = '✅ Opgeslagen.';
 };
 $('clearTg').onclick = async () => { if (confirm('Telegram ontkoppelen?')) { await saveSettings({ telegram: { clear: true, chats: [] } }, $('tgMsg')); $('tgMsg').textContent = 'Ontkoppeld.'; } };
 $('findChats').onclick = async () => {

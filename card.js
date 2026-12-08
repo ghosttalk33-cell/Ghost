@@ -240,6 +240,15 @@ function svgStory(kind, d) {
 </svg>`;
 }
 
+// SVG → PNG. De wasm-objecten meteen zelf vrijgeven: laat je dat aan de garbage collector over, dan kan die
+// midden in een volgend plaatje opruimen en crasht Ghost ("recursive use of an object … unsafe aliasing").
+function toPngBuffer(svgText) {
+  const r = new Resvg(svgText, { fitTo: { mode: 'width', value: 1080 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: 'Montserrat' } });
+  let img;
+  try { img = r.render(); return img.asPng(); }
+  finally { try { img && img.free(); } catch {} try { r.free(); } catch {} }
+}
+
 // kind: deal | tip | spotlight | drop
 // data: { title, subtitle, price, oldPrice, badge, perMg, from, text, footer, brand, usps, image: Buffer (PNG/WebP/JPEG) }
 async function render(kind, data, format) {
@@ -247,7 +256,7 @@ async function render(kind, data, format) {
   try {
     const photo = data.image ? toPng(data.image) : null;
     const make = format === 'story' ? svgStory : svg;
-    return new Resvg(make(kind, { ...data, photo }), { fitTo: { mode: 'width', value: 1080 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: 'Montserrat' } }).render().asPng();
+    return toPngBuffer(make(kind, { ...data, photo }));
   } catch { return null; }
 }
 
@@ -281,7 +290,7 @@ function svgEnd(d) {
 }
 async function renderEnd(d) {
   if (!(await init())) return null;
-  try { return new Resvg(svgEnd(d), { fitTo: { mode: 'width', value: 1080 }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: 'Montserrat' } }).render().asPng(); }
+  try { return toPngBuffer(svgEnd(d)); }
   catch { return null; }
 }
 

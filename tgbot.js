@@ -16,7 +16,7 @@ const card = require('./card');
 const video = require('./video');
 const createAI = require('./ai');
 
-module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData, money, footer, xLimit = () => 280, xLength = t => t.length, fetchNews = async () => [], makeBackup = null }) {
+module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData, money, footer, xLimit = () => 280, xLength = t => t.length, fetchNews = async () => [], makeBackup = null, pub = null }) {
   const st = () => getSettings().bot;
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -463,7 +463,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     '/warn – waarschuwing geven (na ' + ((st().antispam || {}).maxWarn || 3) + ' keer gedempt)\n/unwarn – waarschuwingen wissen\n' +
     '/mute – dempen (24 uur), of bijv. <code>/mute 30m</code>, <code>/mute 2u</code>, <code>/mute 3d</code>\n/unmute – weer laten praten\n' +
     '/kick – uit de groep halen (kan opnieuw lid worden)\n/ban – verbannen (kan niet terugkomen)\n/unban – verbanning opheffen\n/del – het bericht verwijderen' +
-    '\n\n<b>Privé met de bot:</b>\n⚡ /flash bpc 20% 3u – flash deal in de groep\n🎁 /winnaars – uitgedeelde prijzen · /gebruikt CODE\n🗓️ /week – top-3-check en planning\n🕵️ /concurrentie · /mijnkorting 15 · /negeer shop.nl';
+    '\n\n<b>Privé met de bot:</b>\n⚡ /flash bpc 20% 3u – flash deal in de groep\n🎁 /winnaars – uitgedeelde prijzen · /gebruikt CODE\n🗓️ /week – top-3-check en planning\n🕵️ /concurrentie · /mijnkorting 15 · /negeer shop.nl\n🗓️ /planning – AI-weekplanning (/planning nieuw)\n🤖 /autopost aan|uit – berichten automatisch plaatsen op X, Facebook en Instagram';
   async function permsOf(chatId) {
     try { const c = await tg('getChat', { chat_id: chatId }); if (c.permissions) return c.permissions; } catch {}
     return { can_send_messages: true, can_send_audios: true, can_send_documents: true, can_send_photos: true, can_send_videos: true, can_send_video_notes: true, can_send_voice_notes: true, can_send_polls: true, can_send_other_messages: true, can_add_web_page_previews: true };
@@ -595,7 +595,8 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     }
   }
   async function onCallback(cq) {
-    const [kind, id] = String(cq.data || '').split(':');
+    const [kind, id, arg] = String(cq.data || '').split(':');
+    if (kind === 'pub' || kind === 'plan') return onAdminButton(cq, kind, id, arg);
     if (kind !== 'v') return tg('answerCallbackQuery', { callback_query_id: cq.id });
     if (String(cq.from.id) !== id) return tg('answerCallbackQuery', { callback_query_id: cq.id, text: 'Deze knop is niet voor jou 🙂', show_alert: false });
     const chatId = cq.message.chat.id;
@@ -612,6 +613,207 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     await tg('deleteMessage', { chat_id: chatId, message_id: cq.message.message_id }).catch(() => {});
     await sendWelcome(chatId, [cq.from]).catch(() => {});
   }
+  // Knoppen voor de beheerder: plaatsen (pub) en de weekplanning (plan).
+  async function onAdminButton(cq, kind, id, arg) {
+    const s = st();
+    const answer = text => tg('answerCallbackQuery', { callback_query_id: cq.id, text }).catch(() => {});
+    if (!s.adminId || cq.from.id !== s.adminId) return answer('Deze knop is alleen voor de beheerder.');
+    const msg = cq.message || {};
+    const keepUrlRows = () => ((msg.reply_markup || {}).inline_keyboard || []).filter(r => r.every(b => b.url));
+    if (kind === 'pub') {
+      const d = (D.xDrafts || []).find(x => x.id === id);
+      if (!d) return answer('Dit bericht is niet meer bewaard (te oud).');
+      const av = pub ? pub.available(d) : {};
+      const targets = arg === 'all' ? ['x', 'facebook', 'instagram'].filter(t => av[t]) : [arg];
+      if (!targets.length || !targets.every(t => av[t])) return answer('Dit kan hier niet: niet gekoppeld, of een verkoopbericht (die mogen niet op Facebook/Instagram).');
+      await answer(arg === 'reel' ? '⏳ Video maken en plaatsen… (kan een paar minuten duren)' : '⏳ Bezig met plaatsen…');
+      // Op de achtergrond: een reel kan minuten duren en de bot moet intussen gewoon blijven werken.
+      (async () => {
+        await publishDraftNow(d, targets, msg.message_id);
+        await tg('editMessageReplyMarkup', { chat_id: msg.chat.id, message_id: msg.message_id, reply_markup: { inline_keyboard: [...pubRows(d), ...keepUrlRows()] } }).catch(() => {});
+      })().catch(e => { status.error = 'Plaatsen: ' + e.message; });
+      return;
+    }
+    // Weekplanning
+    const plan = D.plan || { items: [] };
+    if (id === 'all') {
+      let n = 0;
+      for (const it of plan.items) if (it.status === 'pending') { it.status = 'approved'; n++; }
+      save();
+      await answer(n ? `✅ ${n} posts goedgekeurd` : 'Er was niets meer goed te keuren');
+      for (const it of plan.items) if (it.msg) await tg('editMessageReplyMarkup', { chat_id: s.adminId, message_id: it.msg, reply_markup: { inline_keyboard: planButtons(it) } }).catch(() => {});
+      return;
+    }
+    const it = plan.items.find(x => x.id === id);
+    if (!it) return answer('Deze post staat niet meer in de planning.');
+    if (it.status === 'posted' || it.status === 'posting') return answer('Deze post is al geplaatst.');
+    if (arg === 'now') {
+      await answer('🚀 Bezig met plaatsen…');
+      (async () => {
+        await postPlanItem(it);
+        await tg('editMessageText', { chat_id: s.adminId, message_id: it.msg, parse_mode: 'HTML', text: planItemText(it), reply_markup: { inline_keyboard: planButtons(it) } }).catch(() => {});
+      })().catch(e => { it.status = 'failed'; save(); status.error = 'Planning: ' + e.message; });
+      return;
+    }
+    if (arg === 'ok') { it.status = 'approved'; save(); await answer('✅ Goedgekeurd'); }
+    else if (arg === 'no') { it.status = 'rejected'; save(); await answer('🗑️ Gaat niet online'); }
+    else if (arg === 'new') {
+      await answer('🔄 Nieuwe versie schrijven…');
+      try {
+        const [fresh] = await planWrite(1, plan.items.map(x => x.title));
+        if (fresh) { Object.assign(it, { title: fresh.title, text: fresh.text, shop: !!fresh.shop, status: 'pending' }); save(); }
+      } catch (e) { await tg('sendMessage', { chat_id: s.adminId, text: '⚠️ ' + e.message }).catch(() => {}); }
+      await tg('editMessageText', { chat_id: s.adminId, message_id: it.msg, parse_mode: 'HTML', text: planItemText(it), reply_markup: { inline_keyboard: planButtons(it) } }).catch(() => {});
+      return;
+    }
+    await tg('editMessageText', { chat_id: s.adminId, message_id: it.msg, parse_mode: 'HTML', text: planItemText(it), reply_markup: { inline_keyboard: planButtons(it) } }).catch(() => {});
+  }
+
+  // ---------- 🗓️ AI-weekplanning ----------
+  // Elke week schrijft de AI posts voor de komende week. Jij keurt ze goed in Telegram (of past ze aan door
+  // op het bericht te antwoorden met je eigen tekst). Op de geplande tijd gaan de goedgekeurde posts online.
+  const DAYS = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
+  const addDays = (day, n) => new Date(Date.parse(day + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const dayName = day => DAYS[new Date(day + 'T12:00:00Z').getUTCDay()];
+  function parseJsonList(out) {
+    const t = String(out || '').replace(/```(?:json)?/gi, '');
+    const a = t.indexOf('['), b = t.lastIndexOf(']');
+    if (a < 0 || b <= a) throw new Error('De AI gaf geen bruikbare lijst terug. Probeer het opnieuw.');
+    const arr = JSON.parse(t.slice(a, b + 1));
+    return (Array.isArray(arr) ? arr : []).map(x => ({
+      title: String(x.titel || x.title || '').replace(/\s+/g, ' ').trim().slice(0, 60),
+      shop: /shop|verkoop|service/i.test(String(x.soort || x.type || '')),
+      text: String(x.tekst || x.text || '').trim().slice(0, 1500),
+    })).filter(x => x.title && x.text);
+  }
+  async function planWrite(n, avoid = []) {
+    const a = st().ai || {};
+    if (!a.key) throw new Error('Voor de weekplanning is een Gemini-sleutel nodig (Poster → 🔗 Koppelen → 🤖 Bot → AI).');
+    const { shop, list } = shopOffers();
+    const peps = [...new Set(list.filter(o => o.inStock !== false).map(o => o.peptide).filter(Boolean))].slice(0, 40);
+    const g = groupLink();
+    const sys = `Je bent de social-media-redacteur van ${shop ? host(shop.url) : 'een Nederlandse peptide-webshop'}${g ? ` en de Telegram-groep ${g}` : ''}. ` +
+      `Schrijf ${n} verschillende posts voor X, Instagram, Facebook en Telegram. Regels: ` +
+      'Nederlands, gewone taal, enthousiast maar eerlijk; elke post 2 tot 4 korte zinnen (maximaal 450 tekens) met 1 tot 3 passende emoji; ' +
+      'wissel de soorten af: een weetje over een peptide of over onderzoek, uitleg van een begrip (bijvoorbeeld COA, zuiverheid, bewaren, labtests), een vraag aan de volgers, iets wat veel mensen niet weten, en af en toe (hooguit 1 op de 5) iets over de service van de shop (snelle verzending, labtest bij elke batch); ' +
+      'de informatieve posts (soort "info") gaan ook naar Instagram en Facebook en moeten daarom puur informatief zijn: niets verkopen, geen shop noemen, geen oproep om iets te kopen; alleen posts van soort "shop" mogen over de shop gaan; ' +
+      'noem alleen peptides uit de gegeven lijst; geen medisch advies, geen doseringen, geen beloftes over gezondheid of resultaten; alles is alleen voor onderzoek (research use only); ' +
+      'verzin geen prijzen, kortingen, acties of cijfers; geen hashtags en geen links (die komen er vanzelf onder). ' +
+      'Antwoord alleen met JSON: een lijst van objecten {"soort": "info" of "shop", "titel": "korte kop van maximaal 35 tekens voor op het plaatje", "tekst": "de post"}.';
+    const user = `Peptides in de shop: ${peps.join(', ') || 'onbekend'}.\nOnderwerpen die al geweest zijn (niet herhalen): ${[...avoid, ...(D.planTopics || [])].slice(-40).join('; ') || 'geen'}.`;
+    const out = await ai.ask(sys, [{ role: 'user', text: user }], { maxTokens: Math.min(8000, 600 + n * 400), temperature: 0.9 });
+    return parseJsonList(out).slice(0, n);
+  }
+  const planWhen = it => `${dayName(it.date)} ${it.date.slice(8, 10)}-${it.date.slice(5, 7)} om ${it.time}`;
+  function planItemText(it) {
+    const state = { pending: '⏳ wacht op jou', approved: '✅ goedgekeurd', rejected: '🗑️ gaat niet online', posted: '🚀 geplaatst', failed: '⚠️ mislukt' }[it.status] || '';
+    const where = it.shop ? '🛒 shop-post: alleen X en Telegram' : 'ℹ️ info-post: ook Facebook en Instagram';
+    return `🗓️ <b>${esc(planWhen(it))}</b> · ${state}\n<b>${esc(it.title)}</b>\n<i>${where}</i>\n\n${esc(it.text)}` +
+      (it.status === 'pending' ? '\n\n<i>✏️ Aanpassen? Antwoord op dit bericht met je eigen tekst.</i>' : '');
+  }
+  function planButtons(it) {
+    if (it.status === 'posted') return [];
+    if (it.status === 'posting') return [];
+    const b = (text, a) => ({ text, callback_data: `plan:${it.id}:${a}` });
+    return [[
+      it.status === 'approved' ? b('↩️ Niet plaatsen', 'no') : it.status === 'rejected' ? b('✅ Toch wel', 'ok') : b('✅ Goed', 'ok'),
+      ...(it.status === 'pending' ? [b('🗑️ Weg', 'no')] : []),
+      b('🔄 Nieuw', 'new'),
+    ], [b('🚀 Nu plaatsen', 'now')]];
+  }
+  async function makePlan() {
+    const s = st(), pl = s.plan || {};
+    if (!s.adminId) throw new Error('Koppel jezelf eerst als beheerder (/koppel CODE).');
+    const n = Math.min(14, Math.max(1, pl.count || 7));
+    const posts = await planWrite(n);
+    if (!posts.length) throw new Error('De AI schreef geen posts. Probeer het opnieuw.');
+    // Tijden: één post per dag (vanaf morgen); meer dan 7 → ook een tweede post om 19:00 (of 12:00).
+    const t1 = pl.postTime || '12:00', t2 = t1 >= '17:00' ? '12:00' : '19:00';
+    const slots = [];
+    for (let d = 1; slots.length < posts.length; d++) {
+      slots.push({ date: addDays(nl().day, d), time: t1 });
+      if (posts.length > 7) slots.push({ date: addDays(nl().day, d), time: t2 });
+    }
+    slots.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    const crypto = require('crypto');
+    // Een nieuwe planning vervangt posts die nog niet goedgekeurd waren; goedgekeurde blijven staan.
+    const keep = ((D.plan || {}).items || []).filter(x => x.status === 'approved' && x.date > nl().day);
+    const items = posts.map((p, i) => ({ id: crypto.randomBytes(4).toString('hex'), ...slots[i], title: p.title, text: p.text, shop: !!p.shop, status: 'pending', msg: 0 }));
+    D.plan = { made: nl().day, items: [...keep, ...items] };
+    D.planTopics = [...(D.planTopics || []), ...items.map(x => x.title)].slice(-60);
+    save();
+    const where = (pl.targets || []).map(t => PUB_NAME[t] || t).join(', ');
+    await tg('sendMessage', { chat_id: s.adminId, parse_mode: 'HTML', text: `🗓️ <b>Planning voor de komende week</b>\n\nIk heb ${items.length} posts geschreven. Ze gaan online op: ${esc(where) || '(nog niets gekozen)'}.\n\n` +
+      'Per post: ✅ goedkeuren · 🗑️ weg · 🔄 een nieuwe versie. Wil je de tekst zelf aanpassen? Antwoord dan op die post met je eigen tekst.\n\n<i>Alleen goedgekeurde posts worden geplaatst.</i>',
+      reply_markup: { inline_keyboard: [[{ text: `✅ Alles goedkeuren (${items.length})`, callback_data: 'plan:all' }]] } });
+    for (const it of items) {
+      const m = await tg('sendMessage', { chat_id: s.adminId, parse_mode: 'HTML', text: planItemText(it), reply_markup: { inline_keyboard: planButtons(it) } }).catch(() => null);
+      if (m) { it.msg = m.message_id; save(); }
+    }
+    return items.length;
+  }
+  // Een post uit de planning plaatsen: plaatje maken, dan naar de gekozen platforms.
+  async function postPlanItem(it) {
+    const s = st(), pl = s.plan || {};
+    it.status = 'posting'; save();
+    // Productfoto alleen bij shop-posts; info-posts krijgen een plaatje zonder product (geschikt voor Facebook en Instagram).
+    const pep = it.shop ? shopOffers().list.find(o => o.peptide && o.inStock !== false && (it.title + ' ' + it.text).toLowerCase().includes(String(o.peptide).toLowerCase()) && o.peptides && o.peptides.length === 1) : null;
+    const item = { safe: !it.shop, groupText: it.text, text: forX(it.text, it.title + ' ' + it.text), card: { kind: 'tip', offer: pep || null, data: { title: it.title, text: it.text.replace(/\s+/g, ' ').slice(0, 260), footer: it.shop ? s.shop : groupLink() || '' } } };
+    const targets = (pl.targets || []).filter(t => !it.shop || ['x', 'telegram'].includes(t));
+    const lines = [];
+    if (targets.includes('telegram')) { await toGroupAlways(item); lines.push('✅ ' + PUB_NAME.telegram); }
+    const others = targets.filter(t => t !== 'telegram');
+    let ok = true;
+    if (others.length && pub) {
+      const d = await sendXDraft('plan', item, { quiet: true });
+      const av = pub.available(d);
+      const can = others.filter(t => av[t]);
+      if (can.length) {
+        const res = await pub.draft(d, can, { makeVideo });
+        save();
+        lines.push(pubResult(res));
+        ok = Object.values(res).some(r => r.ok);
+      }
+      const missing = others.filter(t => !av[t]);
+      if (missing.length) lines.push(`⏭️ Overgeslagen (niet gekoppeld): ${missing.map(t => PUB_NAME[t] || t).join(', ')}`);
+    }
+    it.status = ok ? 'posted' : 'failed'; save();
+    if (s.adminId) await tg('sendMessage', { chat_id: s.adminId, parse_mode: 'HTML', disable_web_page_preview: true, text: `🗓️ <b>Geplande post: ${esc(it.title)}</b>\n${lines.join('\n') || 'Geen platforms gekozen.'}` }).catch(() => {});
+  }
+  // Zoals toGroup, maar ook als "ook in de groep" bij de X-berichten uit staat.
+  async function toGroupAlways(item) {
+    const html = esc(item.groupText || item.text).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>');
+    const img = await png(item);
+    for (const c of getSettings().telegram.chats || []) {
+      try {
+        if (img && html.length <= 1024) await sendPhoto(c, img, html);
+        else { if (img) await sendPhoto(c, img); await tg('sendMessage', { chat_id: c, text: html, parse_mode: 'HTML', disable_web_page_preview: true }); }
+      } catch (e) { status.error = e.message; }
+    }
+  }
+  function planOverview() {
+    const items = ((D.plan || {}).items || []).filter(x => x.date >= nl().day && x.status !== 'rejected').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    const ap = st().autopost || {};
+    const head = `🗓️ <b>Weekplanning</b>\n`;
+    const list = items.length ? items.map(x => `${{ pending: '⏳', approved: '✅', posted: '🚀', failed: '⚠️', posting: '⏳' }[x.status] || '•'} ${esc(planWhen(x))}: ${esc(x.title)}`).join('\n') : 'Er staat nog niets gepland.';
+    return head + list + `\n\n<b>Commando's</b>\n/planning nieuw – nu een nieuwe planning laten schrijven\n/autopost ${ap.enabled ? 'uit' : 'aan'} – kant-en-klare berichten ${ap.enabled ? 'niet meer' : 'voortaan'} automatisch plaatsen (nu ${ap.enabled ? 'aan' : 'uit'})`;
+  }
+  async function planTick(t) {
+    const s = st(), pl = s.plan || {};
+    if (!pl.enabled || !s.adminId) return;
+    // Nieuwe planning op de gekozen dag en tijd
+    if (D.planMade !== t.day && t.wd === Number(pl.day ?? 0) && past(t, pl.time || '17:00') && (s.ai || {}).key) {
+      D.planMade = t.day; save();
+      await makePlan().catch(e => tg('sendMessage', { chat_id: s.adminId, text: '⚠️ Weekplanning: ' + e.message }).catch(() => {}));
+    }
+    // Goedgekeurde posts plaatsen als hun tijd gekomen is (niet meer dan een dag te laat, bijv. na een storing)
+    for (const it of ((D.plan || {}).items || [])) {
+      if (it.status !== 'approved') continue;
+      if (it.date < addDays(t.day, -1)) { it.status = 'failed'; save(); continue; }
+      if (it.date < t.day || (it.date === t.day && past(t, it.time))) await postPlanItem(it).catch(e => { it.status = 'failed'; save(); status.error = 'Planning: ' + e.message; });
+    }
+  }
+
   async function checkPending() {
     // Knop uitgezet? Wie nog wacht meteen vrijgeven (niemand verwijderen).
     if (!((st().captcha || {}).enabled)) {
@@ -826,7 +1028,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     else if (item.card.photo) data.image = await download(item.card.photo);
     data.brand = item.card.kind === 'tip' ? (await groupName()) || shopBrand() : shopBrand() || data.brand || '';
     if (item.card.kind === 'tip') data.usps = ['Uitleg en nieuws', 'Geen medisch advies', 'Research use only'];
-    if (format === 'story') { const g = groupLink(); data.cta = g ? `Join ${g}` : ''; if (item.card.kind !== 'tip' && shop) data.footer = host(shop.url); }
+    if (format === 'story') { const g = groupLink(); data.cta = g ? `Join ${g}` : ''; if (item.card.kind !== 'tip' && shop && !item.safe) data.footer = host(shop.url); }
     return card.render(item.card.kind, data, format).catch(() => null);
   }
   async function sendPhoto(chatId, buf, captionHtml, markup) {
@@ -837,11 +1039,41 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     if (markup) fd.append('reply_markup', JSON.stringify(markup));
     return tg('sendPhoto', fd);
   }
-  const X_KIND = { weekly: '🧠 Weekoverzicht', news: '🧬 Nieuws', tip: '📚 Weetje', deal: '💰 Deal', drop: '📉 Prijsdaling', spotlight: '⭐ Peptide van de week', new: '🆕 Nieuw product', restock: '🎉 Weer op voorraad', promo: '🏷️ Actie' };
-  async function sendXDraft(kind, item) {
+  const X_KIND = { weekly: '🧠 Weekoverzicht', news: '🧬 Nieuws', tip: '📚 Weetje', deal: '💰 Deal', drop: '📉 Prijsdaling', spotlight: '⭐ Peptide van de week', new: '🆕 Nieuw product', restock: '🎉 Weer op voorraad', promo: '🏷️ Actie', plan: '🗓️ Weekplanning' };
+  // ---------- Plaatsen op X, Facebook en Instagram met één tik ----------
+  const PUB_NAME = { x: '𝕏 X', facebook: '📘 Facebook', instagram: '📸 Instagram', reel: '🎬 Instagram-reel', story: '📱 Instagram-story', telegram: '✈️ Telegram-groep' };
+  function pubRows(d) {
+    if (!pub || !d) return [];
+    const id = d.id, done = d.published || {};
+    const av = pub.available(d); // verkoopberichten alleen naar X (Facebook en Instagram staan dat niet toe)
+    const open = t => av[t] && !(done[t] && done[t].ok);
+    const btn = (t, label) => open(t) ? { text: label, callback_data: `pub:${id}:${t}` } : null;
+    const main = ['x', 'facebook', 'instagram'].filter(open);
+    const rows = [];
+    if (main.length > 1) rows.push([{ text: '🚀 Plaats op ' + main.map(t => ({ x: 'X', facebook: 'Facebook', instagram: 'Instagram' })[t]).join(' + '), callback_data: `pub:${id}:all` }]);
+    const r1 = [btn('x', '𝕏 X'), btn('facebook', '📘 Facebook'), btn('instagram', '📸 Instagram')].filter(Boolean);
+    const r2 = [btn('reel', '🎬 Reel'), btn('story', '📱 Story')].filter(Boolean);
+    if (r1.length) rows.push(r1);
+    if (r2.length) rows.push(r2);
+    return rows;
+  }
+  const pubResult = res => Object.entries(res).map(([t, r]) => r.ok
+    ? `✅ ${PUB_NAME[t] || t}` + (r.url ? ` · <a href="${esc(r.url)}">bekijken</a>` : '')
+    : `❌ ${PUB_NAME[t] || t}: ${esc(r.error)}`).join('\n');
+  // Plaatst een bericht uit "📤 Delen" en meldt het resultaat aan jou.
+  async function publishDraftNow(d, targets, replyTo) {
+    const res = await pub.draft(d, targets, { makeVideo });
+    save();
+    const s = st();
+    if (s.adminId) await tg('sendMessage', { chat_id: s.adminId, parse_mode: 'HTML', disable_web_page_preview: true, text: (d.label ? `<b>${esc(d.label)}</b>\n` : '') + pubResult(res),
+      ...(replyTo ? { reply_to_message_id: replyTo, allow_sending_without_reply: true } : {}) }).catch(() => {});
+    return res;
+  }
+  async function sendXDraft(kind, item, { quiet = false } = {}) {
     const s = st();
     if (!item || !item.text) return false;
     const text = item.text;
+    if (['news', 'weekly'].includes(kind)) item.safe = true;
     const img = await png(item);
     // Bewaren voor het tabblad "📤 Delen" in de Poster: daar deel je tekst + plaatje in één keer via het deelmenu van Android.
     const id = require('crypto').randomBytes(6).toString('hex');
@@ -850,11 +1082,22 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     // Ook een story-versie (9:16) voor Instagram en TikTok
     const story = img ? await png(item, 'story') : null, sid = require('crypto').randomBytes(6).toString('hex');
     if (story) fs.writeFileSync(path.join(MEDIA, sid + '.png'), story);
-    D.xDrafts = [{ id, kind, label: X_KIND[kind] || '', text, img: img ? id + '.png' : '', story: story ? sid + '.png' : '', t: Date.now() }, ...(D.xDrafts || [])];
+    // safe = informatief (nieuws, weekoverzicht, info-posts uit de planning): mag ook op Facebook en Instagram.
+    const safe = !!item.safe || ['news', 'weekly'].includes(kind);
+    D.xDrafts = [{ id, kind, label: X_KIND[kind] || '', text, img: img ? id + '.png' : '', story: story ? sid + '.png' : '', safe, t: Date.now() }, ...(D.xDrafts || [])];
     for (const old of D.xDrafts.slice(40)) for (const f of [old.img, old.story, old.video]) if (f) fs.unlink(path.join(MEDIA, f), () => {});
     D.xDrafts = D.xDrafts.slice(0, 40); save();
+    const draft = D.xDrafts[0];
+    if (quiet) return draft; // weekplanning: die plaatst zelf en meldt het resultaat
     // En een korte video (reel) van de story, op de achtergrond: het bericht hoeft daar niet op te wachten.
-    if (story && s.xdrafts?.video !== false) makeVideo(D.xDrafts[0].id, { send: true }).catch(() => {});
+    if (story && s.xdrafts?.video !== false) makeVideo(draft.id, { send: true }).catch(() => {});
+    // Automatisch plaatsen staat aan: meteen op de gekozen platforms (de knoppen hieronder blijven voor de rest).
+    const ap = s.autopost || {};
+    if (pub && ap.enabled && (ap.targets || []).length) {
+      const av = pub.available(draft);
+      const targets = ap.targets.filter(t => av[t]);
+      if (targets.length) publishDraftNow(draft, targets).catch(e => { status.error = 'Automatisch plaatsen: ' + e.message; });
+    }
     const row1 = [
       { text: '𝕏 Alleen tekst', url: 'https://x.com/intent/post?text=' + encodeURIComponent(text) },
       { text: '📲 WhatsApp', url: 'https://wa.me/?text=' + encodeURIComponent(text) },
@@ -862,29 +1105,31 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     if (!s.adminId) return true; // niet gekoppeld: alleen klaarzetten in de Poster (📤 Delen)
     const shareUrl = `http://localhost:${process.env.PORT || 3000}/poster.html?tab=share#${id}`;
     if (img) await sendPhoto(s.adminId, img, '🖼️ <i>Plaatje bij het bericht hieronder.</i>').catch(() => {});
-    const head = `𝕏 <b>Klaar voor X en WhatsApp · ${X_KIND[kind] || ''}</b>\n`;
-    const howto = img ? `<i>📤 Met plaatje: tik op "Delen met plaatje" (opent Ghost) en kies X of WhatsApp.</i>\n\n` : `<i>Tik op een knop, kies je account of chat en verstuur.</i>\n\n`;
+    const pr = pubRows(draft);
+    const head = pr.length ? `🚀 <b>Klaar om te plaatsen · ${X_KIND[kind] || ''}</b>\n` : `𝕏 <b>Klaar voor X en WhatsApp · ${X_KIND[kind] || ''}</b>\n`;
+    const howto = pr.length ? `<i>Tik op een knop: ik plaats het bericht met plaatje meteen voor je.</i>\n\n`
+      : img ? `<i>📤 Met plaatje: tik op "Delen met plaatje" (opent Ghost) en kies X of WhatsApp.</i>\n\n` : `<i>Tik op een knop, kies je account of chat en verstuur.</i>\n\n`;
     try {
       await tg('sendMessage', { chat_id: s.adminId, parse_mode: 'HTML', disable_web_page_preview: true, text: head + howto + esc(text),
-        reply_markup: { inline_keyboard: img ? [[{ text: '📤 Delen met plaatje', url: shareUrl }], row1] : [row1] } });
+        reply_markup: { inline_keyboard: [...pr, ...(img ? [[{ text: '📤 Delen met plaatje', url: shareUrl }], row1] : [row1])] } });
     } catch (e) {
       // Accepteert Telegram de link naar Ghost op je telefoon niet? Dan zonder die knop, met uitleg.
       await tg('sendMessage', { chat_id: s.adminId, parse_mode: 'HTML', disable_web_page_preview: true,
-        text: head + (img ? `<i>📤 Met plaatje delen: open Ghost (${esc(shareUrl.replace(/#.*$/, ''))}) → tabblad 📤 Delen.</i>\n\n` : howto) + esc(text), reply_markup: { inline_keyboard: [row1] } });
+        text: head + (img && !pr.length ? `<i>📤 Met plaatje delen: open Ghost (${esc(shareUrl.replace(/#.*$/, ''))}) → tabblad 📤 Delen.</i>\n\n` : howto) + esc(text), reply_markup: { inline_keyboard: [...pr, row1] } });
     }
     stat('xdrafts');
     return true;
   }
   // ---------- 🎬 Korte video (reel, 9:16, 10 s) van de story ----------
   // Story-plaatje dat langzaam inzoomt, daarna het slotbeeld "Join de groep". Muziek kies je zelf in TikTok of Instagram.
-  async function endCard(kind) {
+  async function endCard(kind, safe = false) {
     const g = groupLink();
     if (!g) return null;
     let members = 0;
     try { const c = (getSettings().telegram.chats || [])[0]; if (c) members = Math.floor((await tg('getChatMemberCount', { chat_id: c })) / 10) * 10; } catch {}
     const t = card.theme(kind === 'news' || kind === 'weekly' ? 'deal' : kind);
     const { shop } = shopOffers();
-    return card.renderEnd({ group: g, name: (await groupName()) || shopBrand(), members: members >= 50 ? members : 0, acc: t.acc, bg: t.bg, shop: shop ? host(shop.url) : '' });
+    return card.renderEnd({ group: g, name: (await groupName()) || shopBrand(), members: members >= 50 ? members : 0, acc: t.acc, bg: t.bg, shop: shop && !safe ? host(shop.url) : '' });
   }
   async function makeVideo(id, { send = false } = {}) {
     const d = (D.xDrafts || []).find(x => x.id === id);
@@ -892,7 +1137,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const MEDIA = path.join(dir, 'data', 'social', 'media');
     if (d.video && fs.existsSync(path.join(MEDIA, d.video))) return d.video;
     if (!(await video.available())) return null;
-    const mp4 = await video.make(fs.readFileSync(path.join(MEDIA, d.story)), await endCard(d.kind));
+    const mp4 = await video.make(fs.readFileSync(path.join(MEDIA, d.story)), await endCard(d.kind, d.safe));
     if (!mp4) return null;
     const vid = require('crypto').randomBytes(6).toString('hex') + '.mp4';
     fs.writeFileSync(path.join(MEDIA, vid), mp4);
@@ -902,7 +1147,9 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
       const fd = new FormData();
       fd.append('chat_id', String(s.adminId));
       fd.append('video', new Blob([mp4], { type: 'video/mp4' }), `reel-${d.kind}.mp4`);
-      fd.append('caption', `🎬 <b>Video voor TikTok, Reels en Shorts · ${X_KIND[d.kind] || ''}</b>\n<i>Tik op de video → ⋮ → Opslaan in galerij, en zet hem in de app. Kies daar zelf een muziekje.</i>`);
+      fd.append('caption', d.safe
+        ? `🎬 <b>Video voor TikTok, Reels en Shorts · ${X_KIND[d.kind] || ''}</b>\n✅ <i>Informatief: geschikt voor TikTok en YouTube. Tik op de video → ⋮ → Opslaan in galerij, en zet hem in de app. Kies daar zelf een muziekje.</i>`
+        : `🎬 <b>Video · ${X_KIND[d.kind] || ''}</b>\n⚠️ <i>Gaat over prijzen of producten: alleen voor X en Telegram, niet voor TikTok, YouTube of Instagram (dat is daar niet toegestaan).</i>`);
       fd.append('parse_mode', 'HTML'); fd.append('supports_streaming', 'true'); fd.append('width', '1080'); fd.append('height', '1920'); fd.append('disable_notification', 'true');
       await tg('sendVideo', fd, 180000).catch(() => {});
     }
@@ -1876,6 +2123,17 @@ ${faqs || '-'}`;
     if (await flood(m)) return;
     if (await antispam(m)) return;
 
+    // Weekplanning aanpassen: de beheerder antwoordt privé op een geplande post met een nieuwe tekst.
+    if (chat.type === 'private' && s.adminId && m.from && m.from.id === s.adminId && m.reply_to_message && m.text && !m.text.startsWith('/')) {
+      const it = ((D.plan || {}).items || []).find(x => x.msg && x.msg === m.reply_to_message.message_id);
+      if (it && it.status !== 'posted') {
+        it.text = m.text.trim().slice(0, 1500); it.status = 'approved'; save();
+        await tg('editMessageText', { chat_id: chat.id, message_id: it.msg, parse_mode: 'HTML', text: planItemText(it), reply_markup: { inline_keyboard: planButtons(it) } }).catch(() => {});
+        await tg('sendMessage', { chat_id: chat.id, text: '✏️ Aangepast en goedgekeurd.', reply_to_message_id: it.msg }).catch(() => {});
+        return;
+      }
+    }
+
     const t = String(m.text || '').trim();
     const c = /^\/([a-z_]+)(?:@(\w+))?(?:\s+([\s\S]*))?$/i.exec(t);
     if (!c) {
@@ -1935,6 +2193,29 @@ ${faqs || '-'}`;
         reply = 'De AI-chat staat nog niet aan.'; break;
       case 'welkom': case 'welkomstcadeau':
         reply = priv ? cmdWelcomeGift(from) : (welcomeMarkup() ? '🎁 Tik op de knop in het welkomstbericht, of stuur me privé /welkom.' : ''); break;
+      case 'planning': case 'autopost':
+        if (!priv) break;
+        if (!s.adminId || from.id !== s.adminId) { reply = '🔒 Dit commando is alleen voor de beheerder.'; break; }
+        if (cmd === 'autopost') {
+          const a = arg.trim().toLowerCase();
+          s.autopost ||= { enabled: false, targets: ['x', 'facebook', 'instagram'] };
+          if (/^(aan|on|ja)$/.test(a)) s.autopost.enabled = true;
+          else if (/^(uit|off|nee)$/.test(a)) s.autopost.enabled = false;
+          saveSettings();
+          const av = pub ? pub.available() : {};
+          const on = (s.autopost.targets || []).filter(t => av[t]);
+          reply = s.autopost.enabled
+            ? `🤖 Automatisch plaatsen staat <b>aan</b>. Kant-en-klare berichten gaan meteen naar: ${esc(on.map(t => PUB_NAME[t]).join(', ') || 'nog niets (koppel X, Facebook of Instagram in de Poster)')}.\nUitzetten: /autopost uit`
+            : '✋ Automatisch plaatsen staat <b>uit</b>. Je krijgt de berichten met knoppen om ze zelf te plaatsen.\nAanzetten: /autopost aan';
+          break;
+        }
+        if (/^(nieuw|new|maak)$/i.test(arg.trim())) {
+          await tg('sendMessage', { chat_id: chat.id, text: '✍️ Ik schrijf de posts voor de komende week… (even geduld)' }).catch(() => {});
+          try { await makePlan(); reply = ''; } catch (e) { reply = '⚠️ ' + esc(e.message); }
+          break;
+        }
+        reply = planOverview();
+        break;
       case 'flash': case 'winnaars': case 'gebruikt': case 'week':
         if (!priv) break;
         if (!s.adminId || from.id !== s.adminId) { reply = '🔒 Dit commando is alleen voor de beheerder.'; break; }
@@ -1999,6 +2280,7 @@ ${faqs || '-'}`;
       await checkPending();
       await extrasTick(t).catch(e => { status.error = 'Extra\'s: ' + e.message; });
       if (Date.now() - lastAlarmCheck > 10 * 60e3) { lastAlarmCheck = Date.now(); await checkAlarms(); }
+      await planTick(t).catch(e => { status.error = 'Planning: ' + e.message; });
       const sp = s.spotlight || {};
       if (sp.enabled && D.lastSpot !== t.day && t.wd === Number(sp.day ?? 1) && past(t, sp.time || '12:00')) {
         D.lastSpot = t.day; save();
@@ -2179,6 +2461,8 @@ ${faqs || '-'}`;
     },
     aiTest: async q => { await groupName(); return ai.ask(aiSystem(), [{ role: 'user', text: q }]); }, aiSystem,
     drafts: () => (D.xDrafts || []).slice(0, 40), makeVideo: id => makeVideo(id), videoReady: () => video.available(),
+    publishDraft: async (id, targets) => { const d = (D.xDrafts || []).find(x => x.id === id); if (!d) throw new Error('Bericht niet gevonden'); return publishDraftNow(d, targets); },
+    plan: () => D.plan || { items: [] }, makePlan,
     sync, restart, info, chats: () => status.chats, postSpotlight, pinHelp, setNews, postPoll, postQuiz, postStock, sendBackup, checkPromo, checkAnnouncements, postStandings, announceWinner, postInviteAnnouncement, postWeekly,
     members: async () => { const c = (getSettings().telegram.chats || [])[0]; return c ? tg('getChatMemberCount', { chat_id: c }) : 0; },
     dashboard: () => ({ stats: D.stats, scores: Object.values(D.scores || {}).sort((a, b) => b.pts - a.pts).slice(0, 10), alarms: D.alarms.length,

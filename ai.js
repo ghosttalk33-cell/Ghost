@@ -30,12 +30,13 @@ module.exports = function createAI({ getKey, getModel }) {
   }
 
   // system: de instructies + kennis. history: [{ role: 'user'|'model', text }]. Geeft de tekst van het antwoord.
-  async function ask(system, history) {
+  // opts: { maxTokens, temperature } voor langere of creatievere teksten (bijv. de weekplanning).
+  async function ask(system, history, opts = {}) {
     if (!getKey()) throw new Error('Er is nog geen Gemini-sleutel ingevuld.');
     const body = {
       system_instruction: { parts: [{ text: system }] },
       contents: history.map(h => ({ role: h.role, parts: [{ text: h.text }] })),
-      generationConfig: { temperature: 0.4, maxOutputTokens: 700 },
+      generationConfig: { temperature: opts.temperature ?? 0.4, maxOutputTokens: opts.maxTokens || 700 },
     };
     const list = [...new Set([getModel && getModel(), working, ...MODELS].filter(Boolean))];
     let last;
