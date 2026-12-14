@@ -18,6 +18,18 @@ const createAI = require('./ai');
 
 module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData, money, footer, xLimit = () => 280, xLength = t => t.length, fetchNews = async () => [], makeBackup = null, pub = null }) {
   const st = () => getSettings().bot;
+  // ---------- Reclame-rem: hooguit een paar verkoopberichten per dag in de groep, met tijd ertussen ----------
+  // Geldt voor: voorraad, deals, prijsdalingen, nieuw/weer op voorraad, acties, peptide van de week, shop-posts uit de planning.
+  // Weetjes, nieuws, quiz en peilingen tellen niet mee. Wat niet in de groep mag, krijg jij nog wel als bericht (📤 Delen).
+  function adCfg() { const a = st().ads || {}; return { on: a.enabled !== false, perDay: Number.isFinite(+a.perDay) ? Math.max(0, +a.perDay) : 2, gapHours: Number.isFinite(+a.gapHours) ? Math.max(0, +a.gapHours) : 4 }; }
+  function adState() { const day = nl().day; D.ads ||= {}; if (D.ads.day !== day) D.ads = { day, n: 0, last: D.ads.last || 0, skipped: 0 }; return D.ads; }
+  function adOk(kind) {
+    const c = adCfg();
+    if (!c.on) return true;
+    const a = adState();
+    if (a.n >= c.perDay || Date.now() - (a.last || 0) < c.gapHours * 3600e3) { a.skipped = (a.skipped || 0) + 1; save(); return false; }
+    a.n++; a.last = Date.now(); a.kinds = [...(a.kinds || []), kind]; save(); return true;
+  }
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const host = u => { try { return new URL(/^https?:/.test(u) ? u : 'https://' + u).host.replace(/^www\./, '').toLowerCase(); } catch { return ''; } };
@@ -258,6 +270,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
   async function postStock() {
     const text = stockText();
     if (!text || text.startsWith('De prijzen van')) return false;
+    if (!adOk('stock')) return false;
     D.stockMsg ||= {};
     for (const c of getSettings().telegram.chats || []) {
       // Vorige overzicht weghalen, zodat de groep niet volloopt.
@@ -463,7 +476,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     '/warn – waarschuwing geven (na ' + ((st().antispam || {}).maxWarn || 3) + ' keer gedempt)\n/unwarn – waarschuwingen wissen\n' +
     '/mute – dempen (24 uur), of bijv. <code>/mute 30m</code>, <code>/mute 2u</code>, <code>/mute 3d</code>\n/unmute – weer laten praten\n' +
     '/kick – uit de groep halen (kan opnieuw lid worden)\n/ban – verbannen (kan niet terugkomen)\n/unban – verbanning opheffen\n/del – het bericht verwijderen' +
-    '\n\n<b>Privé met de bot:</b>\n⚡ /flash bpc 20% 3u – flash deal in de groep\n🎁 /winnaars – uitgedeelde prijzen · /gebruikt CODE\n🗓️ /week – top-3-check en planning\n🕵️ /concurrentie · /mijnkorting 15 · /negeer shop.nl\n🗓️ /planning – AI-weekplanning (/planning nieuw)\n🤖 /autopost aan|uit – berichten automatisch plaatsen op X, Facebook en Instagram';
+    '\n\n<b>Privé met de bot:</b>\n⚡ /flash bpc 20% 3u – flash deal in de groep\n🎁 /winnaars – uitgedeelde prijzen · /gebruikt CODE\n🗓️ /week – top-3-check en planning\n🕵️ /concurrentie · /mijnkorting 15 · /negeer shop.nl\n🗓️ /planning – AI-weekplanning (/planning nieuw)\n🤖 /autopost aan|uit – berichten automatisch plaatsen op X, Facebook en Instagram\n📣 /reclame – hoeveel reclame per dag in de groep (bijv. /reclame 1)';
   async function permsOf(chatId) {
     try { const c = await tg('getChat', { chat_id: chatId }); if (c.permissions) return c.permissions; } catch {}
     return { can_send_messages: true, can_send_audios: true, can_send_documents: true, can_send_photos: true, can_send_videos: true, can_send_video_notes: true, can_send_voice_notes: true, can_send_polls: true, can_send_other_messages: true, can_add_web_page_previews: true };
@@ -761,7 +774,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const item = { safe: !it.shop, groupText: it.text, text: forX(it.text, it.title + ' ' + it.text), card: { kind: 'tip', offer: pep || null, data: { title: it.title, text: it.text.replace(/\s+/g, ' ').slice(0, 260), footer: it.shop ? s.shop : groupLink() || '' } } };
     const targets = (pl.targets || []).filter(t => !it.shop || ['x', 'telegram'].includes(t));
     const lines = [];
-    if (targets.includes('telegram')) { await toGroupAlways(item); lines.push('✅ ' + PUB_NAME.telegram); }
+    if (targets.includes('telegram')) { if (!it.shop || adOk('plan')) { await toGroupAlways(item); lines.push('✅ ' + PUB_NAME.telegram); } else lines.push('⏭️ Telegram-groep overgeslagen (reclame-rem: vandaag al genoeg reclame, zie /reclame)'); }
     const others = targets.filter(t => t !== 'telegram');
     let ok = true;
     if (others.length && pub) {
@@ -869,6 +882,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const text = spotlightText();
     spotWinner = null;
     if (!text) return false;
+    if (!adOk('spotlight')) { if (st().adminId && st().xdrafts?.enabled) await sendXDraft('spotlight', { text: forX(spotPlain, spotPlain), card: spotCard }).catch(() => {}); return false; }
     const img = spotCard ? await png({ card: spotCard }) : null;
     for (const c of getSettings().telegram.chats || []) {
       try {
@@ -1177,7 +1191,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     if (kind === 'news') return sendXDraft('news', await xNews());
     const item = kind === 'tip' ? xTip() : kind === 'deal' ? xDeal() : null;
     if (!item) return false;
-    if (group) await toGroup(item);
+    if (group && (kind !== 'deal' || adOk('deal'))) await toGroup(item);
     return st().adminId ? sendXDraft(kind, item) : true;
   }
   // Zet social.js na het nieuws in de groep, zodat de X-versie hetzelfde nieuws gebruikt.
@@ -1410,8 +1424,8 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
   // Bericht in de groep (met plaatje) en een X-versie voor jou.
   async function announce(kind, html, plain, cardData, offer, photo) {
     const item = { text: forX(plain, plain), card: { kind, offer, photo, data: cardData } };
-    const img = await png(item);
-    for (const c of getSettings().telegram.chats || []) {
+    const img = adOk(kind) ? await png(item) : false;
+    for (const c of img === false ? [] : getSettings().telegram.chats || []) {
       try {
         if (img && html.length <= 1024) await sendPhoto(c, img, html);
         else { if (img) await sendPhoto(c, img); await tg('sendMessage', { chat_id: c, text: html, parse_mode: 'HTML', disable_web_page_preview: true }); }
@@ -2193,6 +2207,24 @@ ${faqs || '-'}`;
         reply = 'De AI-chat staat nog niet aan.'; break;
       case 'welkom': case 'welkomstcadeau':
         reply = priv ? cmdWelcomeGift(from) : (welcomeMarkup() ? '🎁 Tik op de knop in het welkomstbericht, of stuur me privé /welkom.' : ''); break;
+      case 'reclame': case 'reclamerem': {
+        if (!priv) break;
+        if (!s.adminId || from.id !== s.adminId) { reply = '🔒 Dit commando is alleen voor de beheerder.'; break; }
+        const a = arg.trim().toLowerCase();
+        s.ads ||= { enabled: true, perDay: 2, gapHours: 4 };
+        let m2;
+        if (/^(uit|off|geen limiet)$/.test(a)) s.ads.enabled = false;
+        else if (/^(aan|on)$/.test(a)) s.ads.enabled = true;
+        else if ((m2 = a.match(/^(\d{1,2})(?:\s+(\d{1,2})\s*u?)?$/))) { s.ads.enabled = true; s.ads.perDay = Math.min(10, +m2[1]); if (m2[2]) s.ads.gapHours = Math.min(24, +m2[2]); }
+        if (a) saveSettings();
+        const c = adCfg(), now = adState();
+        reply = `📣 <b>Reclame-rem</b>\n\n` + (c.on && !c.perDay ? 'Er komt <b>geen</b> reclame meer in de groep. Je krijgt die berichten alleen nog hier, om zelf te delen.' : c.on
+          ? `Hooguit <b>${c.perDay}</b> reclamebericht${c.perDay === 1 ? '' : 'en'} per dag in de groep, met minstens <b>${c.gapHours} uur</b> ertussen.\nVandaag geplaatst: ${now.n} · tegengehouden: ${now.skipped || 0}`
+          : 'Staat <b>uit</b>: alle reclameberichten gaan de groep in.') +
+          `\n\n<i>Telt mee: voorraad, deals, prijsdalingen, nieuw/weer op voorraad, acties, peptide van de week en shop-posts uit de planning. Weetjes, nieuws, quiz en peilingen tellen niet mee. Wat tegengehouden wordt, krijg je nog wel hier om zelf te delen.</i>\n\n` +
+          `Aanpassen:\n/reclame 1 – 1 per dag\n/reclame 0 – geen reclame meer in de groep\n/reclame 2 6 – 2 per dag, 6 uur ertussen\n/reclame uit – geen limiet`;
+        break;
+      }
       case 'planning': case 'autopost':
         if (!priv) break;
         if (!s.adminId || from.id !== s.adminId) { reply = '🔒 Dit commando is alleen voor de beheerder.'; break; }
@@ -2296,7 +2328,7 @@ ${faqs || '-'}`;
         }
         if (xd.drops && Date.now() - (D.xDropCheck || 0) > 10 * 60e3) {
           D.xDropCheck = Date.now();
-          for (const item of xDrops()) { await toGroup(item); await sendXDraft('drop', item).catch(() => {}); }
+          for (const item of xDrops()) { if (adOk('drop')) await toGroup(item); await sendXDraft('drop', item).catch(() => {}); }
         }
       }
       // Voorraadoverzicht (een paar keer per dag)

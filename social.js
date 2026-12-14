@@ -60,6 +60,8 @@ module.exports = function createSocial({ dir }) {
       launch: { enabled: true, from: '2027-01-01' }, weekstart: { enabled: true, day: 1, time: '09:15' },
       // Kant-en-klare berichten van de bot meteen zelf plaatsen (zonder op een knop te tikken). Standaard uit.
       autopost: { enabled: false, targets: ['x', 'facebook', 'instagram'] },
+      // Reclame-rem: hooguit zoveel verkoopberichten per dag in de groep, met minstens zoveel uur ertussen.
+      ads: { enabled: true, perDay: 2, gapHours: 4 },
       // AI-weekplanning: elke week schrijft de AI posts voor de komende week; jij keurt ze goed in Telegram.
       plan: { enabled: true, day: 0, time: '17:00', count: 7, postTime: '12:00', targets: ['telegram', 'x', 'facebook', 'instagram'] },
       faq: { enabled: true, items: [
