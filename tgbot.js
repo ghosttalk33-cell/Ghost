@@ -373,6 +373,52 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
   }
   function ownChats() { return (getSettings().telegram.chats || []).filter(c => c.startsWith('@')).map(c => c.slice(1).toLowerCase()); }
   const SCAM = /\b(crypto ?signals?|forex|bitcoin investment|investment opportunit|double your|airdrop|onlyfans|sugar ?daddy|dm me for|message me for|whatsapp me|earn \$?\d+ ?(per|a) (day|week)|binary options|recovery expert|hack(ed)? account)\b/i;
+  // ---------- Verkopers van peptides in de groep: bericht weg + meteen verbannen ----------
+  // Alleen als iemand peptides AANBIEDT (ik verkoop / te koop met prijs / DM me voor …). Vragen als "waar kan ik BPC kopen?" zijn prima.
+  const PEP_WORDS = /\b(peptide[ns]?|bpc|tb-?\s?500|tirz\w*|sema(glutide)?|reta(trutide)?|cagri\w*|ipamorelin|cjc|mots-?c|ghk|selank|semax|epitalon|aod|melanotan|mt-?2|pt-?141|hgh|gh ?frag\w*|nad\+?|kpv|ss-?31|tesamorelin|hexarelin|igf\w*|mgf|dsip|kisspeptin|eloralintide|mazdutide|survodutide|vials?|ampul\w*|glp-?1)\b/i;
+  const SELL_STRONG = /\b(ik verkoop|wij verkopen|we verkopen|verkoop ik|verkopen wij|i sell|we sell|i'?m selling|we'?re selling|selling|for sale|prijslijst|price ?list|wholesale|groothandel|bulk ?(prijs|prijzen|price|order|deal)\w*|wie (wil|wilt|heeft interesse|zoekt)|iemand interesse|interesse\?|anyone (want|interested)|who wants|ik lever|wij leveren|we leveren|ik heb .{0,40} (te koop|over|liggen))\b/i;
+  const SELL_WEAK = /\b(te koop|verkoop|levering|leveren|verzend\w*|op voorraad|beschikbaar|available|in stock|goedkoop|cheap|korting|discount|aanbieding|deal)\b/i;
+  const DM_OFFER = /\b((dm|pm|pb)(\s*(me|mij|voor|for|ons|us))?\b|stuur (me |mij |ons )?(een )?(dm|pm|pb|privé ?bericht|berichtje|appje)|(inbox|message|text|contact) (me|us)|whats ?app|wickr|threema|op signal|via signal|signal ?app|snapchat|telegram ?@)|\+?\d[\d\s-]{8,}\d/i;
+  const PRICE = /(€|\$|£)\s?\d|\d+([.,]\d+)?\s?(€|euro|eur|usd|dollar)\b/i;
+  const BUYER = /\b(waar|wie|weet iemand|heeft iemand|kan iemand|zoek\w*|op zoek|where|who|anyone|looking for|ervaring)\b/i;
+  function sellerReason(m) {
+    const text = (m.text || m.caption || '').replace(/\s+/g, ' ');
+    if (!PEP_WORDS.test(text)) return '';
+    const buyer = BUYER.test(text) && !SELL_STRONG.test(text);
+    if (SELL_STRONG.test(text)) return 'biedt peptides te koop aan';
+    if (buyer) return '';
+    // Iemand die een deal van jouw eigen shop deelt, is geen verkoper.
+    const lower = text.toLowerCase();
+    if (!DM_OFFER.test(text) && allowedHosts().some(h => h && lower.includes(h))) return '';
+    if (DM_OFFER.test(text) && (SELL_WEAK.test(text) || PRICE.test(text))) return 'verkoopt peptides via privéberichten';
+    if (DM_OFFER.test(text)) return 'vraagt om een privébericht voor peptides';
+    if (SELL_WEAK.test(text) && PRICE.test(text)) return 'biedt peptides met prijzen aan';
+    if (badLink(m) && (SELL_WEAK.test(text) || PRICE.test(text))) return 'plaatst een link naar een andere verkoper';
+    return '';
+  }
+  // Naam of gebruikersnaam die op een verkoper wijst (bijv. "Peptide Shop", "@bpc_supplier") → al bij binnenkomst weren.
+  const SELLER_NAME = /(shop|store|supplier|supply|seller|sale|verkoop|wholesale|vendor|direct|official)/i;
+  function sellerName(u) {
+    const n = [u.first_name, u.last_name, u.username].filter(Boolean).join(' ').replace(/_/g, ' ');
+    return PEP_WORDS.test(n) && SELLER_NAME.test(n) ? n : '';
+  }
+  async function banSeller(chatId, user, reason, text, msgId) {
+    const sv = st().sellers || {};
+    if (msgId) await tg('deleteMessage', { chat_id: chatId, message_id: msgId }).catch(() => {});
+    try { await tg('banChatMember', { chat_id: chatId, user_id: user.id, revoke_messages: true }); }
+    catch { status.error = 'Kan verkopers niet verbannen: maak de bot beheerder met het recht "Gebruikers verbannen".'; return false; }
+    stat('sellers');
+    D.sellerBans = [{ id: user.id, name: user.first_name || '', username: user.username || '', chat: String(chatId), reason, text: String(text || '').slice(0, 300), t: Date.now() }, ...(D.sellerBans || [])].slice(0, 100);
+    save();
+    if (sv.notice !== false) {
+      try { const w = await tg('sendMessage', { chat_id: chatId, text: `🚫 ${mention(user)} is verbannen: verkopen is hier niet toegestaan.`, parse_mode: 'HTML' }); setTimeout(() => tg('deleteMessage', { chat_id: chatId, message_id: w.message_id }).catch(() => {}), 60e3); } catch {}
+    }
+    const s = st();
+    if (s.adminId) await tg('sendMessage', { chat_id: s.adminId, parse_mode: 'HTML', disable_web_page_preview: true,
+      text: `🚫 <b>Verkoper verbannen</b>\n\n👤 ${esc(user.first_name || '')}${user.username ? ' (@' + esc(user.username) + ')' : ''}\n❓ ${esc(reason)}${text ? `\n\n💬 <i>${esc(String(text).slice(0, 300))}</i>` : ''}\n\nWas dit een vergissing? Tik op de knop.`,
+      reply_markup: { inline_keyboard: [[{ text: '↩️ Ban opheffen', callback_data: `unban:${user.id}:${chatId}` }]] } }).catch(() => {});
+    return true;
+  }
   function findLinks(m) {
     const text = m.text || m.caption || '';
     const out = [];
@@ -406,6 +452,10 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     if (!s.enabled || !isGroup(m.chat) || !m.from || m.from.is_bot) return false;
     if (m.sender_chat && m.sender_chat.id === m.chat.id) return false; // anoniem beheerder
     const text = m.text || m.caption || '';
+    if ((st().sellers || {}).enabled !== false) {
+      const why = sellerReason(m);
+      if (why && !(await isAdmin(m.chat.id, m.from.id))) return banSeller(m.chat.id, m.from, why, text, m.message_id);
+    }
     const link = badLink(m);
     const words = String(s.words || '').split(/[\n,]+/).map(w => w.trim().toLowerCase()).filter(Boolean);
     const lower = text.toLowerCase();
@@ -476,7 +526,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     '/warn – waarschuwing geven (na ' + ((st().antispam || {}).maxWarn || 3) + ' keer gedempt)\n/unwarn – waarschuwingen wissen\n' +
     '/mute – dempen (24 uur), of bijv. <code>/mute 30m</code>, <code>/mute 2u</code>, <code>/mute 3d</code>\n/unmute – weer laten praten\n' +
     '/kick – uit de groep halen (kan opnieuw lid worden)\n/ban – verbannen (kan niet terugkomen)\n/unban – verbanning opheffen\n/del – het bericht verwijderen' +
-    '\n\n<b>Privé met de bot:</b>\n⚡ /flash bpc 20% 3u – flash deal in de groep\n🎁 /winnaars – uitgedeelde prijzen · /gebruikt CODE\n🗓️ /week – top-3-check en planning\n🕵️ /concurrentie · /mijnkorting 15 · /negeer shop.nl\n🗓️ /planning – AI-weekplanning (/planning nieuw)\n🤖 /autopost aan|uit – berichten automatisch plaatsen op X, Facebook en Instagram\n📣 /reclame – hoeveel reclame per dag in de groep (bijv. /reclame 1)';
+    '\n\n<b>Privé met de bot:</b>\n⚡ /flash bpc 20% 3u – flash deal in de groep\n🎁 /winnaars – uitgedeelde prijzen · /gebruikt CODE\n🗓️ /week – top-3-check en planning\n🕵️ /concurrentie · /mijnkorting 15 · /negeer shop.nl\n🗓️ /planning – AI-weekplanning (/planning nieuw)\n🤖 /autopost aan|uit – berichten automatisch plaatsen op X, Facebook en Instagram\n📣 /reclame – hoeveel reclame per dag in de groep (bijv. /reclame 1)\n🚫 /verkopers – verkopers automatisch verbannen (aan/uit, lijst)';
   async function permsOf(chatId) {
     try { const c = await tg('getChat', { chat_id: chatId }); if (c.permissions) return c.permissions; } catch {}
     return { can_send_messages: true, can_send_audios: true, can_send_documents: true, can_send_photos: true, can_send_videos: true, can_send_video_notes: true, can_send_voice_notes: true, can_send_polls: true, can_send_other_messages: true, can_add_web_page_previews: true };
@@ -586,7 +636,11 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     D.welcomeMsg[chatId] = m.message_id; save();
   }
   async function onJoin(m) {
-    const people = m.new_chat_members.filter(x => !x.is_bot);
+    let people = m.new_chat_members.filter(x => !x.is_bot);
+    if ((st().sellers || {}).enabled !== false && (st().sellers || {}).names !== false) {
+      for (const p of people.filter(sellerName)) await banSeller(m.chat.id, p, `naam lijkt op een verkoper ("${sellerName(p)}")`, '', 0);
+      people = people.filter(p => !sellerName(p));
+    }
     if (!people.length) return;
     for (const p of people) stat('joins');
     await checkMilestone(m.chat.id, people).catch(() => {});
@@ -609,7 +663,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
   }
   async function onCallback(cq) {
     const [kind, id, arg] = String(cq.data || '').split(':');
-    if (kind === 'pub' || kind === 'plan') return onAdminButton(cq, kind, id, arg);
+    if (kind === 'pub' || kind === 'plan' || kind === 'unban') return onAdminButton(cq, kind, id, arg);
     if (kind !== 'v') return tg('answerCallbackQuery', { callback_query_id: cq.id });
     if (String(cq.from.id) !== id) return tg('answerCallbackQuery', { callback_query_id: cq.id, text: 'Deze knop is niet voor jou 🙂', show_alert: false });
     const chatId = cq.message.chat.id;
@@ -633,6 +687,13 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     if (!s.adminId || cq.from.id !== s.adminId) return answer('Deze knop is alleen voor de beheerder.');
     const msg = cq.message || {};
     const keepUrlRows = () => ((msg.reply_markup || {}).inline_keyboard || []).filter(r => r.every(b => b.url));
+    if (kind === 'unban') {
+      try { await tg('unbanChatMember', { chat_id: arg, user_id: Number(id), only_if_banned: true }); }
+      catch (e) { return answer('Lukt niet: ' + e.message); }
+      D.sellerBans = (D.sellerBans || []).filter(b => String(b.id) !== id); save();
+      await tg('editMessageText', { chat_id: msg.chat.id, message_id: msg.message_id, parse_mode: 'HTML', text: (msg.text ? esc(msg.text.split('\n\nWas dit')[0]) : 'Verkoper') + '\n\n↩️ <b>Ban opgeheven.</b> Diegene kan weer lid worden via de groepslink.' }).catch(() => {});
+      return answer('Ban opgeheven');
+    }
     if (kind === 'pub') {
       const d = (D.xDrafts || []).find(x => x.id === id);
       if (!d) return answer('Dit bericht is niet meer bewaard (te oud).');
@@ -2207,6 +2268,20 @@ ${faqs || '-'}`;
         reply = 'De AI-chat staat nog niet aan.'; break;
       case 'welkom': case 'welkomstcadeau':
         reply = priv ? cmdWelcomeGift(from) : (welcomeMarkup() ? '🎁 Tik op de knop in het welkomstbericht, of stuur me privé /welkom.' : ''); break;
+      case 'verkopers': case 'verkoper': {
+        if (!priv) break;
+        if (!s.adminId || from.id !== s.adminId) { reply = '🔒 Dit commando is alleen voor de beheerder.'; break; }
+        const a = arg.trim().toLowerCase();
+        s.sellers ||= { enabled: true, names: true, notice: true };
+        if (/^(aan|on)$/.test(a)) s.sellers.enabled = true;
+        else if (/^(uit|off)$/.test(a)) s.sellers.enabled = false;
+        if (a) saveSettings();
+        const list = (D.sellerBans || []).slice(0, 10);
+        reply = `🚫 <b>Verkopers weren</b> staat <b>${s.sellers.enabled !== false ? 'aan' : 'uit'}</b>.\n\nWie in de groep peptides aanbiedt (bijv. "ik verkoop BPC", "BPC €25, DM me", of een naam als "Peptide Shop"), wordt meteen verbannen. Vragen als "waar kan ik BPC kopen?" mogen gewoon. Bij elke ban krijg je hier een bericht met een knop om hem terug te draaien.\n\n` +
+          (list.length ? `<b>Laatst verbannen</b>\n${list.map(b => `• ${esc(b.name)}${b.username ? ' (@' + esc(b.username) + ')' : ''}: ${esc(b.reason)}`).join('\n')}\n\n` : '') +
+          `${s.sellers.enabled !== false ? '/verkopers uit – uitzetten' : '/verkopers aan – aanzetten'}`;
+        break;
+      }
       case 'reclame': case 'reclamerem': {
         if (!priv) break;
         if (!s.adminId || from.id !== s.adminId) { reply = '🔒 Dit commando is alleen voor de beheerder.'; break; }
