@@ -1933,15 +1933,17 @@ ${faqs || '-'}`;
     for (const c of getSettings().telegram.chats || []) {
       try {
         const m = img ? await sendPhoto(c, img, html) : await tg('sendMessage', { chat_id: c, text: html, parse_mode: 'HTML' });
-        D.advent.open = { day, n, chat: String(c), msg: m.message_id, t: Date.now(), won: false, tries: 0 };
+        D.advent.open = { day, n, chat: String((m.chat && m.chat.id) || c), msg: m.message_id, t: Date.now(), won: false, tries: 0 };
       } catch (e) { status.error = e.message; }
     }
     D.advent.last = day; save();
     if (ad.pin !== false && D.advent.open) tg('pinChatMessage', { chat_id: D.advent.open.chat, message_id: D.advent.open.msg, disable_notification: true }).catch(() => {});
   }
+  // De groep kan in de instellingen als @gebruikersnaam staan, terwijl berichten een chat-id (-100…) hebben: beide accepteren.
+  const sameChat = (chat, c) => !!chat && (String(chat.id) === String(c) || (!!chat.username && String(c).toLowerCase() === '@' + chat.username.toLowerCase()));
   async function adventAnswer(m) {
     const o = D.advent && D.advent.open;
-    if (!o || o.won || String(m.chat.id) !== o.chat || !m.text || !m.from || m.from.is_bot) return false;
+    if (!o || o.won || !sameChat(m.chat, o.chat) || !m.text || !m.from || m.from.is_bot) return false;
     if (o.day !== nl().day) return false;
     const q = ADVENT[(o.n - 1) % ADVENT.length];
     if (!isAnswer(m.text, q.a)) { o.tries = (o.tries || 0) + 1; return false; }
