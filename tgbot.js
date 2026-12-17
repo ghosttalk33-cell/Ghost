@@ -521,11 +521,11 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     if (sec % 3600 === 0) return `${sec / 3600} uur`;
     const n = Math.round(sec / 60); return `${n} ${n === 1 ? 'minuut' : 'minuten'}`;
   }
-  const ADMIN_CMDS = ['ban', 'unban', 'kick', 'mute', 'unmute', 'warn', 'unwarn', 'del', 'adminhelp'];
+  const ADMIN_CMDS = ['ban', 'unban', 'kick', 'mute', 'unmute', 'warn', 'unwarn', 'del', 'adminhelp', 'winnaar'];
   const adminHelp = () => '👮 <b>Beheerderscommando\'s</b>\n<i>Antwoord op een bericht van iemand en typ:</i>\n\n' +
     '/warn – waarschuwing geven (na ' + ((st().antispam || {}).maxWarn || 3) + ' keer gedempt)\n/unwarn – waarschuwingen wissen\n' +
     '/mute – dempen (24 uur), of bijv. <code>/mute 30m</code>, <code>/mute 2u</code>, <code>/mute 3d</code>\n/unmute – weer laten praten\n' +
-    '/kick – uit de groep halen (kan opnieuw lid worden)\n/ban – verbannen (kan niet terugkomen)\n/unban – verbanning opheffen\n/del – het bericht verwijderen' +
+    '/kick – uit de groep halen (kan opnieuw lid worden)\n/ban – verbannen (kan niet terugkomen)\n/unban – verbanning opheffen\n/del – het bericht verwijderen\n🎄 /winnaar – dit lid wint het adventsdeurtje (bijv. <code>/winnaar 17</code>), als de bot een goed antwoord miste' +
     '\n\n<b>Privé met de bot:</b>\n⚡ /flash bpc 20% 3u – flash deal in de groep\n🎁 /winnaars – uitgedeelde prijzen · /gebruikt CODE\n🗓️ /week – top-3-check en planning\n🕵️ /concurrentie · /mijnkorting 15 · /negeer shop.nl\n🗓️ /planning – AI-weekplanning (/planning nieuw)\n🤖 /autopost aan|uit – berichten automatisch plaatsen op X, Facebook en Instagram\n📣 /reclame – hoeveel reclame per dag in de groep (bijv. /reclame 1)\n🚫 /verkopers – verkopers automatisch verbannen (aan/uit, lijst)';
   async function permsOf(chatId) {
     try { const c = await tg('getChat', { chat_id: chatId }); if (c.permissions) return c.permissions; } catch {}
@@ -545,6 +545,10 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     }
     if (target.is_bot) return 'Dat is een bot. 🙂';
     if (await isAdmin(chatId, target.id)) return 'Dat is een beheerder, die kan ik niets doen.';
+    if (cmd === 'winnaar') {
+      await tg('deleteMessage', { chat_id: chatId, message_id: m.message_id }).catch(() => {});
+      return adventManual(target, arg, chatId, r.message_id);
+    }
     const who = mention(target);
     try {
       switch (cmd) {
@@ -1953,14 +1957,33 @@ ${faqs || '-'}`;
       return true;
     }
     o.won = true; o.winner = m.from.id; save();
-    const p = newPrize(m.from, `Adventskalender deurtje ${o.n}`, adventPrize(o.n));
-    await tg('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', reply_to_message_id: m.message_id, allow_sending_without_reply: true, disable_web_page_preview: true,
-      text: `🎉 <b>Goed!</b> ${mention(m.from)} wint deurtje ${o.n}: <b>${esc(p.what)}</b>!\n\n💡 ${esc(q.e)}\n\n${claimLink(p) ? 'Tik op de knop om je prijs op te halen 👇' : 'Stuur de bot even een privébericht om je prijs op te halen.'}`,
+    await adventWin(m.from, o.n, m.chat.id, m.message_id);
+    tg('unpinChatMessage', { chat_id: o.chat, message_id: o.msg }).catch(() => {});
+    return true;
+  }
+  async function adventWin(user, n, chatId, replyTo, late) {
+    const q = ADVENT[(n - 1) % ADVENT.length];
+    const p = newPrize(user, `Adventskalender deurtje ${n}`, adventPrize(n));
+    await tg('sendMessage', { chat_id: chatId, parse_mode: 'HTML', reply_to_message_id: replyTo, allow_sending_without_reply: true, disable_web_page_preview: true,
+      text: `🎉 <b>${late ? 'Toch goed!' : 'Goed!'}</b> ${mention(user)} wint deurtje ${n}: <b>${esc(p.what)}</b>!${late ? '\n<i>Het antwoord werd eerst niet goed herkend, sorry!</i>' : ''}\n\n💡 ${esc(q.e)}\n\n${claimLink(p) ? 'Tik op de knop om je prijs op te halen 👇' : 'Stuur de bot even een privébericht om je prijs op te halen.'}`,
       ...(claimButton(p) ? { reply_markup: claimButton(p) } : {}) }).catch(() => {});
     await tellAdminPrize(p);
-    tg('unpinChatMessage', { chat_id: o.chat, message_id: o.msg }).catch(() => {});
     stat('advent');
-    return true;
+    return p;
+  }
+  // Beheerder wijst achteraf een winnaar aan (bijv. als de bot een goed antwoord miste): antwoord op het bericht met /winnaar (of /winnaar 17).
+  async function adventManual(target, arg, chatId, replyTo) {
+    const n = +String(arg || '').replace(/\D/g, '') || (D.advent && D.advent.open && D.advent.open.n) || 0;
+    if (!n || n < 1 || n > 24) return 'Welk deurtje? Typ bijv. <code>/winnaar 17</code> als antwoord op het bericht.';
+    if ((D.prizes || []).some(p => p.reason === `Adventskalender deurtje ${n}`)) return `Deurtje ${n} heeft al een winnaar. Zie /winnaars (privé).`;
+    if ((D.prizes || []).some(p => p.user === target.id && p.reason.startsWith('Adventskalender'))) return `${mention(target)} heeft al eens een deurtje gewonnen.`;
+    const o = D.advent && D.advent.open;
+    if (o && o.n === n) {
+      o.won = true; o.winner = target.id; save();
+      tg('unpinChatMessage', { chat_id: o.chat, message_id: o.msg }).catch(() => {});
+    }
+    await adventWin(target, n, chatId, replyTo, true);
+    return '';
   }
   async function closeAdvent() {
     const o = D.advent && D.advent.open;
@@ -2257,7 +2280,7 @@ ${faqs || '-'}`;
           reply = `✅ Gekoppeld! Je krijgt elke dag om ${esc(s.summary?.time || '21:00')} een overzicht. Typ /stats voor het overzicht van vandaag.`;
         } else if (priv) reply = 'Die code klopt niet. Je vindt de code in Ghost Poster bij 🔗 Koppelen → 🤖 Bot.';
         break;
-      case 'ban': case 'unban': case 'kick': case 'mute': case 'unmute': case 'warn': case 'unwarn': case 'del': case 'adminhelp':
+      case 'ban': case 'unban': case 'kick': case 'mute': case 'unmute': case 'warn': case 'unwarn': case 'del': case 'adminhelp': case 'winnaar':
         reply = await adminCmd(m, cmd, arg.trim());
         break;
       case 'stats':
