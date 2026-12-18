@@ -15,11 +15,11 @@ for i, m in enumerate(meta):
     x = np.frombuffer(raw, dtype=np.float32).reshape(-1, 2)
     dur = len(x) / SR
     s0, s1 = m['speech']
-    toks = m['text'].split()
+    toks = m.get('show', m['text']).split()
     weights = np.array([len(w.strip('.,:?!')) + 1.5 for w in toks], dtype=float)
     cum = np.concatenate([[0], np.cumsum(weights)]) / weights.sum()
     words = [{'w': w, 't': round(t + s0 + (s1 - s0) * cum[j], 3)} for j, w in enumerate(toks)]
-    lines.append({'t0': round(t, 3), 'dur': round(dur, 3), 'text': m['text'], 'words': words})
+    lines.append({'t0': round(t, 3), 'dur': round(dur, 3), 'text': m.get('show', m['text']), 'words': words})
     clips.append((t, x))
     t += dur + GAP
 end = t + 2.2                                    # hold the end card

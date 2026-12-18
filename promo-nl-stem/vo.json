@@ -1,0 +1,308 @@
+{
+ "lines": [
+  {
+   "t0": 0.45,
+   "dur": 4.33,
+   "text": "Op zoek naar research peptides die je gewoon kunt vertrouwen?",
+   "words": [
+    {
+     "w": "Op",
+     "t": 0.45
+    },
+    {
+     "w": "zoek",
+     "t": 0.666
+    },
+    {
+     "w": "naar",
+     "t": 1.006
+    },
+    {
+     "w": "research",
+     "t": 1.346
+    },
+    {
+     "w": "peptides",
+     "t": 1.934
+    },
+    {
+     "w": "die",
+     "t": 2.521
+    },
+    {
+     "w": "je",
+     "t": 2.799
+    },
+    {
+     "w": "gewoon",
+     "t": 3.015
+    },
+    {
+     "w": "kunt",
+     "t": 3.479
+    },
+    {
+     "w": "vertrouwen?",
+     "t": 3.819
+    }
+   ]
+  },
+  {
+   "t0": 5.1,
+   "dur": 2.09,
+   "text": "Dit is NL Peptides.",
+   "words": [
+    {
+     "w": "Dit",
+     "t": 5.1
+    },
+    {
+     "w": "is",
+     "t": 5.494
+    },
+    {
+     "w": "NL",
+     "t": 5.801
+    },
+    {
+     "w": "Peptides.",
+     "t": 6.108
+    }
+   ]
+  },
+  {
+   "t0": 7.51,
+   "dur": 5.25,
+   "text": "Bij elke batch een openbaar labrapport, dat je al vóór het bestellen kunt inzien.",
+   "words": [
+    {
+     "w": "Bij",
+     "t": 7.51
+    },
+    {
+     "w": "elke",
+     "t": 7.769
+    },
+    {
+     "w": "batch",
+     "t": 8.085
+    },
+    {
+     "w": "een",
+     "t": 8.458
+    },
+    {
+     "w": "openbaar",
+     "t": 8.717
+    },
+    {
+     "w": "labrapport,",
+     "t": 9.263
+    },
+    {
+     "w": "dat",
+     "t": 9.924
+    },
+    {
+     "w": "je",
+     "t": 10.182
+    },
+    {
+     "w": "al",
+     "t": 10.384
+    },
+    {
+     "w": "vóór",
+     "t": 10.585
+    },
+    {
+     "w": "het",
+     "t": 10.901
+    },
+    {
+     "w": "bestellen",
+     "t": 11.159
+    },
+    {
+     "w": "kunt",
+     "t": 11.763
+    },
+    {
+     "w": "inzien.",
+     "t": 12.079
+    }
+   ]
+  },
+  {
+   "t0": 13.08,
+   "dur": 4.45,
+   "text": "Zuiverheid tot 99,9 procent.",
+   "words": [
+    {
+     "w": "Zuiverheid",
+     "t": 13.08
+    },
+    {
+     "w": "tot",
+     "t": 14.69
+    },
+    {
+     "w": "99,9",
+     "t": 15.32
+    },
+    {
+     "w": "procent.",
+     "t": 16.09
+    }
+   ]
+  },
+  {
+   "t0": 17.85,
+   "dur": 4.52,
+   "text": "Discreet verpakt, en meestal binnen 1–2 werkdagen in huis.",
+   "words": [
+    {
+     "w": "Discreet",
+     "t": 17.85
+    },
+    {
+     "w": "verpakt,",
+     "t": 18.527
+    },
+    {
+     "w": "en",
+     "t": 19.132
+    },
+    {
+     "w": "meestal",
+     "t": 19.381
+    },
+    {
+     "w": "binnen",
+     "t": 19.987
+    },
+    {
+     "w": "1–2",
+     "t": 20.521
+    },
+    {
+     "w": "werkdagen",
+     "t": 20.841
+    },
+    {
+     "w": "in",
+     "t": 21.589
+    },
+    {
+     "w": "huis.",
+     "t": 21.838
+    }
+   ]
+  },
+  {
+   "t0": 22.69,
+   "dur": 2.75,
+   "text": "Betalen doe je gewoon met iDEAL.",
+   "words": [
+    {
+     "w": "Betalen",
+     "t": 22.69
+    },
+    {
+     "w": "doe",
+     "t": 23.297
+    },
+    {
+     "w": "je",
+     "t": 23.619
+    },
+    {
+     "w": "gewoon",
+     "t": 23.869
+    },
+    {
+     "w": "met",
+     "t": 24.404
+    },
+    {
+     "w": "iDEAL.",
+     "t": 24.726
+    }
+   ]
+  },
+  {
+   "t0": 25.76,
+   "dur": 5.73,
+   "text": "En nu: 15% kerstkorting op alles, t/m 31 december.",
+   "words": [
+    {
+     "w": "En",
+     "t": 25.76
+    },
+    {
+     "w": "nu:",
+     "t": 26.125
+    },
+    {
+     "w": "15%",
+     "t": 26.491
+    },
+    {
+     "w": "kerstkorting",
+     "t": 26.96
+    },
+    {
+     "w": "op",
+     "t": 28.37
+    },
+    {
+     "w": "alles,",
+     "t": 28.735
+    },
+    {
+     "w": "t/m",
+     "t": 29.413
+    },
+    {
+     "w": "31",
+     "t": 29.883
+    },
+    {
+     "w": "december.",
+     "t": 30.248
+    }
+   ]
+  },
+  {
+   "t0": 31.81,
+   "dur": 4.85,
+   "text": "Kijk op nlpeptideshop.nl. Alleen voor onderzoek.",
+   "words": [
+    {
+     "w": "Kijk",
+     "t": 31.81
+    },
+    {
+     "w": "op",
+     "t": 32.316
+    },
+    {
+     "w": "nlpeptideshop.nl.",
+     "t": 32.638
+    },
+    {
+     "w": "Alleen",
+     "t": 34.248
+    },
+    {
+     "w": "voor",
+     "t": 34.938
+    },
+    {
+     "w": "onderzoek.",
+     "t": 35.444
+    }
+   ]
+  }
+ ]
+}

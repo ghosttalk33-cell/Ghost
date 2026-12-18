@@ -309,8 +309,8 @@ function voScene(ctx, i, s, IMG, t) {
       break;
     case 6: bg(ctx, t, 1.6); snow(ctx, t, 1, 150);
       text(ctx, 'KERSTKORTING', W / 2, H * 0.24, font(P ? 64 : 52, 700, UI), C.deal, 'center', 14);
-      word(ctx, '15%', W / 2, H * 0.24 + (P ? 330 : 270), P ? 400 : 320, C.deal, sp(s - 0.2, SPRING.bouncy), { glow: 'rgba(253,230,138,0.6)', track: 2 });
-      word(ctx, 'OP ALLES · T/M 31 DEC', W / 2, H * 0.24 + (P ? 450 : 365), P ? 70 : 58, C.ink, sp(s - 0.7, SPRING.bouncy), { track: 4 });
+      word(ctx, '15%', W / 2, H * 0.24 + (P ? 390 : 300), P ? 400 : 300, C.deal, sp(s - 0.2, SPRING.bouncy), { glow: 'rgba(253,230,138,0.6)', track: 2 });
+      word(ctx, 'OP ALLES · T/M 31 DEC', W / 2, H * 0.24 + (P ? 520 : 395), P ? 70 : 58, C.ink, sp(s - 0.7, SPRING.bouncy), { track: 4 });
       break;
     default: endCard(ctx, t, s, IMG, { snowAmt: 0.7 });
   }
