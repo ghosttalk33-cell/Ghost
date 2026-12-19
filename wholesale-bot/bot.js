@@ -71,7 +71,13 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 async function send(chat_id, html, kb, extra = {}) {
   const parts = [];
   let cur = '';
-  for (const line of String(html).split('\n')) { if ((cur + line).length > 3800) { parts.push(cur); cur = ''; } cur += line + '\n'; }
+  for (const line of String(html).split('\n')) {
+    if ((cur + line).length > 3800) {    // split long texts; never break inside a <pre> block
+      const open = (cur.match(/<pre>/g) || []).length > (cur.match(/<\/pre>/g) || []).length;
+      parts.push(open ? cur.replace(/\n$/, '') + '</pre>' : cur); cur = open ? '<pre>' : '';
+    }
+    cur += line + '\n';
+  }
   parts.push(cur);
   let last; const ids = [];
   for (let i = 0; i < parts.length; i++) {
@@ -217,12 +223,21 @@ function search(q) {
   return CAT.products.filter((p) => (p.name + p.code).toLowerCase().replace(/[^a-z0-9+]/g, '').includes(n));
 }
 function fullPriceList() {
-  let out = `💰 <b>${esc(CFG.name)} · price list</b>\n<i>${CAT.currency} per box of 10 vials · updated ${CAT.updated}</i>\n`;
+  // clear, phone-friendly list: popular products with every size, then one line per product ("from $")
+  const mg = (p) => p.size.split(' ×')[0].replace(/\s+/g, '');
+  const cut = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t.padEnd(n));
+  const of = (name) => CAT.products.filter((p) => p.name === name).sort((x, y) => x.price - y.price);
+  let out = `💰 <b>${esc(CFG.name)} · PRICE LIST</b>\n<i>USD per box of 10 vials${CFG.eurRate ? ` · €1 ≈ $${(1 / CFG.eurRate).toFixed(2)}` : ''}</i>\n`;
+  const pop = ['Tirzepatide', 'Retatrutide'].filter((n) => of(n).length);
+  for (const n of pop) out += `\n🔥 <b>${esc(n.toUpperCase())}</b>\n<pre>${of(n).map((p) => `${mg(p).padStart(6)}  $${fmt(p.price)}`).join('\n')}</pre>\n`;
   for (const c of CATS()) {
-    out += `\n<b>${esc(c.toUpperCase())}</b>\n`;
-    for (const name of families(c)) out += `• ${esc(name)}: ${CAT.products.filter((p) => p.name === name).map((p) => `${esc(p.size.split(' ×')[0])} ${usd(p.price)}`).join(' · ')}\n`;
+    const rows = families(c).filter((n) => !pop.includes(n)).map((n) => {
+      const ps = of(n), sizes = ps.length > 1 ? `${ps.length} sizes` : mg(ps[0]);
+      return `${cut(n, 16)} ${sizes.padEnd(7)} $${fmt(ps[0].price)}${ps.length > 1 ? '+' : ''}`;
+    }).sort((x, y) => x.localeCompare(y));
+    if (rows.length) out += `\n<b>${esc(c.toUpperCase())}</b>\n<pre>${esc(rows.join('\n'))}</pre>\n`;
   }
-  return out + (BOT.username ? `\n🛒 Order in the bot: ${deepLink('prices')}` : `\n🛒 Order: ${esc(CFG.orderUrl)}`) + `\n${FINE}`;
+  return out + `\n<i>$45+ = from $45 (more sizes)</i>\n🔎 All sizes of a product: type <b>/price</b> + name, e.g. <code>/price bpc</code>\n🚚 Fast shipping, sent the next day` + (BOT.username ? `\n🛒 Order: ${deepLink('prices')}` : '') + `\n${FINE}`;
 }
 
 // ---------------------------------------------------------------- show screens (edit the message when coming from a button)
