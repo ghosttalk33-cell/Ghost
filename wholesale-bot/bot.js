@@ -460,11 +460,11 @@ async function handle(msg) {
       if (names) {
         if (S.welcomeMsg) await tg('deleteMessage', { chat_id: msg.chat.id, message_id: S.welcomeMsg }).catch(() => {});   // keep the group clean
         const pop = CAT.products.filter((p) => /^(TR|RT)\d/.test(p.code)).slice(0, 14).map((p) => `${esc(p.name)} ${esc(p.size.split(' ×')[0])} · <b>${usd(p.price)}</b>`).join('\n');
-        const m = await send(msg.chat.id, `👋 Welcome ${names} to <b>${esc(CFG.name)}</b>!\n\n🔥 <b>Popular boxes</b> (10 vials)\n${pop}\n\n📋 Full price list (${CAT.products.length} products): tap <b>🛒 Order now</b> or see the pinned price list.\n🚚 Fast shipping, sent the next day.`, channelButtons());
+        const m = await send(msg.chat.id, `👋 Welcome ${names} to <b>${esc(CFG.name)}</b>!\n\n🔥 <b>Popular boxes</b> (10 vials)\n${pop}\n\n📋 Type <b>/pricelist</b> for all ${CAT.products.length} products, or <b>/price tirz</b> for one product.\n🛒 Order via the button below.\n🚚 Fast shipping, sent the next day.`, channelButtons());
         S.welcomeMsg = m.message_id; save();
       }
     }
-    return;
+    return groupCommand(msg);
   }
   const id = msg.chat.id, u = msg.from;
   S.users[id] = { name: [u.first_name, u.last_name].filter(Boolean).join(' '), username: u.username || '', first: S.users[id]?.first || Date.now(), seen: Date.now() };
@@ -544,6 +544,26 @@ async function botAdded(cm) {
     : `ℹ️ Ik ben toegevoegd aan <b>${esc(chat.title || '')}</b>. Maak me <b>beheerder</b> zodat ik berichten kan plaatsen.`).catch(() => {});
 }
 
+// commands anyone can use in the group: /pricelist, /price name, /order, /help
+async function groupCommand(msg) {
+  const m = (msg.text || '').match(/^\/(pricelist|prices|prijslijst|list|price|prijs|order|menu|help|start)(?:@(\w+))?\s*([\s\S]*)$/i);
+  if (!m || (m[2] && BOT.username && m[2].toLowerCase() !== BOT.username.toLowerCase())) return;
+  const cmd = m[1].toLowerCase(), arg = m[3].trim(), chat = msg.chat.id, opts = { reply_to_message_id: msg.message_id, allow_sending_without_reply: true };
+  if (['pricelist', 'prices', 'prijslijst', 'list'].includes(cmd)) {
+    if (String(chat) === String(CFG.channel)) {
+      if (Date.now() - (S.lastList || 0) < 2 * 60e3) return send(chat, '👆 The full price list was just posted above.', null, opts);
+      return postPriceList();
+    }
+    return send(chat, fullPriceList(), channelButtons());
+  }
+  if ((cmd === 'price' || cmd === 'prijs') && arg) {
+    const hits = search(arg).slice(0, 12);
+    if (!hits.length) return send(chat, `No product found for "${esc(arg)}". Type /pricelist for everything.`, null, opts);
+    return send(chat, `${hits.map((p) => `<code>${esc(p.code)}</code> ${esc(p.name)} ${esc(p.size)} · <b>${usd(p.price)}</b>`).join('\n')}\n\n<i>Per box of 10 vials · fast shipping, sent the next day.</i>`, channelButtons(), opts);
+  }
+  return send(chat, `🛒 <b>${esc(CFG.name)}</b>\n\n/pricelist · all ${CAT.products.length} products with prices\n/price tirz · prices for one product\n\nOrder or ask sales with the buttons 👇`, channelButtons(), opts);
+}
+
 // price list in the group: replaces the previous one, repeats every AUTO_PRICELIST_DAYS
 async function postPriceList() {
   for (const id of S.listMsgs || []) await tg('deleteMessage', { chat_id: CFG.channel, message_id: id }).catch(() => {});
@@ -560,6 +580,9 @@ BOT = await tg('getMe').catch((e) => { console.error(e.message); if (/Unauthoriz
 console.log(`✅ ${CFG.name} bot gestart als @${BOT.username} · ${CAT.products.length} producten · kanaal: ${CFG.channel || '(niet ingesteld)'}`);
 await tg('setMyCommands', { commands: [
   { command: 'start', description: 'Main menu' }, { command: 'prices', description: 'Price list' }, { command: 'sales', description: 'Talk to sales' },
+] }).catch((e) => console.error(e.message));
+await tg('setMyCommands', { scope: { type: 'all_group_chats' }, commands: [
+  { command: 'pricelist', description: 'All products & prices' }, { command: 'price', description: 'Price of one product, e.g. /price tirz' }, { command: 'order', description: 'Order or ask sales' },
 ] }).catch((e) => console.error(e.message));
 await tg('setMyDescription', { description: `${CFG.name}: high-grade peptide boxes, 10 vials per box, ${CAT.products.length} products. Prices, ordering and direct contact with sales. For research use only.` }).catch(() => {});
 await tg('setMyShortDescription', { short_description: `${CFG.name} · prices, orders & sales support` }).catch(() => {});

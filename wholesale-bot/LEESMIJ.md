@@ -61,4 +61,5 @@ Flow: klant bestelt → jij krijgt de bestelling → (`/verzend …`) → klant 
 
 ## Automatisch
 - De prijslijst wordt elke 3 dagen automatisch in de groep gezet (de oude wordt weggehaald). Ander aantal dagen: `AUTO_PRICELIST_DAYS=` in `.env` (0 = uit).
+- Iedereen in de groep kan typen: `/pricelist` (alle prijzen), `/price tirz` (één product), `/order` (knoppen). Bij `/` verschijnt dit menu vanzelf.
 - Nieuwe leden krijgen een welkom met de populaire prijzen en bestelknoppen; het vorige welkomstbericht wordt weggehaald.
