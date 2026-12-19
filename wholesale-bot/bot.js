@@ -83,7 +83,7 @@ const T = {
   welcome: (n) => `👋 <b>Welcome${n ? ', ' + esc(n) : ''}, to ${esc(CFG.name)}</b>
 High-grade peptide boxes by <b>HG Peptide</b>, with clear pricing and 10 vials per box.
 
-🔹 125+ products · simple USD box prices
+🔹 ${CAT.products.length} products · simple USD box prices
 🔹 Batch documentation for applicable batches
 🔹 Direct fulfillment with tracking
 🔹 Quality promise: up to 10× compensation*
@@ -151,7 +151,7 @@ function mainMenu() {
 const back = (to = 'menu') => [[{ text: '⬅️ Back', callback_data: to }, { text: '🏠 Menu', callback_data: 'menu' }], [{ text: '🛒 Order wholesale', url: CFG.orderUrl }]];
 
 // ---------------------------------------------------------------- catalog
-const usd = (n) => `$${n}`;
+const usd = (n) => `$${Number.isInteger(Number(n)) ? Number(n) : Number(n).toFixed(2)}`;
 const families = (cat) => [...new Set(CAT.products.filter((p) => !cat || p.cat === cat).map((p) => p.name))];
 const CATS = () => [...new Set(CAT.products.map((p) => p.cat))];
 const line = (p) => `<code>${esc(p.code)}</code> · ${esc(p.size)} · <b>${usd(p.price)}</b>/box`;
@@ -263,7 +263,7 @@ async function ownerCommand(msg, cmd, arg) {
     }
     case '/knoppen': {
       if (!need()) return;
-      await send(CFG.channel, `🛒 <b>${esc(CFG.name)}</b>\nHigh-grade peptide boxes · 10 vials per box · 125+ products\n\nTap below to order, see all prices or ask a question.\n\n${FINE}`, channelButtons());
+      await send(CFG.channel, `🛒 <b>${esc(CFG.name)}</b>\nHigh-grade peptide boxes · 10 vials per box · ${CAT.products.length} products\n\nTap below to order, see all prices or ask a question.\n\n${FINE}`, channelButtons());
       return send(chat, '✅ Menubericht geplaatst. Tip: zet het vast in het kanaal.');
     }
     case '/broadcast': {
@@ -284,7 +284,7 @@ async function ownerCommand(msg, cmd, arg) {
       const p = CAT.products.find((x) => x.code.toLowerCase() === String(code).toLowerCase());
       if (!p || !(Number(price) > 0)) return send(chat, 'Gebruik: /prijs TR10 42');
       const old = p.price; p.price = Number(price); saveCatalog();
-      return send(chat, `✅ ${esc(p.code)} ${esc(p.name)} ${esc(p.size)}: $${old} → <b>$${p.price}</b>`);
+      return send(chat, `✅ ${esc(p.code)} ${esc(p.name)} ${esc(p.size)}: ${usd(old)} → <b>${usd(p.price)}</b>`);
     }
     case '/nieuw': {
       const [code, name, size, price] = arg.split('|').map((s) => s.trim());
@@ -391,7 +391,7 @@ console.log(`✅ ${CFG.name} bot gestart als @${BOT.username} · ${CAT.products.
 await tg('setMyCommands', { commands: [
   { command: 'start', description: 'Main menu' }, { command: 'prices', description: 'Price list' }, { command: 'sales', description: 'Talk to sales' },
 ] }).catch((e) => console.error(e.message));
-await tg('setMyDescription', { description: `${CFG.name}: high-grade peptide boxes, 10 vials per box, 125+ products. Prices, ordering and direct contact with sales. For research use only.` }).catch(() => {});
+await tg('setMyDescription', { description: `${CFG.name}: high-grade peptide boxes, 10 vials per box, ${CAT.products.length} products. Prices, ordering and direct contact with sales. For research use only.` }).catch(() => {});
 await tg('setMyShortDescription', { short_description: `${CFG.name} · prices, orders & sales support` }).catch(() => {});
 
 for (;;) {

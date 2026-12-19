@@ -1,882 +1,1134 @@
 {
  "currency": "USD",
- "source": "hg.hgpep.com/products.html",
+ "source": "Wholesale_Prijslijst_2026.html",
  "updated": "2026-12-19",
  "products": [
   {
    "code": "TR5",
    "name": "Tirzepatide",
    "size": "5mg × 10 vials",
-   "price": 25,
+   "price": 42,
    "cat": "Single peptides"
   },
   {
    "code": "TR10",
    "name": "Tirzepatide",
    "size": "10mg × 10 vials",
-   "price": 40,
+   "price": 54,
    "cat": "Single peptides"
   },
   {
    "code": "TR15",
    "name": "Tirzepatide",
    "size": "15mg × 10 vials",
-   "price": 53,
+   "price": 66,
    "cat": "Single peptides"
   },
   {
    "code": "TR20",
    "name": "Tirzepatide",
    "size": "20mg × 10 vials",
-   "price": 69,
+   "price": 90,
    "cat": "Single peptides"
   },
   {
    "code": "TR30",
    "name": "Tirzepatide",
    "size": "30mg × 10 vials",
-   "price": 91,
+   "price": 114,
    "cat": "Single peptides"
   },
   {
    "code": "TR40",
    "name": "Tirzepatide",
    "size": "40mg × 10 vials",
-   "price": 112,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "TR50",
-   "name": "Tirzepatide",
-   "size": "50mg × 10 vials",
-   "price": 134,
+   "price": 162,
    "cat": "Single peptides"
   },
   {
    "code": "TR60",
    "name": "Tirzepatide",
    "size": "60mg × 10 vials",
-   "price": 152,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "TR100",
-   "name": "Tirzepatide",
-   "size": "100mg × 10 vials",
-   "price": 257,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "RT5",
-   "name": "Retatrutide",
-   "size": "5mg × 10 vials",
-   "price": 28,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "RT10",
-   "name": "Retatrutide",
-   "size": "10mg × 10 vials",
-   "price": 48,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "RT15",
-   "name": "Retatrutide",
-   "size": "15mg × 10 vials",
-   "price": 66,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "RT20",
-   "name": "Retatrutide",
-   "size": "20mg × 10 vials",
-   "price": 81,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "RT30",
-   "name": "Retatrutide",
-   "size": "30mg × 10 vials",
-   "price": 115,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "RT40",
-   "name": "Retatrutide",
-   "size": "40mg × 10 vials",
-   "price": 147,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "RT50",
-   "name": "Retatrutide",
-   "size": "50mg × 10 vials",
-   "price": 176,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "RT60",
-   "name": "Retatrutide",
-   "size": "60mg × 10 vials",
-   "price": 202,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "RT100",
-   "name": "Retatrutide",
-   "size": "100mg × 10 vials",
-   "price": 334,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "NJ100",
-   "name": "NAD+",
-   "size": "100mg × 10 vials",
-   "price": 30,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "NJ500",
-   "name": "NAD+",
-   "size": "500mg × 10 vials",
-   "price": 45,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "NJ1000",
-   "name": "NAD+",
-   "size": "1000mg × 10 vials",
-   "price": 55,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "TSM2",
-   "name": "Tesamorelin",
-   "size": "2mg × 10 vials",
-   "price": 50,
+   "price": 198,
    "cat": "Single peptides"
   },
   {
    "code": "TSM5",
    "name": "Tesamorelin",
    "size": "5mg × 10 vials",
-   "price": 90,
+   "price": 117,
    "cat": "Single peptides"
   },
   {
    "code": "TSM10",
    "name": "Tesamorelin",
    "size": "10mg × 10 vials",
-   "price": 160,
+   "price": 177,
    "cat": "Single peptides"
   },
   {
    "code": "TSM20",
    "name": "Tesamorelin",
    "size": "20mg × 10 vials",
-   "price": 300,
+   "price": 315,
    "cat": "Single peptides"
   },
   {
-   "code": "CU50",
-   "name": "GHK-CU",
-   "size": "50mg × 10 vials",
-   "price": 20,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "CU100",
-   "name": "GHK-CU",
-   "size": "100mg × 10 vials",
-   "price": 25,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "GTT600",
-   "name": "Glutathione",
-   "size": "600mg × 10 vials",
-   "price": 40,
-   "cat": "Other"
-  },
-  {
-   "code": "GTT1000",
-   "name": "Glutathione",
-   "size": "1000mg × 10 vials",
-   "price": 50,
-   "cat": "Other"
-  },
-  {
-   "code": "GTT1500",
-   "name": "Glutathione",
-   "size": "1500mg × 10 vials",
-   "price": 60,
-   "cat": "Other"
-  },
-  {
-   "code": "BT2",
-   "name": "TB500 (Thymosin Beta-4 Acetate)",
-   "size": "2mg × 10 vials",
-   "price": 20,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "BT5",
-   "name": "TB500 (Thymosin Beta-4 Acetate)",
+   "code": "TB5",
+   "name": "TB500",
    "size": "5mg × 10 vials",
-   "price": 32,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "BT10",
-   "name": "TB500 (Thymosin Beta-4 Acetate)",
-   "size": "10mg × 10 vials",
-   "price": 48,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "BC2",
-   "name": "BPC 157",
-   "size": "2mg × 10 vials",
-   "price": 18,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "BC5",
-   "name": "BPC 157",
-   "size": "5mg × 10 vials",
-   "price": 28,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "BC10",
-   "name": "BPC 157",
-   "size": "10mg × 10 vials",
-   "price": 45,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "BC20",
-   "name": "BPC 157",
-   "size": "20mg × 10 vials",
-   "price": 80,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "MS10",
-   "name": "MOTS-C",
-   "size": "10mg × 10 vials",
-   "price": 65,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "MS20",
-   "name": "MOTS-C",
-   "size": "20mg × 10 vials",
-   "price": 120,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "MS40",
-   "name": "MOTS-C",
-   "size": "40mg × 10 vials",
-   "price": 220,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "BB10",
-   "name": "BPC-157 5mg + TB500 5mg",
-   "size": "10mg × 10 vials",
-   "price": 52,
-   "cat": "Blends"
-  },
-  {
-   "code": "BB20",
-   "name": "BPC-157 10mg + TB500 10mg",
-   "size": "20mg × 10 vials",
    "price": 90,
-   "cat": "Blends"
+   "cat": "Single peptides"
   },
   {
-   "code": "KP5",
-   "name": "KPV",
+   "code": "TB10",
+   "name": "TB500",
+   "size": "10mg × 10 vials",
+   "price": 165,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "RT5",
+   "name": "Retatrutide",
    "size": "5mg × 10 vials",
-   "price": 28,
+   "price": 51,
    "cat": "Single peptides"
   },
   {
-   "code": "KP10",
-   "name": "KPV",
+   "code": "RT10",
+   "name": "Retatrutide",
    "size": "10mg × 10 vials",
-   "price": 45,
+   "price": 67.5,
    "cat": "Single peptides"
   },
   {
-   "code": "IP2",
-   "name": "Ipamorelin",
-   "size": "2mg × 10 vials",
-   "price": 19,
+   "code": "RT15",
+   "name": "Retatrutide",
+   "size": "15mg × 10 vials",
+   "price": 84,
    "cat": "Single peptides"
   },
   {
-   "code": "IP5",
-   "name": "Ipamorelin",
-   "size": "5mg × 10 vials",
-   "price": 33,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "IP10",
-   "name": "Ipamorelin",
-   "size": "10mg × 10 vials",
-   "price": 57,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "SK5",
-   "name": "Selank",
-   "size": "5mg × 10 vials",
-   "price": 37,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "SK10",
-   "name": "Selank",
-   "size": "10mg × 10 vials",
-   "price": 62,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "CP10",
-   "name": "CJC-1295 no DAC 5mg + Ipamorelin 5mg",
-   "size": "10mg × 10 vials",
-   "price": 95,
-   "cat": "Blends"
-  },
-  {
-   "code": "CP20",
-   "name": "CJC-1295 no DAC 10mg + Ipamorelin 10mg",
+   "code": "RT20",
+   "name": "Retatrutide",
    "size": "20mg × 10 vials",
-   "price": 185,
-   "cat": "Blends"
-  },
-  {
-   "code": "CD2",
-   "name": "CJC-1295 with DAC",
-   "size": "2mg × 10 vials",
-   "price": 92,
+   "price": 123,
    "cat": "Single peptides"
   },
   {
-   "code": "CD5",
-   "name": "CJC-1295 with DAC",
-   "size": "5mg × 10 vials",
-   "price": 218,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "CD10",
-   "name": "CJC-1295 with DAC",
-   "size": "10mg × 10 vials",
-   "price": 428,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "CND2",
-   "name": "CJC-1295 no DAC",
-   "size": "2mg × 10 vials",
-   "price": 40,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "CND5",
-   "name": "CJC-1295 no DAC",
-   "size": "5mg × 10 vials",
-   "price": 80,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "CND10",
-   "name": "CJC-1295 no DAC",
-   "size": "10mg × 10 vials",
+   "code": "RT30",
+   "name": "Retatrutide",
+   "size": "30mg × 10 vials",
    "price": 150,
    "cat": "Single peptides"
   },
   {
-   "code": "BBG70",
-   "name": "GHK-CU 50mg + TB500 10mg + BPC-157 10mg",
-   "size": "70mg × 10 vials",
-   "price": 98,
-   "cat": "Blends"
+   "code": "RT40",
+   "name": "Retatrutide",
+   "size": "40mg × 10 vials",
+   "price": 196.5,
+   "cat": "Single peptides"
   },
   {
-   "code": "KLOW80",
-   "name": "GHK-CU 50mg + TB500 10mg + BPC-157 10mg + KPV 10mg",
-   "size": "80mg × 10 vials",
-   "price": 137,
-   "cat": "Blends"
+   "code": "RT60",
+   "name": "Retatrutide",
+   "size": "60mg × 10 vials",
+   "price": 231,
+   "cat": "Single peptides"
   },
   {
-   "code": "2S10",
-   "name": "SS-31",
+   "code": "SM10",
+   "name": "Semaglutide",
    "size": "10mg × 10 vials",
-   "price": 74,
+   "price": 63,
    "cat": "Single peptides"
   },
   {
-   "code": "2S50",
-   "name": "SS-31",
-   "size": "50mg × 10 vials",
-   "price": 310,
+   "code": "SM20",
+   "name": "Semaglutide",
+   "size": "20mg × 10 vials",
+   "price": 84,
    "cat": "Single peptides"
   },
   {
-   "code": "DS2",
-   "name": "DSIP",
-   "size": "2mg × 10 vials",
-   "price": 20,
+   "code": "SM30",
+   "name": "Semaglutide",
+   "size": "30mg × 10 vials",
+   "price": 102,
    "cat": "Single peptides"
   },
   {
-   "code": "DS5",
-   "name": "DSIP",
+   "code": "SM40",
+   "name": "Semaglutide",
+   "size": "40mg × 10 vials",
+   "price": 138,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "AD5",
+   "name": "AOD 9604",
    "size": "5mg × 10 vials",
-   "price": 35,
+   "price": 96,
    "cat": "Single peptides"
   },
   {
-   "code": "DS10",
-   "name": "DSIP",
+   "code": "AD10",
+   "name": "AOD 9604",
    "size": "10mg × 10 vials",
+   "price": 201,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "ARA10",
+   "name": "ARA290 (Cibinetide)",
+   "size": "10mg × 10 vials",
+   "price": 99,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "AHK50",
+   "name": "AHK CU",
+   "size": "50mg × 10 vials",
    "price": 60,
    "cat": "Single peptides"
   },
   {
-   "code": "P41",
-   "name": "PT-141",
-   "size": "10mg × 10 vials",
-   "price": 80,
+   "code": "AHK100",
+   "name": "AHK CU",
+   "size": "100mg × 10 vials",
+   "price": 90,
    "cat": "Single peptides"
   },
   {
-   "code": "TA5",
-   "name": "Thymosin Alpha-1",
+   "code": "CND5",
+   "name": "CJC 1295 NO DAC",
    "size": "5mg × 10 vials",
-   "price": 100,
+   "price": 99,
    "cat": "Single peptides"
   },
   {
-   "code": "TA10",
-   "name": "Thymosin Alpha-1",
+   "code": "CND10",
+   "name": "CJC 1295 NO DAC",
    "size": "10mg × 10 vials",
-   "price": 180,
+   "price": 132,
    "cat": "Single peptides"
   },
   {
-   "code": "2AD",
-   "name": "AOD9604",
+   "code": "CD2",
+   "name": "CJC1295 DAC",
    "size": "2mg × 10 vials",
-   "price": 55,
+   "price": 114,
    "cat": "Single peptides"
   },
   {
-   "code": "5AD",
-   "name": "AOD9604",
+   "code": "CD5",
+   "name": "CJC1295 DAC",
    "size": "5mg × 10 vials",
-   "price": 120,
+   "price": 198,
    "cat": "Single peptides"
   },
   {
-   "code": "10AD",
-   "name": "AOD9604",
+   "code": "CD10",
+   "name": "CJC1295 DAC",
    "size": "10mg × 10 vials",
-   "price": 220,
+   "price": 345,
    "cat": "Single peptides"
   },
   {
-   "code": "KS5",
-   "name": "KissPeptin-10",
-   "size": "5mg × 10 vials",
-   "price": 45,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "KS10",
-   "name": "KissPeptin-10",
+   "code": "CP10",
+   "name": "CJC 1295(NO DAC)5mg+IPA 5mg",
    "size": "10mg × 10 vials",
-   "price": 85,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "ET10",
-   "name": "Epithalon",
-   "size": "10mg × 10 vials",
-   "price": 70,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "ET50",
-   "name": "Epithalon",
-   "size": "50mg × 10 vials",
-   "price": 300,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "MT-1",
-   "name": "Melanotan 1",
-   "size": "10mg × 10 vials",
-   "price": 75,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "ML10",
-   "name": "Melanotan 2",
-   "size": "10mg × 10 vials",
-   "price": 75,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "5AM",
-   "name": "5-Amino-1MQ",
-   "size": "5mg × 10 vials",
-   "price": 15,
-   "cat": "Other"
-  },
-  {
-   "code": "10AM",
-   "name": "5-Amino-1MQ",
-   "size": "10mg × 10 vials",
-   "price": 25,
-   "cat": "Other"
-  },
-  {
-   "code": "SMO5",
-   "name": "Sermorelin",
-   "size": "5mg × 10 vials",
-   "price": 65,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "SMO10",
-   "name": "Sermorelin",
-   "size": "10mg × 10 vials",
-   "price": 125,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "IG01",
-   "name": "IGF-1LR3",
-   "size": "0.1mg × 10 vials",
-   "price": 30,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "IG1",
-   "name": "IGF-1LR3",
-   "size": "1mg × 10 vials",
-   "price": 180,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "MZ5",
-   "name": "Mazdutide",
-   "size": "5mg × 10 vials",
-   "price": 97,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "MZ10",
-   "name": "Mazdutide",
-   "size": "10mg × 10 vials",
-   "price": 186,
-   "cat": "Single peptides"
+   "price": 132,
+   "cat": "Blends"
   },
   {
    "code": "CGL5",
    "name": "Cagrilintide",
    "size": "5mg × 10 vials",
-   "price": 80,
+   "price": 135,
    "cat": "Single peptides"
   },
   {
    "code": "CGL10",
    "name": "Cagrilintide",
    "size": "10mg × 10 vials",
-   "price": 150,
+   "price": 195,
    "cat": "Single peptides"
   },
   {
-   "code": "LC600",
-   "name": "L-carnitine 600mg",
-   "size": "10ml × 10 vials",
-   "price": 40,
+   "code": "H10",
+   "name": "HGH",
+   "size": "10iu × 10 vials",
+   "price": 84,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "H12",
+   "name": "HGH",
+   "size": "12iu × 10 vials",
+   "price": 108,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "H15",
+   "name": "HGH",
+   "size": "15iu × 10 vials",
+   "price": 120,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "H24",
+   "name": "HGH",
+   "size": "24iu × 10 vials",
+   "price": 180,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "H36",
+   "name": "HGH",
+   "size": "36iu × 10 vials",
+   "price": 270,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "G5K",
+   "name": "HCG",
+   "size": "5000iu × 10 vials",
+   "price": 135,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "G10K",
+   "name": "HCG",
+   "size": "10000iu × 10 vials",
+   "price": 195,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "NP810",
+   "name": "Snap8",
+   "size": "10mg × 10 vials",
+   "price": 69,
    "cat": "Other"
   },
   {
-   "code": "LC1200",
-   "name": "L-carnitine 1200mg",
-   "size": "10ml × 10 vials",
-   "price": 50,
-   "cat": "Other"
+   "code": "SK5",
+   "name": "Selank",
+   "size": "5mg × 10 vials",
+   "price": 57,
+   "cat": "Single peptides"
   },
   {
-   "code": "B-12",
-   "name": "B-12",
-   "size": "10ml × 10 vials",
-   "price": 20,
-   "cat": "Other"
+   "code": "SK10",
+   "name": "Selank",
+   "size": "10mg × 10 vials",
+   "price": 84,
+   "cat": "Single peptides"
   },
   {
    "code": "XA5",
    "name": "Semax",
    "size": "5mg × 10 vials",
-   "price": 40,
+   "price": 60,
    "cat": "Single peptides"
   },
   {
    "code": "XA10",
    "name": "Semax",
    "size": "10mg × 10 vials",
-   "price": 70,
+   "price": 81,
    "cat": "Single peptides"
   },
   {
-   "code": "OT2",
-   "name": "Oxytocin Acetate",
-   "size": "2mg × 10 vials",
-   "price": 17,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "OT5",
-   "name": "Oxytocin Acetate",
-   "size": "5mg × 10 vials",
-   "price": 28,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "NP810",
-   "name": "Snap-8",
+   "code": "2S10",
+   "name": "SS·31",
    "size": "10mg × 10 vials",
-   "price": 48,
+   "price": 99,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "2S50",
+   "name": "SS·31",
+   "size": "50mg × 10 vials",
+   "price": 345,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "MS10",
+   "name": "MOTS-C",
+   "size": "10mg × 10 vials",
+   "price": 81,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "MS20",
+   "name": "MOTS-C",
+   "size": "20mg × 10 vials",
+   "price": 135,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "MS40",
+   "name": "MOTS-C",
+   "size": "40mg × 10 vials",
+   "price": 240,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "ML10",
+   "name": "Melanotan II",
+   "size": "10mg × 10 vials",
+   "price": 87,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "MT1",
+   "name": "Melanotan I",
+   "size": "10mg × 10 vials",
+   "price": 87,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "CU50",
+   "name": "GHK-Cu",
+   "size": "50mg × 10 vials",
+   "price": 37.5,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "CU100",
+   "name": "GHK-Cu",
+   "size": "100mg × 10 vials",
+   "price": 54,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "GTT1500",
+   "name": "Glutathione",
+   "size": "1500mg × 10 vials",
+   "price": 105,
    "cat": "Other"
   },
   {
+   "code": "GTT600",
+   "name": "Glutathione",
+   "size": "600mg × 10 vials",
+   "price": 69,
+   "cat": "Other"
+  },
+  {
+   "code": "BBG70",
+   "name": "GLOW (CU50+TB10+BC10)",
+   "size": "70mg × 10 vials",
+   "price": 210,
+   "cat": "Blends"
+  },
+  {
+   "code": "KLOW80",
+   "name": "KLOW (CU50+TB10+BC10+KPV10)",
+   "size": "80mg × 10 vials",
+   "price": 270,
+   "cat": "Blends"
+  },
+  {
+   "code": "NJ100",
+   "name": "Nad+",
+   "size": "100mg × 10 vials",
+   "price": 45,
+   "cat": "Blends"
+  },
+  {
+   "code": "NJ500",
+   "name": "Nad+",
+   "size": "500mg × 10 vials",
+   "price": 63,
+   "cat": "Blends"
+  },
+  {
+   "code": "NJ1000",
+   "name": "Nad+",
+   "size": "1000mg × 10 vials",
+   "price": 72,
+   "cat": "Blends"
+  },
+  {
+   "code": "LB10",
+   "name": "Lemon Bottle",
+   "size": "10ml × 10 vials",
+   "price": 46.5,
+   "cat": "Blends"
+  },
+  {
+   "code": "B12",
+   "name": "MIC(lipo C with B12)",
+   "size": "10mg × 10 vials",
+   "price": 46.5,
+   "cat": "Blends"
+  },
+  {
+   "code": "LC600",
+   "name": "L-carnitine",
+   "size": "600mg × 10 vials",
+   "price": 66,
+   "cat": "Other"
+  },
+  {
+   "code": "LC1200",
+   "name": "L-carnitine",
+   "size": "1200mg × 10 vials",
+   "price": 75,
+   "cat": "Other"
+  },
+  {
+   "code": "LC216",
+   "name": "Lipo-c",
+   "size": "10ml × 10 vials",
+   "price": 78,
+   "cat": "Blends"
+  },
+  {
+   "code": "LC526",
+   "name": "Lipo-c",
+   "size": "10ml × 10 vials",
+   "price": 84,
+   "cat": "Blends"
+  },
+  {
+   "code": "BB10",
+   "name": "BPC 5mg+TB5mg",
+   "size": "10mg × 10 vials",
+   "price": 126,
+   "cat": "Blends"
+  },
+  {
+   "code": "BB20",
+   "name": "BPC 10mg+TB10mg",
+   "size": "20mg × 10 vials",
+   "price": 198,
+   "cat": "Blends"
+  },
+  {
    "code": "BA3",
-   "name": "BAC Water",
-   "size": "3g × 10 vials",
+   "name": "Bacteriostatic Water (Benzyl Alcohol 0.9%)",
+   "size": "3ml × 10 vials",
    "price": 6,
    "cat": "Other"
   },
   {
    "code": "BA10",
-   "name": "BAC Water",
-   "size": "10mL × 10 vials",
-   "price": 10,
+   "name": "Bacteriostatic Water (Benzyl Alcohol 0.9%)",
+   "size": "10ml × 10 vials",
+   "price": 9,
    "cat": "Other"
   },
   {
-   "code": "WA3",
-   "name": "WA (Water)",
-   "size": "3g × 10 vials",
-   "price": 6,
-   "cat": "Other"
-  },
-  {
-   "code": "WA10",
-   "name": "WA (Water)",
-   "size": "10mL × 10 vials",
-   "price": 10,
-   "cat": "Other"
-  },
-  {
-   "code": "HGH12",
-   "name": "Somatropin (Recombinant Human Growth Hormone)",
-   "size": "12IU × 10 vials",
-   "price": 140,
+   "code": "IP5",
+   "name": "Ipamorelin",
+   "size": "5mg × 10 vials",
+   "price": 63,
    "cat": "Single peptides"
   },
   {
-   "code": "HGH24",
-   "name": "Somatropin (Recombinant Human Growth Hormone)",
-   "size": "24IU × 10 vials",
+   "code": "IP10",
+   "name": "Ipamorelin",
+   "size": "10mg × 10 vials",
+   "price": 84,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "IG0.1",
+   "name": "IGF-1 LR3",
+   "size": "0.1mg × 10 vials",
+   "price": 66,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "IG1",
+   "name": "IGF-1 LR3",
+   "size": "1mg × 10 vials",
    "price": 240,
    "cat": "Single peptides"
   },
   {
-   "code": "HGH36",
-   "name": "Somatropin (Recombinant Human Growth Hormone)",
-   "size": "36IU × 10 vials",
-   "price": 330,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "LY5",
-   "name": "Eloralintide",
-   "size": "5mg × 10 vials",
-   "price": 228,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "LY10",
-   "name": "Eloralintide",
-   "size": "10mg × 10 vials",
-   "price": 450,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "ACU50",
-   "name": "AHK-Cu",
-   "size": "50mg × 10 vials",
-   "price": 26,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "ACU100",
-   "name": "AHK-Cu",
-   "size": "100mg × 10 vials",
-   "price": 45,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "50AM",
-   "name": "5-Amino-1MQ",
-   "size": "50mg × 10 vials",
-   "price": 65,
-   "cat": "Other"
-  },
-  {
-   "code": "LC120",
-   "name": "Lipo-C",
-   "size": "10ml × 10 vials",
-   "price": 40,
-   "cat": "Blends"
-  },
-  {
-   "code": "LC216",
-   "name": "Lipo-B",
-   "size": "10ml × 10 vials",
-   "price": 40,
-   "cat": "Blends"
-  },
-  {
-   "code": "LC425",
-   "name": "Lipo-C Focus",
-   "size": "10ml × 10 vials",
-   "price": 40,
-   "cat": "Blends"
-  },
-  {
-   "code": "LC526",
-   "name": "Lipo-C Fat Blaster",
-   "size": "10ml × 10 vials",
-   "price": 40,
-   "cat": "Blends"
-  },
-  {
-   "code": "RP226",
-   "name": "Relaxation PM",
-   "size": "10ml × 10 vials",
-   "price": 40,
-   "cat": "Blends"
-  },
-  {
-   "code": "SHB",
-   "name": "Super Human Blend",
-   "size": "10ml × 10 vials",
-   "price": 40,
-   "cat": "Blends"
-  },
-  {
-   "code": "HHR",
-   "name": "Healthy Hair, Skin & Nails Blend",
-   "size": "10ml × 10 vials",
-   "price": 40,
-   "cat": "Blends"
-  },
-  {
-   "code": "GA200",
-   "name": "Immunological Enhancement",
-   "size": "10ml × 10 vials",
-   "price": 40,
-   "cat": "Blends"
-  },
-  {
-   "code": "SHR",
-   "name": "SHRED",
-   "size": "10ml × 10 vials",
-   "price": 40,
-   "cat": "Blends"
-  },
-  {
-   "code": "GGH",
-   "name": "GGH Formula",
-   "size": "10ml × 10 vials",
-   "price": 40,
-   "cat": "Blends"
-  },
-  {
-   "code": "ADAMAX-5",
-   "name": "ADAMAX",
+   "code": "DS5",
+   "name": "DSIP",
    "size": "5mg × 10 vials",
    "price": 60,
    "cat": "Single peptides"
   },
   {
-   "code": "ADAMAX-10",
-   "name": "ADAMAX",
-   "size": "10mg × 10 vials",
-   "price": 90,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "TY5",
-   "name": "Thymalin",
-   "size": "5mg × 10 vials",
-   "price": 56,
-   "cat": "Other"
-  },
-  {
-   "code": "TY10",
-   "name": "Thymalin",
-   "size": "10mg × 10 vials",
-   "price": 102,
-   "cat": "Other"
-  },
-  {
-   "code": "CTL10",
-   "name": "Cartalax",
-   "size": "10mg × 10 vials",
-   "price": 70,
-   "cat": "Single peptides"
-  },
-  {
-   "code": "RA10",
-   "name": "ARA290",
+   "code": "DS10",
+   "name": "DSIP",
    "size": "10mg × 10 vials",
    "price": 81,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "BC5",
+   "name": "BPC 157",
+   "size": "5mg × 10 vials",
+   "price": 45,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "BC10",
+   "name": "BPC 157",
+   "size": "10mg × 10 vials",
+   "price": 100.5,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "KP10",
+   "name": "KPV",
+   "size": "10mg × 10 vials",
+   "price": 84,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "KS10",
+   "name": "Kisspeptin-10",
+   "size": "10mg × 10 vials",
+   "price": 102,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "5AM",
+   "name": "5-AMINO-1MQ",
+   "size": "5mg × 10 vials",
+   "price": 54,
+   "cat": "Other"
+  },
+  {
+   "code": "10AM",
+   "name": "5-AMINO-1MQ",
+   "size": "10mg × 10 vials",
+   "price": 84,
+   "cat": "Other"
+  },
+  {
+   "code": "50AM",
+   "name": "5-AMINO-1MQ",
+   "size": "50mg × 10 vials",
+   "price": 114,
+   "cat": "Other"
+  },
+  {
+   "code": "ET10",
+   "name": "Epithalon",
+   "size": "10mg × 10 vials",
+   "price": 63,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "ET50",
+   "name": "Epithalon",
+   "size": "50mg × 10 vials",
+   "price": 198,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "PT41",
+   "name": "PT141",
+   "size": "10mg × 10 vials",
+   "price": 93,
    "cat": "Single peptides"
   },
   {
    "code": "VIP5",
    "name": "VIP",
    "size": "5mg × 10 vials",
-   "price": 145,
+   "price": 102,
    "cat": "Single peptides"
   },
   {
    "code": "VIP10",
    "name": "VIP",
    "size": "10mg × 10 vials",
-   "price": 275,
+   "price": 180,
    "cat": "Single peptides"
   },
   {
-   "code": "MAT10",
-   "name": "Matrixyl",
+   "code": "332-5",
+   "name": "SLU-PP-332",
+   "size": "5mg × 10 vials",
+   "price": 63,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "332-10",
+   "name": "SLU-PP-332",
    "size": "10mg × 10 vials",
-   "price": 47,
-   "cat": "Other"
+   "price": 114,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "SMO5",
+   "name": "Sermorelin Acetate",
+   "size": "5mg × 10 vials",
+   "price": 99,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "SMO10",
+   "name": "Sermorelin Acetate",
+   "size": "10mg × 10 vials",
+   "price": 165,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "EPO3000",
+   "name": "EPO",
+   "size": "3000iu × 10 vials",
+   "price": 99,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "TY10",
+   "name": "Thymalin/Thymulin",
+   "size": "10mg × 10 vials",
+   "price": 106.5,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "TA5",
+   "name": "Thymosin alpha 1",
+   "size": "5mg × 10 vials",
+   "price": 138,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "TA10",
+   "name": "Thymosin alpha 1",
+   "size": "10mg × 10 vials",
+   "price": 225,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "TRIPTORE2",
+   "name": "Triptorelin Acetate",
+   "size": "2mg × 10 vials",
+   "price": 64.5,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "APT2",
+   "name": "Adipotide/FTTP",
+   "size": "2mg × 10 vials",
+   "price": 105,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "APT5",
+   "name": "Adipotide/FTTP",
+   "size": "5mg × 10 vials",
+   "price": 225,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "APT10",
+   "name": "Adipotide/FTTP",
+   "size": "10mg × 10 vials",
+   "price": 297,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "AR50",
+   "name": "Aicar",
+   "size": "50mg × 10 vials",
+   "price": 99,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "AR100",
+   "name": "Aicar",
+   "size": "100mg × 10 vials",
+   "price": 168,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "AC1",
+   "name": "ACE 031",
+   "size": "1mg × 10 vials",
+   "price": 75,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "ACTH1395",
+   "name": "ACTH 1-39",
+   "size": "5mg × 10 vials",
+   "price": 105,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "CBL60",
+   "name": "Cerebrolysin",
+   "size": "60mg × 10 vials",
+   "price": 120,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "CS5",
+   "name": "Cagrisema (2.5mg+2.5mg)",
+   "size": "5mg × 10 vials",
+   "price": 108,
+   "cat": "Blends"
+  },
+  {
+   "code": "DULAGLUT5",
+   "name": "Dulaglutide",
+   "size": "5mg × 10 vials",
+   "price": 210,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "DULAGLUT10",
+   "name": "Dulaglutide",
+   "size": "10mg × 10 vials",
+   "price": 405,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "DERMORPH2",
+   "name": "Dermorphin",
+   "size": "2mg × 10 vials",
+   "price": 43.5,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "B73310",
+   "name": "B7-33",
+   "size": "10mg × 10 vials",
+   "price": 270,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "B7332",
+   "name": "B7-33",
+   "size": "2mg × 10 vials",
+   "price": 94.5,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "LL375",
+   "name": "LL37",
+   "size": "5mg × 10 vials",
+   "price": 138,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "PNC275",
+   "name": "PNC-27",
+   "size": "5mg × 10 vials",
+   "price": 138,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "PI10",
+   "name": "Pinealon",
+   "size": "10mg × 10 vials",
+   "price": 84,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "PI50",
+   "name": "Pinealon",
+   "size": "50mg × 10 vials",
+   "price": 240,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "PE22285",
+   "name": "PE-22-28",
+   "size": "5mg × 10 vials",
+   "price": 73.5,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "PE222810",
+   "name": "PE-22-28",
+   "size": "10mg × 10 vials",
+   "price": 118.5,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "P21P0215",
+   "name": "P21 (P021)",
+   "size": "5mg × 10 vials",
+   "price": 480,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "PEGMGF2",
+   "name": "PEG MGF",
+   "size": "2mg × 10 vials",
+   "price": 144,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "AX5",
+   "name": "Adamax",
+   "size": "5mg × 10 vials",
+   "price": 120,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "AX10",
+   "name": "Adamax",
+   "size": "10mg × 10 vials",
+   "price": 240,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "OT2",
+   "name": "Oxytocin Acetate",
+   "size": "2mg × 10 vials",
+   "price": 48,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "OT5",
+   "name": "Oxytocin Acetate",
+   "size": "5mg × 10 vials",
+   "price": 66,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "OT10",
+   "name": "Oxytocin Acetate",
+   "size": "10mg × 10 vials",
+   "price": 90,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "OREXINB5",
+   "name": "Orexin B",
+   "size": "5mg × 10 vials",
+   "price": 177,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "OREXINB10",
+   "name": "Orexin B",
+   "size": "10mg × 10 vials",
+   "price": 345,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "OREXINA10",
+   "name": "Orexin A",
+   "size": "10mg × 10 vials",
+   "price": 762,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "F410",
+   "name": "FOXO4-DRI",
+   "size": "10mg × 10 vials",
+   "price": 465,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "FST3441",
+   "name": "FST 344",
+   "size": "1mg × 10 vials",
+   "price": 240,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "FRAG172310",
+   "name": "Frag 17-23",
+   "size": "10mg × 10 vials",
+   "price": 105,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "LIRAGLUT5",
+   "name": "Liraglutide",
+   "size": "5mg × 10 vials",
+   "price": 150,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "LIRAGLUT10",
+   "name": "Liraglutide",
+   "size": "10mg × 10 vials",
+   "price": 240,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "LIRAGLUT30",
+   "name": "Liraglutide",
+   "size": "30mg × 10 vials",
+   "price": 600,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "G65",
+   "name": "GHRP-6",
+   "size": "5mg × 10 vials",
+   "price": 63,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "G610",
+   "name": "GHRP-6",
+   "size": "10mg × 10 vials",
+   "price": 87,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "GONADORE2",
+   "name": "Gonadorelin Acetate",
+   "size": "2mg × 10 vials",
+   "price": 55.5,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "GONADORE5",
+   "name": "Gonadorelin Acetate",
+   "size": "5mg × 10 vials",
+   "price": 78,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "GDF81",
+   "name": "GDF-8",
+   "size": "1mg × 10 vials",
+   "price": 270,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "FM2",
+   "name": "MGF",
+   "size": "2mg × 10 vials",
+   "price": 102,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "MZ10",
+   "name": "Mazdutide",
+   "size": "10mg × 10 vials",
+   "price": 297,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "GR5",
+   "name": "GHRP-2",
+   "size": "5mg × 10 vials",
+   "price": 69,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "GR10",
+   "name": "GHRP-2",
+   "size": "10mg × 10 vials",
+   "price": 81,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "GR15",
+   "name": "GHRP-2",
+   "size": "15mg × 10 vials",
+   "price": 99,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "SUR10",
+   "name": "Survodutide",
+   "size": "10mg × 10 vials",
+   "price": 345,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "FR1",
+   "name": "HGH Fragment 176-191",
+   "size": "1mg × 10 vials",
+   "price": 64.5,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "FR2",
+   "name": "HGH Fragment 176-191",
+   "size": "2mg × 10 vials",
+   "price": 76.5,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "FR5",
+   "name": "HGH Fragment 176-191",
+   "size": "5mg × 10 vials",
+   "price": 138,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "FR10",
+   "name": "HGH Fragment 176-191",
+   "size": "10mg × 10 vials",
+   "price": 204,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "FR12",
+   "name": "HGH Fragment 176-191",
+   "size": "12mg × 10 vials",
+   "price": 240,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "FR15",
+   "name": "HGH Fragment 176-191",
+   "size": "15mg × 10 vials",
+   "price": 345,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "HX2",
+   "name": "Hexarelin Acetate",
+   "size": "2mg × 10 vials",
+   "price": 84,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "HX5",
+   "name": "Hexarelin Acetate",
+   "size": "5mg × 10 vials",
+   "price": 147,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "HUMANIN10",
+   "name": "Humanin",
+   "size": "10mg × 10 vials",
+   "price": 375,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "G75",
+   "name": "HMG",
+   "size": "75iu × 10 vials",
+   "price": 96,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "CARDIOGE20",
+   "name": "Cardiogen",
+   "size": "20mg × 10 vials",
+   "price": 153,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "CORTAGEN20",
+   "name": "Cortagen",
+   "size": "20mg × 10 vials",
+   "price": 165,
+   "cat": "Single peptides"
+  },
+  {
+   "code": "CRYSTAGE20",
+   "name": "Crystagen",
+   "size": "20mg × 10 vials",
+   "price": 117,
+   "cat": "Single peptides"
   }
  ]
 }

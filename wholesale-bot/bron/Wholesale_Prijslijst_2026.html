@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 Wholesale Prijslijst – Peptides</title>
+    <style>
+        :root {
+            --primary: #1a365d;
+            --accent: #2b6cb0;
+            --bg: #f7fafc;
+            --card: #ffffff;
+            --border: #e2e8f0;
+            --text: #2d3748;
+            --muted: #718096;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: var(--card);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
+            overflow: hidden;
+        }
+        header {
+            background: var(--primary);
+            color: white;
+            padding: 28px 32px;
+        }
+        header h1 {
+            margin: 0 0 8px 0;
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+        header p {
+            margin: 0;
+            opacity: 0.9;
+            font-size: 0.95rem;
+        }
+        .controls {
+            padding: 16px 32px;
+            background: #edf2f7;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .controls input {
+            flex: 1;
+            min-width: 240px;
+            padding: 10px 14px;
+            border: 1px solid #cbd5e0;
+            border-radius: 6px;
+            font-size: 1rem;
+        }
+        .controls input:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(43, 108, 176, 0.15);
+        }
+        .stats {
+            font-size: 0.875rem;
+            color: var(--muted);
+            white-space: nowrap;
+        }
+        .table-wrap {
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.95rem;
+        }
+        thead {
+            background: #f7fafc;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        th {
+            text-align: left;
+            padding: 12px 16px;
+            font-weight: 600;
+            color: var(--primary);
+            border-bottom: 2px solid var(--border);
+            white-space: nowrap;
+        }
+        td {
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+        tr:hover td {
+            background: #f0f7ff;
+        }
+        .code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-weight: 600;
+            color: var(--accent);
+            font-size: 0.9rem;
+        }
+        .price {
+            font-weight: 600;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+        .price::before {
+            content: "$";
+            font-weight: 500;
+            margin-right: 2px;
+        }
+        footer {
+            padding: 16px 32px;
+            background: #f7fafc;
+            border-top: 1px solid var(--border);
+            font-size: 0.8rem;
+            color: var(--muted);
+        }
+        @media (max-width: 640px) {
+            body { padding: 10px; }
+            header, .controls, footer { padding-left: 16px; padding-right: 16px; }
+            th, td { padding: 8px 10px; font-size: 0.875rem; }
+        }
+        .no-results {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--muted);
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>2026 Wholesale Prijslijst – Peptides</h1>
+            <p>Prijs in USD per box. Specificatie: aantal mg/iu/ml × vials, tenzij anders vermeld.</p>
+        </header>
+
+        <div class="controls">
+            <input type="text" id="search" placeholder="Zoek op code, product of specificatie..." autofocus>
+            <div class="stats" id="stats"></div>
+        </div>
+
+        <div class="table-wrap">
+            <table id="priceTable">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Product</th>
+                        <th>Specificatie</th>
+                        <th style="text-align:right">USD/box</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <!-- Data wordt hier ingeladen -->
+                </tbody>
+            </table>
+            <div class="no-results" id="noResults">Geen resultaten gevonden voor je zoekopdracht.</div>
+        </div>
+
+        <footer>
+            Wholesale prijzen 2026.
+        </footer>
+    </div>
+
+    <script>
+        // Wholesale data
+        const data = [
+            ["TR5", "Tirzepatide", "5mg*10vials", "42"],
+            ["TR10", "Tirzepatide", "10mg*10vials", "54"],
+            ["TR15", "Tirzepatide", "15mg*10vials", "66"],
+            ["TR20", "Tirzepatide", "20mg*10vials", "90"],
+            ["TR30", "Tirzepatide", "30mg*10vials", "114"],
+            ["TR40", "Tirzepatide", "40mg*10vials", "162"],
+            ["TR60", "Tirzepatide", "60mg*10vials", "198"],
+            ["TSM5", "Tesamorelin", "5mg*10vials", "117"],
+            ["TSM10", "Tesamorelin", "10mg*10vials", "177"],
+            ["TSM20", "Tesamorelin", "20mg*10vials", "315"],
+            ["TB5", "TB500", "5mg*10vials", "90"],
+            ["TB10", "TB500", "10mg*10vials", "165"],
+            ["RT5", "Retatrutide", "5mg*10vials", "51"],
+            ["RT10", "Retatrutide", "10mg*10vials", "67.50"],
+            ["RT15", "Retatrutide", "15mg*10vials", "84"],
+            ["RT20", "Retatrutide", "20mg*10vials", "123"],
+            ["RT30", "Retatrutide", "30mg*10vials", "150"],
+            ["RT40", "Retatrutide", "40mg*10vials", "196.50"],
+            ["RT60", "Retatrutide", "60mg*10vials", "231"],
+            ["SM10", "Semaglutide", "10mg*10vials", "63"],
+            ["SM20", "Semaglutide", "20mg*10vials", "84"],
+            ["SM30", "Semaglutide", "30mg*10vials", "102"],
+            ["SM40", "Semaglutide", "40mg*10vials", "138"],
+            ["AD5", "AOD 9604", "5mg*10vials", "96"],
+            ["AD10", "AOD 9604", "10mg*10vials", "201"],
+            ["ARA10", "ARA290 (Cibinetide)", "10mg*10vials", "99"],
+            ["AHK50", "AHK CU", "50mg*10vials", "60"],
+            ["AHK100", "AHK CU", "100mg*10vials", "90"],
+            ["CND5", "CJC 1295 NO DAC", "5mg*10vials", "99"],
+            ["CND10", "CJC 1295 NO DAC", "10mg*10vials", "132"],
+            ["CD2", "CJC1295 DAC", "2mg*10vials", "114"],
+            ["CD5", "CJC1295 DAC", "5mg*10vials", "198"],
+            ["CD10", "CJC1295 DAC", "10mg*10vials", "345"],
+            ["CP10", "CJC 1295(NO DAC)5mg+IPA 5mg", "10mg*10vials", "132"],
+            ["CGL5", "Cagrilintide", "5mg*10vials", "135"],
+            ["CGL10", "Cagrilintide", "10mg*10vials", "195"],
+            ["H10", "HGH", "10iu*10vials", "84"],
+            ["H12", "HGH", "12iu*10vials", "108"],
+            ["H15", "HGH", "15iu*10vials", "120"],
+            ["H24", "HGH", "24iu*10vials", "180"],
+            ["H36", "HGH", "36iu*10vials", "270"],
+            ["G5K", "HCG", "5000iu*10vials", "135"],
+            ["G10K", "HCG", "10000iu*10vials", "195"],
+            ["NP810", "Snap8", "10mg*10vials", "69"],
+            ["SK5", "Selank", "5mg*10vials", "57"],
+            ["SK10", "Selank", "10mg*10vials", "84"],
+            ["XA5", "Semax", "5mg*10vials", "60"],
+            ["XA10", "Semax", "10mg*10vials", "81"],
+            ["2S10", "SS·31", "10mg*10vials", "99"],
+            ["2S50", "SS·31", "50mg*10vials", "345"],
+            ["MS10", "MOTS-C", "10mg*10vials", "81"],
+            ["MS20", "MOTS-C", "20mg*10vials", "135"],
+            ["MS40", "MOTS-C", "40mg*10vials", "240"],
+            ["ML10", "Melanotan II", "10mg*10vials", "87"],
+            ["MT1", "Melanotan I", "10mg*10vials", "87"],
+            ["CU50", "GHK-Cu", "50mg*10vials", "37.50"],
+            ["CU100", "GHK-Cu", "100mg*10vials", "54"],
+            ["GTT1500", "Glutathione", "1500mg*10vials", "105"],
+            ["GTT600", "Glutathione", "600mg*10vials", "69"],
+            ["GLOW / BBG70", "CU50+TB10+BC10", "70mg*10vials", "210"],
+            ["KLOW 80", "CU50+TB10+BC10+KPV10", "80mg*10vials", "270"],
+            ["NJ100", "Nad+", "100mg*10vials", "45"],
+            ["NJ500", "Nad+", "500mg*10vials", "63"],
+            ["NJ1000", "Nad+", "1000mg*10vials", "72"],
+            ["LB10", "Lemon Bottle", "10ml*10vials", "46.50"],
+            ["B12", "MIC(lipo C with B12)", "10mg*10vials", "46.50"],
+            ["LC600", "L-carnitine", "600mg*10vials", "66"],
+            ["LC1200", "L-carnitine", "1200mg*10vials", "75"],
+            ["LC216", "Lipo-c", "10ml*10vials", "78"],
+            ["LC526", "Lipo-c", "10ml*10vials", "84"],
+            ["BB10", "BPC 5mg+TB5mg", "10mg*10vials", "126"],
+            ["BB20", "BPC 10mg+TB10mg", "20mg*10vials", "198"],
+            ["BA3", "Bacteriostatic Water (Benzyl Alcohol 0.9%)", "3ml*10vials", "6"],
+            ["BA10", "Bacteriostatic Water (Benzyl Alcohol 0.9%)", "10ml*10vials", "9"],
+            ["IP5", "Ipamorelin", "5mg*10vials", "63"],
+            ["IP10", "Ipamorelin", "10mg*10vials", "84"],
+            ["IG0.1", "IGF-1 LR3", "0.1mg*10vials", "66"],
+            ["IG1", "IGF-1 LR3", "1mg*10vials", "240"],
+            ["DS5", "DSIP", "5mg*10vials", "60"],
+            ["DS10", "DSIP", "10mg*10vials", "81"],
+            ["BC5", "BPC 157", "5mg*10vials", "45"],
+            ["BC10", "BPC 157", "10mg*10vials", "100.50"],
+            ["KP10", "KPV", "10mg*10vials", "84"],
+            ["KS10", "Kisspeptin-10", "10mg*10vials", "102"],
+            ["5AM", "5-AMINO-1MQ", "5mg*10vials", "54"],
+            ["10AM", "5-AMINO-1MQ", "10mg*10vials", "84"],
+            ["50AM", "5-AMINO-1MQ", "50mg*10vials", "114"],
+            ["ET10", "Epithalon", "10mg*10vials", "63"],
+            ["ET50", "Epithalon", "50mg*10vials", "198"],
+            ["PT41", "PT141", "10mg*10vials", "93"],
+            ["VIP5", "VIP", "5mg*10vials", "102"],
+            ["VIP10", "VIP", "10mg*10vials", "180"],
+            ["332-5", "SLU-PP-332", "5mg*10vials", "63"],
+            ["332-10", "SLU-PP-332", "10mg*10vials", "114"],
+            ["SMO5", "Sermorelin Acetate", "5mg*10vials", "99"],
+            ["SMO10", "Sermorelin Acetate", "10mg*10vials", "165"],
+            ["", "EPO", "3000iu*10vials", "99"],
+            ["TY10", "Thymalin/Thymulin", "10mg*10vials", "106.50"],
+            ["TA5", "Thymosin alpha 1", "5mg*10vials", "138"],
+            ["TA10", "Thymosin alpha 1", "10mg*10vials", "225"],
+            ["", "Triptorelin Acetate", "2mg*10vials", "64.50"],
+            ["APT2", "Adipotide/FTTP", "2mg*10vials", "105"],
+            ["APT5", "Adipotide/FTTP", "5mg*10vials", "225"],
+            ["APT10", "Adipotide/FTTP", "10mg*10vials", "297"],
+            ["AR50", "Aicar", "50mg*10vials", "99"],
+            ["AR100", "Aicar", "100mg*10vials", "168"],
+            ["AC1", "ACE 031", "1mg*10vials", "75"],
+            ["", "ACTH 1-39", "5mg*10vials", "105"],
+            ["CBL60", "Cerebrolysin", "60mg*10vials", "120"],
+            ["CS5", "Cagrisema (2.5mg+2.5mg)", "5mg*10vials", "108"],
+            ["", "Dulaglutide", "5mg*10vials", "210"],
+            ["", "Dulaglutide", "10mg*10vials", "405"],
+            ["", "Dermorphin", "2mg*10vials", "43.50"],
+            ["", "B7-33", "10mg*10vials", "270"],
+            ["", "B7-33", "2mg*10vials", "94.50"],
+            ["", "LL37", "5mg*10vials", "138"],
+            ["", "PNC-27", "5mg*10vials", "138"],
+            ["PI10", "Pinealon", "10mg*10vials", "84"],
+            ["PI50", "Pinealon", "50mg*10vials", "240"],
+            ["", "PE-22-28", "5mg*10vials", "73.50"],
+            ["", "PE-22-28", "10mg*10vials", "118.50"],
+            ["", "P21 (P021)", "5mg*10vials", "480"],
+            ["", "PEG MGF", "2mg*10vials", "144"],
+            ["AX5", "Adamax", "5mg*10vials", "120"],
+            ["AX10", "Adamax", "10mg*10vials", "240"],
+            ["OT2", "Oxytocin Acetate", "2mg*10vials", "48"],
+            ["OT5", "Oxytocin Acetate", "5mg*10vials", "66"],
+            ["OT10", "Oxytocin Acetate", "10mg*10vials", "90"],
+            ["", "Orexin B", "5mg*10vials", "177"],
+            ["", "Orexin B", "10mg*10vials", "345"],
+            ["", "Orexin A", "10mg*10vials", "762"],
+            ["F410", "FOXO4-DRI", "10mg*10vials", "465"],
+            ["", "FST 344", "1mg*10vials", "240"],
+            ["", "Frag 17-23", "10mg*10vials", "105"],
+            ["", "Liraglutide", "5mg*10vials", "150"],
+            ["", "Liraglutide", "10mg*10vials", "240"],
+            ["", "Liraglutide", "30mg*10vials", "600"],
+            ["G65", "GHRP-6", "5mg*10vials", "63"],
+            ["G610", "GHRP-6", "10mg*10vials", "87"],
+            ["", "Gonadorelin Acetate", "2mg*10vials", "55.50"],
+            ["", "Gonadorelin Acetate", "5mg*10vials", "78"],
+            ["", "GDF-8", "1mg*10vials", "270"],
+            ["FM2", "MGF", "2mg*10vials", "102"],
+            ["MZ10", "Mazdutide", "10mg*10vials", "297"],
+            ["GR5", "GHRP-2", "5mg*10vials", "69"],
+            ["GR10", "GHRP-2", "10mg*10vials", "81"],
+            ["GR15", "GHRP-2", "15mg*10vials", "99"],
+            ["SUR10", "Survodutide", "10mg*10vials", "345"],
+            ["FR1", "HGH Fragment 176-191", "1mg*10vials", "64.50"],
+            ["FR2", "HGH Fragment 176-191", "2mg*10vials", "76.50"],
+            ["FR5", "HGH Fragment 176-191", "5mg*10vials", "138"],
+            ["FR10", "HGH Fragment 176-191", "10mg*10vials", "204"],
+            ["FR12", "HGH Fragment 176-191", "12mg*10vials", "240"],
+            ["FR15", "HGH Fragment 176-191", "15mg*10vials", "345"],
+            ["HX2", "Hexarelin Acetate", "2mg*10vials", "84"],
+            ["HX5", "Hexarelin Acetate", "5mg*10vials", "147"],
+            ["", "Humanin", "10mg*10vials", "375"],
+            ["G75", "HMG", "75iu*10vials", "96"],
+            ["", "Cardiogen", "20mg*10vials", "153"],
+            ["", "Cortagen", "20mg*10vials", "165"],
+            ["", "Crystagen", "20mg*10vials", "117"]
+        ];
+
+        const tbody = document.getElementById('tableBody');
+        const searchInput = document.getElementById('search');
+        const statsEl = document.getElementById('stats');
+        const noResults = document.getElementById('noResults');
+
+        function renderTable(filtered) {
+            tbody.innerHTML = '';
+            if (filtered.length === 0) {
+                noResults.style.display = 'block';
+                document.querySelector('table').style.display = 'none';
+            } else {
+                noResults.style.display = 'none';
+                document.querySelector('table').style.display = '';
+                filtered.forEach(row => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td class="code">${row[0] || '—'}</td>
+                        <td>${row[1]}</td>
+                        <td>${row[2]}</td>
+                        <td class="price">${row[3]}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+            statsEl.textContent = `${filtered.length} van ${data.length} producten`;
+        }
+
+        function filterData() {
+            const q = searchInput.value.trim().toLowerCase();
+            if (!q) {
+                renderTable(data);
+                return;
+            }
+            const filtered = data.filter(row => 
+                row.some(cell => String(cell).toLowerCase().includes(q))
+            );
+            renderTable(filtered);
+        }
+
+        searchInput.addEventListener('input', filterData);
+        renderTable(data);
+    </script>
+</body>
+</html>

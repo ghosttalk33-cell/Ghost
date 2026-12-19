@@ -4,7 +4,7 @@ Gratis bot voor je Telegram-kanaal: geen AI, geen betaalde API, geen npm-pakkett
 
 ## Wat klanten zien (Engels)
 - 🛒 **Order wholesale**: jouw link (hgpep.com/wholesale)
-- 💰 **Price list**: alle 125 producten per categorie, tik op een product voor alle sterktes en prijzen
+- 💰 **Price list**: alle 161 producten per categorie, tik op een product voor alle sterktes en prijzen
 - 🔥 **Popular**: Tirzepatide en Retatrutide in één overzicht
 - 🔎 **Zoeken**: klant typt gewoon `tirz`, `BPC`, `NAD`… en krijgt de prijzen
 - 📦 How to order · 🚚 Shipping · 🔬 Quality & COA · 🤝 Partner program
@@ -38,4 +38,4 @@ Gratis bot voor je Telegram-kanaal: geen AI, geen betaalde API, geen npm-pakkett
 
 Daarna start hij vanzelf mee met `sh ~/Ghost/scripts/termux-start.sh` (log: `~/Ghost/data/wholesale-bot.log`).
 
-Prijzen staan in `catalog.json` (van hg.hgpep.com, 19 dec 2026). Prijzen veranderen? Gebruik `/prijs` in de bot.
+Prijzen staan in `catalog.json` (uit jouw Wholesale_Prijslijst_2026, map `bron/`). Prijzen veranderen? Gebruik `/prijs` in de bot.
