@@ -39,6 +39,7 @@ const CFG = {
   eurRate: Number(String(process.env.EUR_RATE || '').replace(',', '.')) || 0,   // 1 USD = x EUR; 0 = dollars only
   bunq: (process.env.BUNQME ?? 'https://bunq.me/NLSHOP').replace(/\/+$/, ''),                  // https://bunq.me/naam
   shipping: Number(String(process.env.SHIPPING ?? '100').replace(',', '.')) || 0, // USD per block of boxes; 0 = sales confirms
+  listDays: Number(process.env.AUTO_PRICELIST_DAYS ?? 3) || 0,          // auto price list in the group every N days; 0 = off
   shipPer: Number(process.env.SHIPPING_PER ?? 10) || 10,                 // boxes per shipping block (1-10 boxes = 1×)
   payNote: process.env.PAYMENT_NOTE || 'Put your order number in the payment reference and send a screenshot of the payment here.',
   api: process.env.TG_API || 'https://api.telegram.org',                 // only changed for testing
@@ -72,11 +73,13 @@ async function send(chat_id, html, kb, extra = {}) {
   let cur = '';
   for (const line of String(html).split('\n')) { if ((cur + line).length > 3800) { parts.push(cur); cur = ''; } cur += line + '\n'; }
   parts.push(cur);
-  let last;
+  let last; const ids = [];
   for (let i = 0; i < parts.length; i++) {
     last = await tg('sendMessage', { chat_id, text: parts[i].trim() || '…', parse_mode: 'HTML', disable_web_page_preview: true,
       ...(i === parts.length - 1 && kb ? { reply_markup: { inline_keyboard: kb } } : {}), ...extra });
+    ids.push(last.message_id);
   }
+  last.ids = ids;
   return last;
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -313,8 +316,8 @@ async function ownerCommand(msg, cmd, arg) {
     }
     case '/prijslijst': {
       if (!need()) return;
-      await send(CFG.channel, fullPriceList(), channelButtons());
-      return send(chat, '✅ Prijslijst geplaatst in het kanaal.');
+      await postPriceList();
+      return send(chat, `✅ Prijslijst geplaatst in de groep (de vorige is weggehaald).${CFG.listDays ? ` Hij wordt elke ${CFG.listDays} dagen automatisch vernieuwd.` : ''}`);
     }
     case '/knoppen': {
       if (!need()) return;
@@ -454,7 +457,12 @@ async function handle(msg) {
     // welcome new members in the group the bot manages
     if (msg.new_chat_members && String(msg.chat.id) === String(CFG.channel)) {
       const names = msg.new_chat_members.filter((m) => !m.is_bot).map((m) => esc(m.first_name)).join(', ');
-      if (names) await send(msg.chat.id, `👋 Welcome ${names} to <b>${esc(CFG.name)}</b>!\nSee all box prices or ask sales via the bot 👇`, channelButtons());
+      if (names) {
+        if (S.welcomeMsg) await tg('deleteMessage', { chat_id: msg.chat.id, message_id: S.welcomeMsg }).catch(() => {});   // keep the group clean
+        const pop = CAT.products.filter((p) => /^(TR|RT)\d/.test(p.code)).slice(0, 14).map((p) => `${esc(p.name)} ${esc(p.size.split(' ×')[0])} · <b>${usd(p.price)}</b>`).join('\n');
+        const m = await send(msg.chat.id, `👋 Welcome ${names} to <b>${esc(CFG.name)}</b>!\n\n🔥 <b>Popular boxes</b> (10 vials)\n${pop}\n\n📋 Full price list (${CAT.products.length} products): tap <b>🛒 Order now</b> or see the pinned price list.\n🚚 Fast shipping, sent the next day.`, channelButtons());
+        S.welcomeMsg = m.message_id; save();
+      }
     }
     return;
   }
@@ -536,6 +544,17 @@ async function botAdded(cm) {
     : `ℹ️ Ik ben toegevoegd aan <b>${esc(chat.title || '')}</b>. Maak me <b>beheerder</b> zodat ik berichten kan plaatsen.`).catch(() => {});
 }
 
+// price list in the group: replaces the previous one, repeats every AUTO_PRICELIST_DAYS
+async function postPriceList() {
+  for (const id of S.listMsgs || []) await tg('deleteMessage', { chat_id: CFG.channel, message_id: id }).catch(() => {});
+  const m = await send(CFG.channel, fullPriceList(), channelButtons());
+  S.listMsgs = m.ids; S.lastList = Date.now(); save();
+}
+async function autoPriceList() {
+  if (!CFG.channel || !CFG.listDays || Date.now() - (S.lastList || 0) < CFG.listDays * 864e5) return;
+  await postPriceList().catch((e) => { console.error('prijslijst:', e.message); S.lastList = Date.now() - (CFG.listDays * 864e5) + 36e5; save(); });  // retry in 1h
+}
+
 // ---------------------------------------------------------------- start
 BOT = await tg('getMe').catch((e) => { console.error(e.message); if (/Unauthorized|Not Found/i.test(e.message)) { console.error('TELEGRAM_TOKEN klopt niet.'); process.exit(1); } return BOT; });
 console.log(`✅ ${CFG.name} bot gestart als @${BOT.username} · ${CAT.products.length} producten · kanaal: ${CFG.channel || '(niet ingesteld)'}`);
@@ -547,6 +566,7 @@ await tg('setMyShortDescription', { short_description: `${CFG.name} · prices, o
 
 for (;;) {
   try {
+    await autoPriceList();
     const ups = await tg('getUpdates', { offset: S.offset, timeout: 50, allowed_updates: ['message', 'callback_query', 'my_chat_member'] });
     for (const u of ups) {
       S.offset = u.update_id + 1; save();

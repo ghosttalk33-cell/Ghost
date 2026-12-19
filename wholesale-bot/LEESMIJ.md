@@ -58,3 +58,7 @@ SHIPPING_PER=10
 - **SHIPPING / SHIPPING_PER**: $100 per 10 dozen (1–10 dozen $100, 11–20 dozen $200), next day verzonden. `SHIPPING=0` = jij bepaalt per bestelling: `/verzend 1001 25` → de klant krijgt meteen het eindbedrag + betaalgegevens.
 
 Flow: klant bestelt → jij krijgt de bestelling → (`/verzend …`) → klant betaalt + stuurt screenshot → jij tikt ✅ Betaald → 📦 Verzonden en stuurt de track & trace als antwoord.
+
+## Automatisch
+- De prijslijst wordt elke 3 dagen automatisch in de groep gezet (de oude wordt weggehaald). Ander aantal dagen: `AUTO_PRICELIST_DAYS=` in `.env` (0 = uit).
+- Nieuwe leden krijgen een welkom met de populaire prijzen en bestelknoppen; het vorige welkomstbericht wordt weggehaald.
