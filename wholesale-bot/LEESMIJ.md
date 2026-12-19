@@ -29,13 +29,31 @@ Gratis bot voor je Telegram-kanaal: geen AI, geen betaalde API, geen npm-pakkett
 2. In Termux:
    ```
    cd ~/Ghost && git pull
-   cd wholesale-bot && cp .env.voorbeeld .env && nano .env     # token + kanaal invullen
+   cd wholesale-bot && cp .env.voorbeeld .env && nano .env     # alleen het token invullen
    node bot.js
    ```
 3. Stuur de bot een bericht: hij geeft je je **ID**. Zet dat bij `OWNER_ID` in `.env` en start opnieuw.
-4. Kanaal → Beheerders → **voeg de bot toe** (recht: berichten plaatsen).
+4. Je groep (https://t.me/+rvO8X1jBcRY2ODA0) → Beheerders → **voeg de bot toe**. De bot stuurt je een bevestiging en onthoudt de groep. Nieuwe leden krijgen voortaan automatisch een welkom met knoppen.
 5. In de bot: `/knoppen` en zet dat bericht vast in je kanaal.
 
 Daarna start hij vanzelf mee met `sh ~/Ghost/scripts/termux-start.sh` (log: `~/Ghost/data/wholesale-bot.log`).
 
 Prijzen staan in `catalog.json` (uit jouw Wholesale_Prijslijst_2026, map `bron/`). Prijzen veranderen? Gebruik `/prijs` in de bot.
+
+## Betalen, euro's en verzendkosten
+
+Zet in `.env`:
+
+```
+PAYMENT=Bank: NL00 BUNQ 0123 4567 89 t.n.v. Jouw Naam | USDT (TRC20): Txxxxxxxx
+BUNQME=https://bunq.me/jouwnaam
+EUR_RATE=0.86
+SHIPPING=
+```
+
+- **PAYMENT**: je rekeningnummer / andere betaalmethodes (regels scheiden met `|`). De klant ziet dit bij het eindbedrag.
+- **BUNQME**: de klant krijgt een knop *💳 Pay €… with bunq* met het juiste bedrag en "Order 1001" al ingevuld.
+- **EUR_RATE**: koers 1 dollar = … euro. Dan staan overal euro's naast de dollars ($42 (€36.12)). Nodig voor de bunq-knop.
+- **SHIPPING**: vaste verzendkosten in $. Leeg laten = jij bepaalt per bestelling: `/verzend 1001 25` → de klant krijgt meteen het eindbedrag + betaalgegevens.
+
+Flow: klant bestelt → jij krijgt de bestelling → (`/verzend …`) → klant betaalt + stuurt screenshot → jij tikt ✅ Betaald → 📦 Verzonden en stuurt de track & trace als antwoord.

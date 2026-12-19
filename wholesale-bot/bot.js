@@ -28,13 +28,18 @@ loadEnv(path.join(HERE, '.env'));
 const CFG = {
   token: process.env.TELEGRAM_TOKEN || '',
   owners: String(process.env.OWNER_ID || '').split(/[,\s]+/).filter(Boolean),
-  channel: process.env.CHANNEL || '',                                    // @username or -100… id
-  channelLink: process.env.CHANNEL_LINK || '',                           // https://t.me/… (invite link for private channels)
+  channel: process.env.CHANNEL || '',                                    // @username or -100… id (else learned when the bot is made admin)
+  channelLink: process.env.CHANNEL_LINK || 'https://t.me/+rvO8X1jBcRY2ODA0',                           // https://t.me/… (invite link for private channels)
   orderUrl: process.env.ORDER_URL || 'https://hgpep.com/wholesale',
   site: process.env.SITE || 'hgpep.com',
   whatsapp: process.env.WHATSAPP || '',                                  // e.g. https://wa.me/…
   contact: process.env.CONTACT || '@Hgpep',
   name: process.env.SHOP_NAME || 'Wholesale Boxes 99%',
+  payment: (process.env.PAYMENT || '').split('|').map((x) => x.trim()).filter(Boolean),   // lines separated by |
+  eurRate: Number(String(process.env.EUR_RATE || '').replace(',', '.')) || 0,   // 1 USD = x EUR; 0 = dollars only
+  bunq: (process.env.BUNQME || '').replace(/\/+$/, ''),                  // https://bunq.me/naam
+  shipping: Number(String(process.env.SHIPPING || '').replace(',', '.')) || 0, // fixed shipping in USD; 0 = sales confirms
+  payNote: process.env.PAYMENT_NOTE || 'Put your order number in the payment reference and send a screenshot of the payment here.',
   api: process.env.TG_API || 'https://api.telegram.org',                 // only changed for testing
 };
 if (!CFG.token) { console.error('TELEGRAM_TOKEN ontbreekt in wholesale-bot/.env (zie .env.voorbeeld)'); process.exit(1); }
@@ -44,8 +49,9 @@ fs.mkdirSync(DATA, { recursive: true });
 const STATE_FILE = path.join(DATA, 'state.json');
 const CATALOG_FILE = path.join(HERE, 'catalog.json');
 
-let S = { users: {}, relay: {}, mode: {}, offset: 0 };
+let S = { users: {}, relay: {}, mode: {}, offset: 0, channel: '', cart: {}, orders: {}, nextOrder: 1001 };
 try { S = { ...S, ...JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) }; } catch {}
+if (!CFG.channel && S.channel) CFG.channel = S.channel;
 let saveTimer = null;
 const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => fs.writeFileSync(STATE_FILE, JSON.stringify(S, null, 1)), 300); };
 
@@ -93,10 +99,13 @@ Choose an option below, or just <b>type a product name</b> (for example <code>ti
 <i>*If a verifiable third-party lab confirms a tested batch fails the agreed specification. Terms apply.</i>`,
   how: () => `📦 <b>How to order</b>
 
-1️⃣ Check the price list here in the bot, or open the order page.
-2️⃣ Add your boxes to the cart on <b>${esc(CFG.site)}</b>, or send us your list (product code + number of boxes) via <b>💬 Talk to sales</b>.
-3️⃣ Pay with <b>Alibaba.com payment</b> (default). For crypto, ask sales for the wallet address.
-4️⃣ We ship and send you the tracking number.
+1️⃣ Open <b>💰 Price list & order</b> (or type a product name) and tap <b>➕</b> to add boxes.
+2️⃣ Open <b>🧾 My order</b>, check the total and tap <b>✅ Place order</b>.
+3️⃣ Send your shipping details (name, address, country, phone).
+4️⃣ You get the payment details; sales confirms the shipping cost.
+5️⃣ After payment we ship and send you the tracking number.
+
+Prefer to talk first? Use <b>💬 Talk to sales</b>.
 
 💡 New here? <b>Start small. Test it. Compare the difference.</b>`,
   shipping: () => `🚚 <b>Shipping & fulfillment</b>
@@ -134,10 +143,10 @@ Tap <b>🏠 Menu</b> when you are done.`,
   salesSent: () => '✅ Sent to sales. You will get the reply here in this chat.',
 };
 
-function mainMenu() {
+function mainMenu(uid) {
   const kb = [
-    [{ text: '🛒 Order wholesale', url: CFG.orderUrl }],
-    [{ text: '💰 Price list', callback_data: 'cat' }, { text: '🔥 Popular', callback_data: 'pop' }],
+    [{ text: '💰 Price list & order', callback_data: 'cat' }, { text: '🔥 Popular', callback_data: 'pop' }],
+    [{ text: cartLabel(uid), callback_data: 'cart' }],
     [{ text: '📦 How to order', callback_data: 'how' }, { text: '🚚 Shipping', callback_data: 'ship' }],
     [{ text: '🔬 Quality & COA', callback_data: 'qual' }, { text: '🤝 Partner program', callback_data: 'part' }],
     [{ text: '💬 Talk to sales', callback_data: 'sales' }],
@@ -148,16 +157,40 @@ function mainMenu() {
   if (links.length) kb.push(links);
   return kb;
 }
-const back = (to = 'menu') => [[{ text: '⬅️ Back', callback_data: to }, { text: '🏠 Menu', callback_data: 'menu' }], [{ text: '🛒 Order wholesale', url: CFG.orderUrl }]];
+const back = (to = 'menu') => [[{ text: '⬅️ Back', callback_data: to }, { text: '🏠 Menu', callback_data: 'menu' }], [{ text: '💰 Price list & order', callback_data: 'cat' }]];
 
 // ---------------------------------------------------------------- catalog
-const usd = (n) => `$${Number.isInteger(Number(n)) ? Number(n) : Number(n).toFixed(2)}`;
+const fmt = (n) => (Number.isInteger(Number(n)) ? String(Number(n)) : Number(n).toFixed(2));
+const eur = (n) => Math.round(n * CFG.eurRate * 100) / 100;
+const usd = (n) => `$${fmt(n)}${CFG.eurRate ? ` (€${fmt(eur(n))})` : ''}`;
+// bunq.me link with the amount filled in (bunq pays in EUR, so it needs EUR_RATE)
+const bunqBtn = (no, totalUsd) => (CFG.bunq && CFG.eurRate
+  ? [[{ text: `💳 Pay €${eur(totalUsd).toFixed(2)} with bunq`, url: `${CFG.bunq}/${eur(totalUsd).toFixed(2)}/Order%20${no}` }]] : []);
+const cartOf = (uid) => (S.cart[uid] ||= {});
+const cartCount = (uid) => Object.values(S.cart[uid] || {}).reduce((a, b) => a + b, 0);
+const cartLabel = (uid) => `🧾 My order${cartCount(uid) ? ` (${cartCount(uid)} box${cartCount(uid) > 1 ? 'es' : ''})` : ''}`;
+const byCode = (c) => CAT.products.find((p) => p.code.toLowerCase() === String(c).toLowerCase());
+const cartLines = (uid) => calcItems(S.cart[uid]);
+const cartRows = (items) => calcItems(items).rows;
+function calcItems(items) {
+  let total = 0;
+  const rows = Object.entries(items || {}).filter(([c, q]) => q > 0 && byCode(c)).map(([c, q]) => {
+    const p = byCode(c), sub = p.price * q; total += sub;
+    return `• <b>${q}×</b> ${esc(p.name)} ${esc(p.size.split(' ×')[0])} <code>${esc(p.code)}</code> · ${usd(p.price)} = <b>${usd(sub)}</b>`;
+  });
+  return { rows, total };
+}
+const addRow = (ps, ctx = '') => {
+  const kb = [];
+  for (let i = 0; i < ps.length; i += 2) kb.push(ps.slice(i, i + 2).map((p) => ({ text: `➕ ${p.size.split(' ×')[0]} · ${usd(p.price)}`, callback_data: `a:${p.code}${ctx}`.slice(0, 64) })));
+  return kb;
+};
 const families = (cat) => [...new Set(CAT.products.filter((p) => !cat || p.cat === cat).map((p) => p.name))];
 const CATS = () => [...new Set(CAT.products.map((p) => p.cat))];
 const line = (p) => `<code>${esc(p.code)}</code> · ${esc(p.size)} · <b>${usd(p.price)}</b>/box`;
 function familyText(name) {
   const ps = CAT.products.filter((p) => p.name === name);
-  return `💊 <b>${esc(name)}</b>\n\n${ps.map(line).join('\n')}\n\n<i>Prices in ${CAT.currency} per box of 10 vials. Updated ${CAT.updated}.</i>`;
+  return `💊 <b>${esc(name)}</b>\n\n${ps.map(line).join('\n')}\n\n<i>Prices per box of 10 vials${CFG.eurRate ? ` · € at $1 = €${CFG.eurRate}` : ''}. Updated ${CAT.updated}.</i>`;
 }
 function familyKb(cat, page) {
   const ci = CATS().indexOf(cat), fs_ = families(cat), per = 16, pages = Math.ceil(fs_.length / per);
@@ -182,7 +215,7 @@ function fullPriceList() {
     out += `\n<b>${esc(c.toUpperCase())}</b>\n`;
     for (const name of families(c)) out += `• ${esc(name)}: ${CAT.products.filter((p) => p.name === name).map((p) => `${esc(p.size.split(' ×')[0])} ${usd(p.price)}`).join(' · ')}\n`;
   }
-  return out + `\n🛒 Order: ${esc(CFG.orderUrl)}\n${FINE}`;
+  return out + (BOT.username ? `\n🛒 Order in the bot: ${deepLink('prices')}` : `\n🛒 Order: ${esc(CFG.orderUrl)}`) + `\n${FINE}`;
 }
 
 // ---------------------------------------------------------------- show screens (edit the message when coming from a button)
@@ -194,7 +227,7 @@ async function show(chatId, msgId, html, kb) {
   return send(chatId, html, kb);
 }
 async function screen(chatId, msgId, key, user) {
-  if (key === 'menu') { delete S.mode[chatId]; save(); return show(chatId, msgId, T.welcome(user?.first_name), mainMenu()); }
+  if (key === 'menu') { delete S.mode[chatId]; save(); return show(chatId, msgId, T.welcome(user?.first_name), mainMenu(chatId)); }
   if (key === 'how') return show(chatId, msgId, T.how(), back());
   if (key === 'ship') return show(chatId, msgId, T.shipping(), back());
   if (key === 'qual') return show(chatId, msgId, T.quality(), back());
@@ -211,6 +244,19 @@ async function screen(chatId, msgId, key, user) {
     return show(chatId, msgId, `🔥 <b>Popular boxes</b>\n\n<b>Tirzepatide</b>\n${ps.filter((p) => p.code.startsWith('TR')).map(line).join('\n')}\n\n<b>Retatrutide</b>\n${ps.filter((p) => p.code.startsWith('RT')).map(line).join('\n')}\n\n<i>${CAT.currency} per box of 10 vials.</i>`, back());
   }
   if (key === 'all') { await send(chatId, fullPriceList(), back('cat')); return; }
+  if (key === 'cart') {
+    const { rows, total } = cartLines(chatId);
+    if (!rows.length) return show(chatId, msgId, '🧾 <b>Your order is empty</b>\n\nOpen the price list (or type a product name) and tap ➕ to add boxes.', [[{ text: '💰 Price list & order', callback_data: 'cat' }, { text: '🔥 Popular', callback_data: 'pop' }], [{ text: '🏠 Menu', callback_data: 'menu' }]]);
+    const kb = Object.entries(S.cart[chatId]).filter(([c]) => byCode(c)).map(([c, q]) => [{ text: '➖', callback_data: `q:${c}:-1` }, { text: `${q}× ${c}`, callback_data: 'cart' }, { text: '➕', callback_data: `q:${c}:1` }, { text: '🗑', callback_data: `q:${c}:x` }]);
+    kb.push([{ text: '✅ Place order', callback_data: 'checkout' }]);
+    kb.push([{ text: '➕ Add more', callback_data: 'cat' }, { text: '🏠 Menu', callback_data: 'menu' }]);
+    return show(chatId, msgId, `🧾 <b>Your order</b>\n\n${rows.join('\n')}\n\n<b>Total: ${usd(total)}</b> + shipping\n<i>${CFG.shipping ? `Shipping: ${usd(CFG.shipping)}` : "Shipping cost is confirmed by sales."}</i>`, kb);
+  }
+  if (key === 'checkout') {
+    if (!cartCount(chatId)) return screen(chatId, msgId, 'cart', user);
+    S.mode[chatId] = 'checkout'; save();
+    return show(chatId, msgId, `📮 <b>Almost done!</b>\n\nSend your shipping details in <b>one message</b>:\n\n<code>Name\nStreet + number\nPostcode + city\nCountry\nPhone</code>\n\nAdd a note if you like (payment method, deadline…).`, [[{ text: '⬅️ Back to order', callback_data: 'cart' }]]);
+  }
 }
 
 // ---------------------------------------------------------------- owner commands (Dutch)
@@ -221,6 +267,12 @@ const HELP_OWNER = `🛠 <b>Beheer (alleen jij ziet dit)</b>
 /post als <i>antwoord</i> op een bericht/foto/video · kopieert dat naar het kanaal met knoppen
 /prijslijst · plaatst de volledige prijslijst in het kanaal
 /knoppen · plaatst een vast menubericht in het kanaal
+
+<b>Bestellingen</b>
+Klanten bestellen in de bot (➕ → 🧾 My order → ✅ Place order). Je krijgt de bestelling met totaal en adres.
+<b>/verzend 1001 25</b> · verzendkosten ($) instellen → klant krijgt het eindbedrag + betaalgegevens (en bunq.me-knop).
+Of antwoord zelf op de bestelling. Knoppen: ✅ Betaald · 📦 Verzonden · ❌ Annuleren (klant krijgt automatisch bericht).
+/bestellingen · laatste 15 bestellingen
 
 <b>Klanten</b>
 Berichten van klanten (Talk to sales) komen hier binnen. <b>Antwoord</b> erop (swipe ← of tik Antwoorden) en de bot stuurt het naar de klant.
@@ -236,13 +288,12 @@ Berichten van klanten (Talk to sales) komen hier binnen. <b>Antwoord</b> erop (s
 /menu · het klantenmenu zien`;
 
 function channelButtons() {
-  const kb = [[{ text: '🛒 Order now', url: CFG.orderUrl }]];
-  if (BOT.username) kb.push([{ text: '💰 Price list', url: deepLink('prices') }, { text: '💬 Ask sales', url: deepLink('sales') }]);
-  return kb;
+  if (!BOT.username) return [[{ text: '🛒 Order now', url: CFG.orderUrl }]];
+  return [[{ text: '🛒 Order now', url: deepLink('prices') }], [{ text: '💬 Ask sales', url: deepLink('sales') }]];
 }
 async function ownerCommand(msg, cmd, arg) {
   const chat = msg.chat.id;
-  const need = () => { if (!CFG.channel) { send(chat, '⚠️ Zet eerst CHANNEL=@jouwkanaal in .env en maak de bot beheerder van het kanaal.'); return false; } return true; };
+  const need = () => { if (!CFG.channel) { send(chat, '⚠️ Maak de bot eerst beheerder van je groep/kanaal (of zet CHANNEL in .env).'); return false; } return true; };
   switch (cmd) {
     case '/beheer': case '/help': return send(chat, HELP_OWNER);
     case '/stats': {
@@ -272,7 +323,7 @@ async function ownerCommand(msg, cmd, arg) {
       await send(chat, `📣 Versturen naar ${ids.length} gebruikers…`);
       let ok = 0, fail = 0;
       for (const id of ids) {
-        try { await tg('copyMessage', { chat_id: id, from_chat_id: chat, message_id: msg.reply_to_message.message_id, reply_markup: { inline_keyboard: [[{ text: '🛒 Order now', url: CFG.orderUrl }]] } }); ok++; }
+        try { await tg('copyMessage', { chat_id: id, from_chat_id: chat, message_id: msg.reply_to_message.message_id, reply_markup: { inline_keyboard: [[{ text: '🛒 Order now', callback_data: 'cat' }]] } }); ok++; }
         catch (e) { fail++; if (/blocked|deactivated|not found/i.test(e.message)) delete S.users[id]; }
         await sleep(60);
       }
@@ -300,6 +351,18 @@ async function ownerCommand(msg, cmd, arg) {
       return send(chat, `🗑 Verwijderd: ${esc(p.code)} ${esc(p.name)} ${esc(p.size)}`);
     }
     case '/zoek': return customerText(msg, arg);
+    case '/bestellingen': {
+      const os = Object.values(S.orders).sort((a, b) => b.no - a.no).slice(0, 15);
+      if (!os.length) return send(chat, 'Nog geen bestellingen.');
+      const st = { new: '🆕 nieuw', paid: '✅ betaald', sent: '📦 verzonden', cancel: '❌ geannuleerd' };
+      return send(chat, `🧾 <b>Laatste bestellingen</b>\n\n${os.map((o) => `#${o.no} · ${esc(o.who)} · <b>${usd(o.total)}</b> · ${st[o.status]} · ${new Date(o.at).toLocaleDateString('nl-NL')}`).join('\n')}`);
+    }
+    case '/verzend': {
+      const [no, amt] = arg.replace('#', '').split(/\s+/), o = S.orders[no], ship = Number(String(amt || '').replace(',', '.'));
+      if (!o || !(ship >= 0) || amt === undefined) return send(chat, 'Gebruik: /verzend 1001 25  (bestelnummer + verzendkosten in $)');
+      o.ship = ship; save(); await sendPay(no, false);
+      return send(chat, `✅ Klant van #${no} heeft het eindbedrag gekregen: <b>${usd(o.total + ship)}</b> (incl. ${usd(ship)} verzending).`);
+    }
     case '/menu': return screen(chat, null, 'menu', msg.from);
     default: return false;
   }
@@ -325,16 +388,72 @@ async function ownerReply(msg) {
   return true;
 }
 
+// ---------------------------------------------------------------- orders
+async function productView(chatId, msgId, p, ctx) {
+  const ps = CAT.products.filter((x) => x.name === p.name);
+  return show(chatId, msgId, familyText(p.name) + '\n\nTap <b>➕</b> to add a box to your order.', [...addRow(ps, ctx),
+    [{ text: cartLabel(chatId), callback_data: 'cart' }], [{ text: '⬅️ Back', callback_data: `c${ctx}` }, { text: '🏠 Menu', callback_data: 'menu' }]]);
+}
+function searchKb(old, uid) {     // refresh the cart counter on a search result after adding
+  const kb = old?.inline_keyboard || [];
+  return kb.map((row) => row.map((b) => (b.callback_data === 'cart' ? { ...b, text: cartLabel(uid) } : b)));
+}
+async function placeOrder(msg, details) {
+  const uid = msg.chat.id, u = msg.from, { rows, total } = cartLines(uid);
+  if (!rows.length) { delete S.mode[uid]; save(); return screen(uid, null, 'cart', u); }
+  const no = S.nextOrder++;
+  S.orders[no] = { no, uid, items: { ...S.cart[uid] }, total, details, status: 'new', at: Date.now(), who: [u.first_name, u.last_name].filter(Boolean).join(' '), username: u.username || '' };
+  delete S.cart[uid]; delete S.mode[uid]; save();
+  const who = `${esc(S.orders[no].who)}${u.username ? ' @' + esc(u.username) : ''} (<code>${uid}</code>)`;
+  for (const o of CFG.owners) {
+    const m = await send(o, `🛒 <b>NIEUWE BESTELLING #${no}</b>\nVan: ${who}\n\n${rows.join('\n')}\n\n<b>Totaal: ${usd(total)}</b> + verzending\n\n📮 <b>Verzendgegevens</b>\n${esc(details)}\n\n<i>Antwoord op dit bericht om de klant te schrijven (bijv. betaalgegevens + verzendkosten).</i>`,
+      [[{ text: '✅ Betaald', callback_data: `o:${no}:paid` }, { text: '📦 Verzonden', callback_data: `o:${no}:sent` }], [{ text: '❌ Annuleren', callback_data: `o:${no}:cancel` }]]);
+    S.relay[`${o}:${m.message_id}`] = uid;
+  }
+  save();
+  S.mode[uid] = 'sales'; save();     // payment screenshots and questions go straight to sales
+  if (CFG.shipping) { S.orders[no].ship = CFG.shipping; save(); return sendPay(no, true); }
+  return send(uid, `✅ <b>Order #${no} received!</b>\n\n${rows.join('\n')}\n\n<b>Subtotal: ${usd(total)}</b> + shipping\n\nSales will confirm the shipping cost here and send you the payment details for the total.\n\n<i>Anything you send here now goes to sales.</i>`, [[{ text: '🏠 Menu', callback_data: 'menu' }]]);
+}
+// customer gets the final amount (goods + shipping) with the payment details / bunq.me button
+async function sendPay(no, first) {
+  const o = S.orders[no], all = o.total + (o.ship || 0);
+  const lines = CFG.payment.map((l) => '• ' + esc(l)).join('\n');
+  const how = (lines || CFG.bunq) ? `💳 <b>How to pay</b>\n${lines || '• bunq.me (button below)'}\n${esc(CFG.payNote).replace('order number', `order number (<b>#${no}</b>)`)}` : 'Sales will send you the payment details here.';
+  const head = first ? `✅ <b>Order #${no} received!</b>\n\n${cartRows(o.items).join('\n')}\n\n` : `🧾 <b>Order #${no} – final amount</b>\n\n`;
+  return send(o.uid, `${head}Products: ${usd(o.total)}\nShipping: ${usd(o.ship || 0)}\n<b>To pay: ${usd(all)}</b>\n\n${how}\n\n<i>Anything you send here goes to sales.</i>`,
+    [...bunqBtn(no, all), [{ text: '🏠 Menu', callback_data: 'menu' }]]);
+}
+async function orderStatus(cb, no, st) {
+  const o = S.orders[no]; if (!o) return send(cb.message.chat.id, `Bestelling #${no} niet gevonden.`);
+  o.status = st; save();
+  const msg = { paid: `✅ <b>Payment received</b> for order #${no}. We are preparing your boxes.`, sent: `📦 <b>Order #${no} has been shipped!</b> You will receive the tracking number from sales.`, cancel: `❌ Order #${no} has been cancelled. Questions? Tap 💬 Talk to sales.` }[st];
+  await send(o.uid, msg, [[{ text: '💬 Talk to sales', callback_data: 'sales' }, { text: '🏠 Menu', callback_data: 'menu' }]]).catch(() => {});
+  const label = { paid: '✅ BETAALD', sent: '📦 VERZONDEN', cancel: '❌ GEANNULEERD' }[st];
+  await tg('editMessageReplyMarkup', { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: { inline_keyboard: st === 'paid' ? [[{ text: '📦 Verzonden', callback_data: `o:${no}:sent` }]] : [] } }).catch(() => {});
+  return send(cb.message.chat.id, `${label}: bestelling #${no} · klant heeft bericht gekregen.${st === 'sent' ? ' Stuur de track & trace door op de bestelling te antwoorden.' : ''}`);
+}
+
 // ---------------------------------------------------------------- incoming
 async function customerText(msg, text) {
   const hits = search(text);
   if (!hits.length) return send(msg.chat.id, `🔎 No product found for “${esc(text)}”.\nTry another name (e.g. <code>BPC</code>, <code>NAD</code>, <code>tirz</code>) or ask sales.`, [[{ text: '💰 Price list', callback_data: 'cat' }, { text: '💬 Talk to sales', callback_data: 'sales' }], [{ text: '🏠 Menu', callback_data: 'menu' }]]);
   const names = [...new Set(hits.map((p) => p.name))].slice(0, 8);
   const body = names.map((n) => `💊 <b>${esc(n)}</b>\n${CAT.products.filter((p) => p.name === n).map(line).join('\n')}`).join('\n\n');
-  return send(msg.chat.id, `${body}\n\n<i>${CAT.currency} per box of 10 vials.</i>`, [[{ text: '🛒 Order wholesale', url: CFG.orderUrl }], [{ text: '💬 Ask sales', callback_data: 'sales' }, { text: '🏠 Menu', callback_data: 'menu' }]]);
+  const ps = CAT.products.filter((p) => names.includes(p.name)).slice(0, 12);
+  const kb = [...ps.reduce((rows, p, i) => { if (i % 2 === 0) rows.push([]); rows.at(-1).push({ text: `➕ ${p.code} · ${usd(p.price)}`, callback_data: `a:${p.code}` }); return rows; }, []),
+    [{ text: cartLabel(msg.chat.id), callback_data: 'cart' }], [{ text: '💬 Ask sales', callback_data: 'sales' }, { text: '🏠 Menu', callback_data: 'menu' }]];
+  return send(msg.chat.id, `${body}\n\n<i>${CAT.currency} per box of 10 vials. Tap ➕ to add a box to your order.</i>`, kb);
 }
 async function handle(msg) {
-  if (msg.chat.type !== 'private') return;
+  if (msg.chat.type !== 'private') {
+    // welcome new members in the group the bot manages
+    if (msg.new_chat_members && String(msg.chat.id) === String(CFG.channel)) {
+      const names = msg.new_chat_members.filter((m) => !m.is_bot).map((m) => esc(m.first_name)).join(', ');
+      if (names) await send(msg.chat.id, `👋 Welcome ${names} to <b>${esc(CFG.name)}</b>!\nSee all box prices or ask sales via the bot 👇`, channelButtons());
+    }
+    return;
+  }
   const id = msg.chat.id, u = msg.from;
   S.users[id] = { name: [u.first_name, u.last_name].filter(Boolean).join(' '), username: u.username || '', first: S.users[id]?.first || Date.now(), seen: Date.now() };
   save();
@@ -363,6 +482,10 @@ async function handle(msg) {
   if (/^\/prices\b/.test(text)) return screen(id, null, 'cat', u);
   if (/^\/sales\b/.test(text)) return screen(id, null, 'sales', u);
 
+  if (S.mode[id] === 'checkout') {
+    if (!text || text.length < 15) return send(id, '📮 Please send your full shipping details as text (name, address, country, phone).', [[{ text: '⬅️ Back to order', callback_data: 'cart' }]]);
+    return placeOrder(msg, text);
+  }
   if (S.mode[id] === 'sales' || !text || text.length > 40) {   // photos, voice, long messages → sales
     await toSales(msg);
     return send(id, T.salesSent(), [[{ text: '🏠 Menu', callback_data: 'menu' }]]);
@@ -371,7 +494,7 @@ async function handle(msg) {
 }
 async function handleCallback(cb) {
   const chatId = cb.message?.chat.id, msgId = cb.message?.message_id, d = cb.data || '';
-  tg('answerCallbackQuery', { callback_query_id: cb.id }).catch(() => {});
+  if (!d.startsWith('a:')) tg('answerCallbackQuery', { callback_query_id: cb.id }).catch(() => {});
   if (!chatId) return;
   let m;
   if ((m = d.match(/^c:(\d+):(\d+)$/))) {
@@ -380,9 +503,33 @@ async function handleCallback(cb) {
   }
   if ((m = d.match(/^f:(\d+):(\d+):(\d+)$/))) {
     const p = CAT.products[Number(m[1])]; if (!p) return screen(chatId, msgId, 'cat');
-    return show(chatId, msgId, familyText(p.name), [[{ text: '🛒 Order wholesale', url: CFG.orderUrl }], [{ text: '💬 Ask sales', callback_data: 'sales' }], [{ text: '⬅️ Back', callback_data: `c:${m[2]}:${m[3]}` }, { text: '🏠 Menu', callback_data: 'menu' }]]);
+    return productView(chatId, msgId, p, `:${m[2]}:${m[3]}`);
   }
+  if ((m = d.match(/^a:([^:]+)(?::(\d+):(\d+))?$/))) {          // add one box
+    const p = byCode(m[1]); if (!p) return;
+    const c = cartOf(chatId); c[p.code] = (c[p.code] || 0) + 1; save();
+    tg('answerCallbackQuery', { callback_query_id: cb.id, text: `✅ Added ${p.code} · now ${c[p.code]} box${c[p.code] > 1 ? 'es' : ''} (${usd(p.price * c[p.code])})` }).catch(() => {});
+    if (m[2] !== undefined) return productView(chatId, msgId, p, `:${m[2]}:${m[3]}`);
+    return tg('editMessageReplyMarkup', { chat_id: chatId, message_id: msgId, reply_markup: { inline_keyboard: searchKb(cb.message.reply_markup, chatId) } }).catch(() => {});
+  }
+  if ((m = d.match(/^q:([^:]+):(-?1|x)$/))) {                    // change quantity in the cart
+    const c = cartOf(chatId);
+    if (m[2] === 'x') delete c[m[1]]; else { c[m[1]] = Math.max(0, (c[m[1]] || 0) + Number(m[2])); if (!c[m[1]]) delete c[m[1]]; }
+    save(); return screen(chatId, msgId, 'cart', cb.from);
+  }
+  if ((m = d.match(/^o:(\d+):(paid|sent|cancel)$/)) && isOwner(cb.from.id)) return orderStatus(cb, Number(m[1]), m[2]);
   return screen(chatId, msgId, d, cb.from);
+}
+
+// the bot was added to / made admin of a group or channel: remember it (only when an owner did it)
+async function botAdded(cm) {
+  const st = cm.new_chat_member?.status, chat = cm.chat;
+  if (!['administrator', 'member'].includes(st) || chat.type === 'private') return;
+  if (!isOwner(cm.from?.id)) return;
+  if (st === 'administrator' && !process.env.CHANNEL) { S.channel = String(chat.id); CFG.channel = S.channel; save(); }
+  for (const o of CFG.owners) await send(o, st === 'administrator'
+    ? `✅ Ik ben beheerder van <b>${esc(chat.title || '')}</b> (<code>${chat.id}</code>).${process.env.CHANNEL ? '' : ' Dit is nu het kanaal/de groep voor /post, /prijslijst en /knoppen.'}`
+    : `ℹ️ Ik ben toegevoegd aan <b>${esc(chat.title || '')}</b>. Maak me <b>beheerder</b> zodat ik berichten kan plaatsen.`).catch(() => {});
 }
 
 // ---------------------------------------------------------------- start
@@ -396,11 +543,12 @@ await tg('setMyShortDescription', { short_description: `${CFG.name} · prices, o
 
 for (;;) {
   try {
-    const ups = await tg('getUpdates', { offset: S.offset, timeout: 50, allowed_updates: ['message', 'callback_query'] });
+    const ups = await tg('getUpdates', { offset: S.offset, timeout: 50, allowed_updates: ['message', 'callback_query', 'my_chat_member'] });
     for (const u of ups) {
       S.offset = u.update_id + 1; save();
       if (u.message) await handle(u.message).catch((e) => console.error('message:', e.message));
       else if (u.callback_query) await handleCallback(u.callback_query).catch((e) => console.error('button:', e.message));
+      else if (u.my_chat_member) await botAdded(u.my_chat_member).catch((e) => console.error('member:', e.message));
     }
   } catch (e) {
     console.error('Telegram:', e.message);
