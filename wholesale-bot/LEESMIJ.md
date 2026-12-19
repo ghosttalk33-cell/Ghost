@@ -48,12 +48,13 @@ Zet in `.env`:
 PAYMENT=Bank: NL00 BUNQ 0123 4567 89 t.n.v. Jouw Naam | USDT (TRC20): Txxxxxxxx
 BUNQME=https://bunq.me/jouwnaam
 EUR_RATE=0.86
-SHIPPING=
+SHIPPING=100
+SHIPPING_PER=10
 ```
 
 - **PAYMENT**: je rekeningnummer / andere betaalmethodes (regels scheiden met `|`). De klant ziet dit bij het eindbedrag.
 - **BUNQME**: de klant krijgt een knop *💳 Pay €… with bunq* met het juiste bedrag en "Order 1001" al ingevuld.
 - **EUR_RATE**: koers 1 dollar = … euro. Dan staan overal euro's naast de dollars ($42 (€36.12)). Nodig voor de bunq-knop.
-- **SHIPPING**: vaste verzendkosten in $. Leeg laten = jij bepaalt per bestelling: `/verzend 1001 25` → de klant krijgt meteen het eindbedrag + betaalgegevens.
+- **SHIPPING / SHIPPING_PER**: $100 per 10 dozen (1–10 dozen $100, 11–20 dozen $200), next day verzonden. `SHIPPING=0` = jij bepaalt per bestelling: `/verzend 1001 25` → de klant krijgt meteen het eindbedrag + betaalgegevens.
 
 Flow: klant bestelt → jij krijgt de bestelling → (`/verzend …`) → klant betaalt + stuurt screenshot → jij tikt ✅ Betaald → 📦 Verzonden en stuurt de track & trace als antwoord.

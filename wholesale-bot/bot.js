@@ -38,7 +38,8 @@ const CFG = {
   payment: (process.env.PAYMENT || '').split('|').map((x) => x.trim()).filter(Boolean),   // lines separated by |
   eurRate: Number(String(process.env.EUR_RATE || '').replace(',', '.')) || 0,   // 1 USD = x EUR; 0 = dollars only
   bunq: (process.env.BUNQME ?? 'https://bunq.me/NLSHOP').replace(/\/+$/, ''),                  // https://bunq.me/naam
-  shipping: Number(String(process.env.SHIPPING || '').replace(',', '.')) || 0, // fixed shipping in USD; 0 = sales confirms
+  shipping: Number(String(process.env.SHIPPING ?? '100').replace(',', '.')) || 0, // USD per block of boxes; 0 = sales confirms
+  shipPer: Number(process.env.SHIPPING_PER ?? 10) || 10,                 // boxes per shipping block (1-10 boxes = 1×)
   payNote: process.env.PAYMENT_NOTE || 'Put your order number in the payment reference and send a screenshot of the payment here.',
   api: process.env.TG_API || 'https://api.telegram.org',                 // only changed for testing
 };
@@ -102,8 +103,8 @@ Choose an option below, or just <b>type a product name</b> (for example <code>ti
 1️⃣ Open <b>💰 Price list & order</b> (or type a product name) and tap <b>➕</b> to add boxes.
 2️⃣ Open <b>🧾 My order</b>, check the total and tap <b>✅ Place order</b>.
 3️⃣ Send your shipping details (name, address, country, phone).
-4️⃣ You get the payment details; sales confirms the shipping cost.
-5️⃣ After payment we ship and send you the tracking number.
+4️⃣ You get the total incl. shipping and the payment details.
+5️⃣ After payment we ship <b>the next day</b> and send you the tracking number.
 
 Prefer to talk first? Use <b>💬 Talk to sales</b>.
 
@@ -114,7 +115,7 @@ Prefer to talk first? Use <b>💬 Talk to sales</b>.
 ✓ Order-by-order fulfillment, no need to hold stock
 ✓ Tracking is sent after fulfillment
 
-Shipping time and cost depend on your country and order size. Ask <b>💬 Talk to sales</b> for an exact quote before you order.`,
+${CFG.shipping ? `⚡ <b>Fast shipping:</b> ${shipRule()}\n\n1–${CFG.shipPer} boxes: ${usd(CFG.shipping)} · ${CFG.shipPer + 1}–${CFG.shipPer * 2} boxes: ${usd(CFG.shipping * 2)}\n\n` : ''}Questions about your country? Ask <b>💬 Talk to sales</b>.`,
   quality: () => `🔬 <b>Quality & documentation</b>
 
 Quality is built into every step: purification, formulation, precise filling, controlled lyophilization, solvent and moisture control, and final testing.
@@ -171,6 +172,9 @@ const cartCount = (uid) => Object.values(S.cart[uid] || {}).reduce((a, b) => a +
 const cartLabel = (uid) => `🧾 My order${cartCount(uid) ? ` (${cartCount(uid)} box${cartCount(uid) > 1 ? 'es' : ''})` : ''}`;
 const byCode = (c) => CAT.products.find((p) => p.code.toLowerCase() === String(c).toLowerCase());
 const cartLines = (uid) => calcItems(S.cart[uid]);
+const boxes = (items) => Object.values(items || {}).reduce((a, q) => a + Math.max(0, q), 0);
+const shipFor = (items) => (CFG.shipping ? CFG.shipping * Math.max(1, Math.ceil(boxes(items) / CFG.shipPer)) : 0);
+const shipRule = () => `${usd(CFG.shipping)} per ${CFG.shipPer} boxes · fast shipping, sent the next day`;
 const cartRows = (items) => calcItems(items).rows;
 function calcItems(items) {
   let total = 0;
@@ -250,7 +254,7 @@ async function screen(chatId, msgId, key, user) {
     const kb = Object.entries(S.cart[chatId]).filter(([c]) => byCode(c)).map(([c, q]) => [{ text: '➖', callback_data: `q:${c}:-1` }, { text: `${q}× ${c}`, callback_data: 'cart' }, { text: '➕', callback_data: `q:${c}:1` }, { text: '🗑', callback_data: `q:${c}:x` }]);
     kb.push([{ text: '✅ Place order', callback_data: 'checkout' }]);
     kb.push([{ text: '➕ Add more', callback_data: 'cat' }, { text: '🏠 Menu', callback_data: 'menu' }]);
-    return show(chatId, msgId, `🧾 <b>Your order</b>\n\n${rows.join('\n')}\n\n<b>Total: ${usd(total)}</b> + shipping\n<i>${CFG.shipping ? `Shipping: ${usd(CFG.shipping)}` : "Shipping cost is confirmed by sales."}</i>`, kb);
+    return show(chatId, msgId, `🧾 <b>Your order</b>\n\n${rows.join('\n')}\n\n<b>Total: ${usd(total)}</b> + shipping\n<i>${CFG.shipping ? `🚚 Fast shipping: ${usd(shipFor(S.cart[chatId]))} (${usd(CFG.shipping)} per ${CFG.shipPer} boxes) · sent the next day` : 'Shipping cost is confirmed by sales.'}</i>`, kb);
   }
   if (key === 'checkout') {
     if (!cartCount(chatId)) return screen(chatId, msgId, 'cart', user);
@@ -412,7 +416,7 @@ async function placeOrder(msg, details) {
   }
   save();
   S.mode[uid] = 'sales'; save();     // payment screenshots and questions go straight to sales
-  if (CFG.shipping) { S.orders[no].ship = CFG.shipping; save(); return sendPay(no, true); }
+  if (CFG.shipping) { S.orders[no].ship = shipFor(S.orders[no].items); save(); return sendPay(no, true); }
   return send(uid, `✅ <b>Order #${no} received!</b>\n\n${rows.join('\n')}\n\n<b>Subtotal: ${usd(total)}</b> + shipping\n\nSales will confirm the shipping cost here and send you the payment details for the total.\n\n<i>Anything you send here now goes to sales.</i>`, [[{ text: '🏠 Menu', callback_data: 'menu' }]]);
 }
 // customer gets the final amount (goods + shipping) with the payment details / bunq.me button
@@ -421,7 +425,7 @@ async function sendPay(no, first) {
   const lines = CFG.payment.map((l) => '• ' + esc(l)).join('\n');
   const how = (lines || CFG.bunq) ? `💳 <b>How to pay</b>\n${lines || '• bunq.me (button below)'}\n${esc(CFG.payNote).replace('order number', `order number (<b>#${no}</b>)`)}` : 'Sales will send you the payment details here.';
   const head = first ? `✅ <b>Order #${no} received!</b>\n\n${cartRows(o.items).join('\n')}\n\n` : `🧾 <b>Order #${no} – final amount</b>\n\n`;
-  return send(o.uid, `${head}Products: ${usd(o.total)}\nShipping: ${usd(o.ship || 0)}\n<b>To pay: ${usd(all)}</b>\n\n${how}\n\n<i>Anything you send here goes to sales.</i>`,
+  return send(o.uid, `${head}Products: ${usd(o.total)} (${boxes(o.items)} boxes)\nFast shipping (next day): ${usd(o.ship || 0)}\n<b>To pay: ${usd(all)}</b>\n\n${how}\n\n<i>Anything you send here goes to sales.</i>`,
     [...bunqBtn(no, all), [{ text: '🏠 Menu', callback_data: 'menu' }]]);
 }
 async function orderStatus(cb, no, st) {
