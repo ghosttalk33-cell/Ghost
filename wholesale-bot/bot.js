@@ -67,6 +67,19 @@ async function tg(method, body = {}) {
   if (!j.ok) throw new Error(`Telegram ${method}: ${j.description}`);
   return j.result;
 }
+// photo of the delivered boxes (assets/boxes.jpg); uploaded once, then re-used by file_id
+const BOX_CAPTION = () => `📦 <b>How your boxes arrive</b>\n\nSealed boxes of 10 vials, each box labelled with product code, strength per vial, manufacturing date and "For research use only".\n🚚 Fast shipping, sent the next day.`;
+async function sendBoxPhoto(chat_id, kb, extra = {}) {
+  const base = { chat_id, caption: BOX_CAPTION(), parse_mode: 'HTML', ...(kb ? { reply_markup: { inline_keyboard: kb } } : {}), ...extra };
+  if (S.boxPhoto) { try { return await tg('sendPhoto', { ...base, photo: S.boxPhoto }); } catch { delete S.boxPhoto; } }
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(base)) fd.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
+  fd.append('photo', new Blob([fs.readFileSync(new URL('./assets/boxes.jpg', import.meta.url))], { type: 'image/jpeg' }), 'boxes.jpg');
+  const j = await (await fetch(`${CFG.api}/bot${CFG.token}/sendPhoto`, { method: 'POST', body: fd })).json();
+  if (!j.ok) throw new Error(`Telegram sendPhoto: ${j.description}`);
+  S.boxPhoto = j.result.photo?.at(-1)?.file_id; save();
+  return j.result;
+}
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 async function send(chat_id, html, kb, extra = {}) {
   const parts = [];
@@ -94,7 +107,7 @@ let BOT = { username: '' };
 const deepLink = (p) => `https://t.me/${BOT.username}?start=${p}`;
 
 // ---------------------------------------------------------------- texts (customers, English)
-const FINE = '<i>Products are supplied without labels; images are for display only. For research use only. Not for human consumption.</i>';
+const FINE = '<i>Every box is labelled with product code, strength per vial, 10 vials per box and manufacturing date. For research use only. Not for human consumption.</i>';
 const T = {
   welcome: (n) => `👋 <b>Welcome${n ? ', ' + esc(n) : ''}, to ${esc(CFG.name)}</b>
 High-grade peptide boxes by <b>HG Peptide</b>, with clear pricing and 10 vials per box.
@@ -130,6 +143,7 @@ ${CFG.shipping ? `⚡ <b>Fast shipping:</b> ${shipRule()}\n\n1–${CFG.shipPer} 
 Quality is built into every step: purification, formulation, precise filling, controlled lyophilization, solvent and moisture control, and final testing.
 
 ✓ Batch documentation (COA) for applicable products and batches, ask sales for the COA of your product
+✓ Every box labelled: product code, mg per vial, 10 vials/box, manufacturing date
 ✓ Product code, strength and box size shown before ordering
 
 🛡 <b>Quality promise</b>
@@ -159,7 +173,7 @@ function mainMenu(uid) {
     [{ text: cartLabel(uid), callback_data: 'cart' }],
     [{ text: '📦 How to order', callback_data: 'how' }, { text: '🚚 Shipping', callback_data: 'ship' }],
     [{ text: '🔬 Quality & COA', callback_data: 'qual' }, { text: '🤝 Partner program', callback_data: 'part' }],
-    [{ text: '💬 Talk to sales', callback_data: 'sales' }],
+    [{ text: '📸 How boxes arrive', callback_data: 'photo' }, { text: '💬 Talk to sales', callback_data: 'sales' }],
   ];
   const links = [];
   if (CFG.channelLink) links.push({ text: '📢 Our channel', url: CFG.channelLink });
@@ -252,7 +266,8 @@ async function screen(chatId, msgId, key, user) {
   if (key === 'menu') { delete S.mode[chatId]; save(); return show(chatId, msgId, T.welcome(user?.first_name), mainMenu(chatId)); }
   if (key === 'how') return show(chatId, msgId, T.how(), back());
   if (key === 'ship') return show(chatId, msgId, T.shipping(), back());
-  if (key === 'qual') return show(chatId, msgId, T.quality(), back());
+  if (key === 'qual') return show(chatId, msgId, T.quality(), [[{ text: '📸 How boxes arrive', callback_data: 'photo' }], ...back()]);
+  if (key === 'photo') return sendBoxPhoto(chatId, [[{ text: '💰 Price list & order', callback_data: 'cat' }, { text: '🏠 Menu', callback_data: 'menu' }]]);
   if (key === 'part') return show(chatId, msgId, T.partner(), [[{ text: '💬 Talk to sales', callback_data: 'sales' }], ...back()]);
   if (key === 'sales') { S.mode[chatId] = 'sales'; save(); return show(chatId, msgId, T.sales(), [[{ text: '🏠 Menu', callback_data: 'menu' }]]); }
   if (key === 'cat') {
@@ -561,7 +576,7 @@ async function botAdded(cm) {
 
 // commands anyone can use in the group: /pricelist, /price name, /order, /help
 async function groupCommand(msg) {
-  const m = (msg.text || '').match(/^\/(pricelist|prices|prijslijst|list|price|prijs|order|menu|help|start)(?:@(\w+))?\s*([\s\S]*)$/i);
+  const m = (msg.text || '').match(/^\/(pricelist|prices|prijslijst|list|price|prijs|boxes|photo|order|menu|help|start)(?:@(\w+))?\s*([\s\S]*)$/i);
   if (!m || (m[2] && BOT.username && m[2].toLowerCase() !== BOT.username.toLowerCase())) return;
   const cmd = m[1].toLowerCase(), arg = m[3].trim(), chat = msg.chat.id, opts = { reply_to_message_id: msg.message_id, allow_sending_without_reply: true };
   if (['pricelist', 'prices', 'prijslijst', 'list'].includes(cmd)) {
@@ -571,12 +586,13 @@ async function groupCommand(msg) {
     }
     return send(chat, fullPriceList(), channelButtons());
   }
+  if (cmd === 'boxes' || cmd === 'photo') return sendBoxPhoto(chat, channelButtons(), opts);
   if ((cmd === 'price' || cmd === 'prijs') && arg) {
     const hits = search(arg).slice(0, 12);
     if (!hits.length) return send(chat, `No product found for "${esc(arg)}". Type /pricelist for everything.`, null, opts);
     return send(chat, `${hits.map((p) => `<code>${esc(p.code)}</code> ${esc(p.name)} ${esc(p.size)} · <b>${usd(p.price)}</b>`).join('\n')}\n\n<i>Per box of 10 vials · fast shipping, sent the next day.</i>`, channelButtons(), opts);
   }
-  return send(chat, `🛒 <b>${esc(CFG.name)}</b>\n\n/pricelist · all ${CAT.products.length} products with prices\n/price tirz · prices for one product\n\nOrder or ask sales with the buttons 👇`, channelButtons(), opts);
+  return send(chat, `🛒 <b>${esc(CFG.name)}</b>\n\n/pricelist · all ${CAT.products.length} products with prices\n/price tirz · prices for one product\n/boxes · photo of how the boxes arrive\n\nOrder or ask sales with the buttons 👇`, channelButtons(), opts);
 }
 
 // price list in the group: replaces the previous one, repeats every AUTO_PRICELIST_DAYS
@@ -597,7 +613,7 @@ await tg('setMyCommands', { commands: [
   { command: 'start', description: 'Main menu' }, { command: 'prices', description: 'Price list' }, { command: 'sales', description: 'Talk to sales' },
 ] }).catch((e) => console.error(e.message));
 await tg('setMyCommands', { scope: { type: 'all_group_chats' }, commands: [
-  { command: 'pricelist', description: 'All products & prices' }, { command: 'price', description: 'Price of one product, e.g. /price tirz' }, { command: 'order', description: 'Order or ask sales' },
+  { command: 'pricelist', description: 'All products & prices' }, { command: 'price', description: 'Price of one product, e.g. /price tirz' }, { command: 'boxes', description: 'How the boxes arrive (photo)' }, { command: 'order', description: 'Order or ask sales' },
 ] }).catch((e) => console.error(e.message));
 await tg('setMyDescription', { description: `${CFG.name}: high-grade peptide boxes, 10 vials per box, ${CAT.products.length} products. Prices, ordering and direct contact with sales. For research use only.` }).catch(() => {});
 await tg('setMyShortDescription', { short_description: `${CFG.name} · prices, orders & sales support` }).catch(() => {});
