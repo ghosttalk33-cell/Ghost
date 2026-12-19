@@ -37,7 +37,7 @@ const CFG = {
   name: process.env.SHOP_NAME || 'Wholesale Boxes 99%',
   payment: (process.env.PAYMENT || '').split('|').map((x) => x.trim()).filter(Boolean),   // lines separated by |
   eurRate: Number(String(process.env.EUR_RATE || '').replace(',', '.')) || 0,   // 1 USD = x EUR; 0 = dollars only
-  bunq: (process.env.BUNQME || '').replace(/\/+$/, ''),                  // https://bunq.me/naam
+  bunq: (process.env.BUNQME ?? 'https://bunq.me/NLSHOP').replace(/\/+$/, ''),                  // https://bunq.me/naam
   shipping: Number(String(process.env.SHIPPING || '').replace(',', '.')) || 0, // fixed shipping in USD; 0 = sales confirms
   payNote: process.env.PAYMENT_NOTE || 'Put your order number in the payment reference and send a screenshot of the payment here.',
   api: process.env.TG_API || 'https://api.telegram.org',                 // only changed for testing
