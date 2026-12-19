@@ -140,9 +140,8 @@ Prefer to talk first? Use <b>💬 Talk to sales</b>.
 ${CFG.shipping ? `⚡ <b>Fast shipping:</b> ${shipRule()}\n\n1–${CFG.shipPer} boxes: ${usd(CFG.shipping)} · ${CFG.shipPer + 1}–${CFG.shipPer * 2} boxes: ${usd(CFG.shipping * 2)}\n\n` : ''}Questions about your country? Ask <b>💬 Talk to sales</b>.`,
   quality: () => `🔬 <b>Quality & documentation</b>
 
-Quality is built into every step: purification, formulation, precise filling, controlled lyophilization, solvent and moisture control, and final testing.
-
-✓ Batch documentation (COA) for applicable products and batches, ask sales for the COA of your product
+✓ Tested by <b>Freedom Diagnostics</b> and other independent labs, including tests our own customers ordered on our products
+✓ COAs available: type <b>/coa</b> + product (e.g. <code>/coa tirz</code>) or ask sales for the COA of your product
 ✓ Every box labelled: product code, mg per vial, 10 vials/box, manufacturing date
 ✓ Product code, strength and box size shown before ordering
 
@@ -266,7 +265,8 @@ async function screen(chatId, msgId, key, user) {
   if (key === 'menu') { delete S.mode[chatId]; save(); return show(chatId, msgId, T.welcome(user?.first_name), mainMenu(chatId)); }
   if (key === 'how') return show(chatId, msgId, T.how(), back());
   if (key === 'ship') return show(chatId, msgId, T.shipping(), back());
-  if (key === 'qual') return show(chatId, msgId, T.quality(), [[{ text: '📸 How boxes arrive', callback_data: 'photo' }], ...back()]);
+  if (key === 'qual') return show(chatId, msgId, T.quality(), [[{ text: '📄 View COAs', callback_data: 'coa' }, { text: '📸 How boxes arrive', callback_data: 'photo' }], ...back()]);
+  if (key === 'coa') return sendCoas(chatId, '');
   if (key === 'photo') return sendBoxPhoto(chatId, [[{ text: '💰 Price list & order', callback_data: 'cat' }, { text: '🏠 Menu', callback_data: 'menu' }]]);
   if (key === 'part') return show(chatId, msgId, T.partner(), [[{ text: '💬 Talk to sales', callback_data: 'sales' }], ...back()]);
   if (key === 'sales') { S.mode[chatId] = 'sales'; save(); return show(chatId, msgId, T.sales(), [[{ text: '🏠 Menu', callback_data: 'menu' }]]); }
@@ -315,6 +315,10 @@ Of antwoord zelf op de bestelling. Knoppen: ✅ Betaald · 📦 Verzonden · ❌
 Berichten van klanten (Talk to sales) komen hier binnen. <b>Antwoord</b> erop (swipe ← of tik Antwoorden) en de bot stuurt het naar de klant.
 /broadcast als antwoord op een bericht · stuurt het naar alle bot-gebruikers
 /stats · aantal gebruikers
+
+<b>COA's</b>
+Stuur een foto of PDF met bijschrift <code>/coa TR10 Freedom Diagnostics</code> (meer codes mag: <code>/coa TR10 TR15 Janoshik</code>). Klanten typen <code>/coa tirz</code>.
+/coas · overzicht · /coaweg TR10 · verwijderen
 
 <b>Prijzen</b>
 /prijs TR10 42 · prijs aanpassen
@@ -380,6 +384,15 @@ async function ownerCommand(msg, cmd, arg) {
       if (CAT.products.some((x) => x.code.toLowerCase() === code.toLowerCase())) return send(chat, 'Die code bestaat al. Gebruik /prijs om de prijs te wijzigen.');
       CAT.products.push({ code, name, size, price: Number(price), cat: 'Single peptides' }); saveCatalog();
       return send(chat, `✅ Toegevoegd: ${line(CAT.products.at(-1))}`);
+    }
+    case '/coa': return (msg.photo || msg.document || msg.reply_to_message) ? addCoa(msg, arg) : (arg ? sendCoas(chat, arg) : addCoa(msg, ''));
+    case '/coas': {
+      const ks = coaKeys();
+      return send(chat, ks.length ? `📄 <b>COA's</b>\n${ks.map((c) => `<code>${c}</code> ${esc(byCode(c)?.name || '')} · ${S.coas[c].length}× ${esc([...new Set(S.coas[c].map((x) => x.lab).filter(Boolean))].join(', '))}`).join('\n')}` : 'Nog geen COA\'s. Stuur een foto/PDF met bijschrift <code>/coa TR10 Freedom Diagnostics</code>.');
+    }
+    case '/coaweg': {
+      const c = byCode(arg)?.code; if (!c || !S.coas?.[c]) return send(chat, 'Gebruik: /coaweg TR10');
+      delete S.coas[c]; save(); return send(chat, `🗑 COA's van <code>${c}</code> verwijderd.`);
     }
     case '/weg': {
       const i = CAT.products.findIndex((x) => x.code.toLowerCase() === arg.trim().toLowerCase());
@@ -520,6 +533,7 @@ async function handle(msg) {
     if (p === 'prices') return screen(id, null, 'cat', u);
     return screen(id, null, 'menu', u);
   }
+  if (/^\/coas?\b/i.test(text)) return sendCoas(id, text.replace(/^\/coas?(@\w+)?/i, '').trim());
   if (/^\/(menu|help)\b/.test(text)) return screen(id, null, 'menu', u);
   if (/^\/prices\b/.test(text)) return screen(id, null, 'cat', u);
   if (/^\/sales\b/.test(text)) return screen(id, null, 'sales', u);
@@ -574,9 +588,43 @@ async function botAdded(cm) {
     : `ℹ️ Ik ben toegevoegd aan <b>${esc(chat.title || '')}</b>. Maak me <b>beheerder</b> zodat ik berichten kan plaatsen.`).catch(() => {});
 }
 
+// ---------------------------------------------------------------- COAs (lab certificates)
+// owner: send a photo/PDF with caption "/coa TR10 Freedom Diagnostics" (or reply "/coa TR10 …" to it)
+const coaKeys = () => Object.keys(S.coas || {}).filter((c) => S.coas[c]?.length);
+function coaFind(q) {
+  const exact = byCode(q);
+  const ps = exact ? [exact] : search(q);
+  return ps.filter((p) => S.coas?.[p.code]?.length);
+}
+async function sendCoas(chat, q, opts = {}) {
+  const ps = q ? coaFind(q) : [];
+  if (!q || !ps.length) {
+    const have = coaKeys().map(byCode).filter(Boolean);
+    const list = have.length ? `\n\n📄 <b>COAs available for:</b>\n${[...new Set(have.map((p) => p.name))].map(esc).join(' · ')}` : '';
+    return send(chat, `${q ? `No COA online yet for "<b>${esc(q)}</b>". Ask sales, we send it on request.` : '📄 Type <b>/coa</b> + product, e.g. <code>/coa tirz</code> or <code>/coa TR10</code>.'}${list}`, [[{ text: '💬 Ask sales for a COA', url: BOT.username ? deepLink('sales') : CFG.orderUrl }]], opts);
+  }
+  const seen = new Map();   // one certificate covering several codes is sent once, captioned with all of them
+  for (const p of ps) for (const c of S.coas[p.code]) { if (!seen.has(c.id)) seen.set(c.id, { c, ps: [] }); seen.get(c.id).ps.push(p); }
+  for (const { c, ps: list } of [...seen.values()].slice(0, 8)) {
+    const caption = `📄 <b>COA · ${esc(list[0].name)} ${list.map((p) => esc(p.size.split(' ×')[0])).join(' / ')}</b> ${list.map((p) => `<code>${esc(p.code)}</code>`).join(' ')}${c.lab ? `\n🔬 ${esc(c.lab)}` : ''}`;
+    await tg(c.kind === 'photo' ? 'sendPhoto' : 'sendDocument', { chat_id: chat, [c.kind === 'photo' ? 'photo' : 'document']: c.id, caption, parse_mode: 'HTML', ...opts });
+  }
+}
+async function addCoa(msg, arg) {
+  const src = (msg.photo || msg.document) ? msg : msg.reply_to_message;
+  const media = src?.photo ? { kind: 'photo', id: src.photo.at(-1).file_id } : src?.document ? { kind: 'document', id: src.document.file_id } : null;
+  const words = arg.split(/[\s,]+/).filter(Boolean), codes = [], lab = [];
+  for (const w of words) (byCode(w) && !lab.length ? codes.push(byCode(w).code) : lab.push(w));
+  if (!media || !codes.length) return send(msg.chat.id, '📄 <b>COA toevoegen:</b> stuur een foto of PDF met als bijschrift\n<code>/coa TR10 Freedom Diagnostics</code>\n(meerdere codes mag: <code>/coa TR10 TR15 Janoshik</code>)\n\nOf antwoord op de foto/PDF met die tekst.\n/coas · overzicht · /coaweg TR10 · verwijderen');
+  S.coas = S.coas || {};
+  for (const c of codes) (S.coas[c] = S.coas[c] || []).push({ ...media, lab: lab.join(' '), at: Date.now() });
+  save();
+  return send(msg.chat.id, `✅ COA opgeslagen voor ${codes.map((c) => `<code>${c}</code>`).join(', ')}${lab.length ? ` (${esc(lab.join(' '))})` : ''}. Klanten krijgen hem met <code>/coa ${codes[0]}</code>.`);
+}
+
 // commands anyone can use in the group: /pricelist, /price name, /order, /help
 async function groupCommand(msg) {
-  const m = (msg.text || '').match(/^\/(pricelist|prices|prijslijst|list|price|prijs|boxes|photo|order|menu|help|start)(?:@(\w+))?\s*([\s\S]*)$/i);
+  const m = (msg.text || '').match(/^\/(pricelist|prices|prijslijst|list|price|prijs|boxes|photo|coa|coas|order|menu|help|start)(?:@(\w+))?\s*([\s\S]*)$/i);
   if (!m || (m[2] && BOT.username && m[2].toLowerCase() !== BOT.username.toLowerCase())) return;
   const cmd = m[1].toLowerCase(), arg = m[3].trim(), chat = msg.chat.id, opts = { reply_to_message_id: msg.message_id, allow_sending_without_reply: true };
   if (['pricelist', 'prices', 'prijslijst', 'list'].includes(cmd)) {
@@ -587,12 +635,13 @@ async function groupCommand(msg) {
     return send(chat, fullPriceList(), channelButtons());
   }
   if (cmd === 'boxes' || cmd === 'photo') return sendBoxPhoto(chat, channelButtons(), opts);
+  if (cmd === 'coa' || cmd === 'coas') return sendCoas(chat, arg, opts);
   if ((cmd === 'price' || cmd === 'prijs') && arg) {
     const hits = search(arg).slice(0, 12);
     if (!hits.length) return send(chat, `No product found for "${esc(arg)}". Type /pricelist for everything.`, null, opts);
     return send(chat, `${hits.map((p) => `<code>${esc(p.code)}</code> ${esc(p.name)} ${esc(p.size)} · <b>${usd(p.price)}</b>`).join('\n')}\n\n<i>Per box of 10 vials · fast shipping, sent the next day.</i>`, channelButtons(), opts);
   }
-  return send(chat, `🛒 <b>${esc(CFG.name)}</b>\n\n/pricelist · all ${CAT.products.length} products with prices\n/price tirz · prices for one product\n/boxes · photo of how the boxes arrive\n\nOrder or ask sales with the buttons 👇`, channelButtons(), opts);
+  return send(chat, `🛒 <b>${esc(CFG.name)}</b>\n\n/pricelist · all ${CAT.products.length} products with prices\n/price tirz · prices for one product\n/boxes · photo of how the boxes arrive\n/coa tirz · lab certificates (COA)\n\nOrder or ask sales with the buttons 👇`, channelButtons(), opts);
 }
 
 // price list in the group: replaces the previous one, repeats every AUTO_PRICELIST_DAYS
@@ -613,7 +662,7 @@ await tg('setMyCommands', { commands: [
   { command: 'start', description: 'Main menu' }, { command: 'prices', description: 'Price list' }, { command: 'sales', description: 'Talk to sales' },
 ] }).catch((e) => console.error(e.message));
 await tg('setMyCommands', { scope: { type: 'all_group_chats' }, commands: [
-  { command: 'pricelist', description: 'All products & prices' }, { command: 'price', description: 'Price of one product, e.g. /price tirz' }, { command: 'boxes', description: 'How the boxes arrive (photo)' }, { command: 'order', description: 'Order or ask sales' },
+  { command: 'pricelist', description: 'All products & prices' }, { command: 'price', description: 'Price of one product, e.g. /price tirz' }, { command: 'boxes', description: 'How the boxes arrive (photo)' }, { command: 'coa', description: 'Lab certificates, e.g. /coa tirz' }, { command: 'order', description: 'Order or ask sales' },
 ] }).catch((e) => console.error(e.message));
 await tg('setMyDescription', { description: `${CFG.name}: high-grade peptide boxes, 10 vials per box, ${CAT.products.length} products. Prices, ordering and direct contact with sales. For research use only.` }).catch(() => {});
 await tg('setMyShortDescription', { short_description: `${CFG.name} · prices, orders & sales support` }).catch(() => {});

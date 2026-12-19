@@ -63,3 +63,6 @@ Flow: klant bestelt → jij krijgt de bestelling → (`/verzend …`) → klant 
 - De prijslijst wordt elke 3 dagen automatisch in de groep gezet (de oude wordt weggehaald). Ander aantal dagen: `AUTO_PRICELIST_DAYS=` in `.env` (0 = uit).
 - Iedereen in de groep kan typen: `/pricelist` (alle prijzen), `/price tirz` (één product), `/order` (knoppen). Bij `/` verschijnt dit menu vanzelf.
 - Nieuwe leden krijgen een welkom met de populaire prijzen en bestelknoppen; het vorige welkomstbericht wordt weggehaald.
+
+## COA's
+Stuur de bot een foto of PDF van een certificaat met als bijschrift `/coa TR10 Freedom Diagnostics` (meer codes mag: `/coa TR10 TR15 Janoshik`). Klanten typen `/coa tirz` in de bot of de groep. Overzicht: `/coas` · verwijderen: `/coaweg TR10`.
