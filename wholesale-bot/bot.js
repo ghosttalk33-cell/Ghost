@@ -40,6 +40,7 @@ const CFG = {
   bunq: (process.env.BUNQME ?? 'https://bunq.me/NLSHOP').replace(/\/+$/, ''),                  // https://bunq.me/naam
   shipping: Number(String(process.env.SHIPPING ?? '100').replace(',', '.')) || 0, // USD per block of boxes; 0 = sales confirms
   listDays: Number(process.env.AUTO_PRICELIST_DAYS ?? 3) || 0,          // auto price list in the group every N days; 0 = off
+  freeFrom: Number(process.env.FREE_SHIP_FROM ?? 10) || 0,               // free shipping from this many boxes; 0 = off
   shipPer: Number(process.env.SHIPPING_PER ?? 10) || 10,                 // boxes per shipping block (1-10 boxes = 1×)
   payNote: process.env.PAYMENT_NOTE || 'Put your order number in the payment reference and send a screenshot of the payment here.',
   api: process.env.TG_API || 'https://api.telegram.org',                 // only changed for testing
@@ -137,7 +138,7 @@ Prefer to talk first? Use <b>💬 Talk to sales</b>.
 ✓ Order-by-order fulfillment, no need to hold stock
 ✓ Tracking is sent after fulfillment
 
-${CFG.shipping ? `⚡ <b>Fast shipping:</b> ${shipRule()}\n\n1–${CFG.shipPer} boxes: ${usd(CFG.shipping)} · ${CFG.shipPer + 1}–${CFG.shipPer * 2} boxes: ${usd(CFG.shipping * 2)}\n\n` : ''}Questions about your country? Ask <b>💬 Talk to sales</b>.`,
+${CFG.shipping ? `⚡ <b>Fast shipping:</b> ${shipRule()}\n\n` : ''}Questions about your country? Ask <b>💬 Talk to sales</b>.`,
   quality: () => `🔬 <b>Quality & documentation</b>
 
 ✓ Tested by <b>Freedom Diagnostics</b> and other independent labs, including tests our own customers ordered on our products
@@ -195,8 +196,14 @@ const cartLabel = (uid) => `🧾 My order${cartCount(uid) ? ` (${cartCount(uid)}
 const byCode = (c) => CAT.products.find((p) => p.code.toLowerCase() === String(c).toLowerCase());
 const cartLines = (uid) => calcItems(S.cart[uid]);
 const boxes = (items) => Object.values(items || {}).reduce((a, q) => a + Math.max(0, q), 0);
-const shipFor = (items) => (CFG.shipping ? CFG.shipping * Math.max(1, Math.ceil(boxes(items) / CFG.shipPer)) : 0);
-const shipRule = () => `${usd(CFG.shipping)} per ${CFG.shipPer} boxes · fast shipping, sent the next day`;
+const shipFor = (items) => (!CFG.shipping || (CFG.freeFrom && boxes(items) >= CFG.freeFrom) ? 0 : CFG.shipping * Math.max(1, Math.ceil(boxes(items) / CFG.shipPer)));
+const shipRule = () => (CFG.freeFrom ? `🎁 <b>FREE shipping from ${CFG.freeFrom} boxes</b> · below that ${usd(CFG.shipping)} · sent the next day` : `${usd(CFG.shipping)} per ${CFG.shipPer} boxes · fast shipping, sent the next day`);
+// cart line: shipping cost or how many boxes are still needed for free shipping
+function shipLine(items) {
+  const b = boxes(items), cost = shipFor(items);
+  if (!cost) return `🎁 <b>FREE shipping</b> (${b} boxes) · sent the next day`;
+  return `🚚 Shipping: ${usd(cost)} · sent the next day${CFG.freeFrom && b < CFG.freeFrom ? `\n🎁 Add <b>${CFG.freeFrom - b} more box${CFG.freeFrom - b === 1 ? '' : 'es'}</b> for FREE shipping (save ${usd(cost)})` : ''}`;
+}
 const cartRows = (items) => calcItems(items).rows;
 function calcItems(items) {
   let total = 0;
@@ -250,7 +257,7 @@ function fullPriceList() {
     }).sort((x, y) => x.localeCompare(y));
     if (rows.length) out += `\n<b>${esc(c.toUpperCase())}</b>\n<pre>${esc(rows.join('\n'))}</pre>\n`;
   }
-  return out + `\n<i>$45+ = from $45 (more sizes)</i>\n🔎 All sizes of a product: type <b>/price</b> + name, e.g. <code>/price bpc</code>\n🚚 Fast shipping, sent the next day` + (BOT.username ? `\n🛒 Order: ${deepLink('prices')}` : '') + `\n${FINE}`;
+  return out + `\n<i>$45+ = from $45 (more sizes)</i>\n🔎 All sizes of a product: type <b>/price</b> + name, e.g. <code>/price bpc</code>\n${CFG.freeFrom ? `🎁 <b>${CFG.freeFrom}+ boxes = FREE shipping</b> · sent the next day` : '🚚 Fast shipping, sent the next day'}` + (BOT.username ? `\n🛒 Order: ${deepLink('prices')}` : '') + `\n${FINE}`;
 }
 
 // ---------------------------------------------------------------- show screens (edit the message when coming from a button)
@@ -287,7 +294,7 @@ async function screen(chatId, msgId, key, user) {
     const kb = Object.entries(S.cart[chatId]).filter(([c]) => byCode(c)).map(([c, q]) => [{ text: '➖', callback_data: `q:${c}:-1` }, { text: `${q}× ${c}`, callback_data: 'cart' }, { text: '➕', callback_data: `q:${c}:1` }, { text: '🗑', callback_data: `q:${c}:x` }]);
     kb.push([{ text: '✅ Place order', callback_data: 'checkout' }]);
     kb.push([{ text: '➕ Add more', callback_data: 'cat' }, { text: '🏠 Menu', callback_data: 'menu' }]);
-    return show(chatId, msgId, `🧾 <b>Your order</b>\n\n${rows.join('\n')}\n\n<b>Total: ${usd(total)}</b> + shipping\n<i>${CFG.shipping ? `🚚 Fast shipping: ${usd(shipFor(S.cart[chatId]))} (${usd(CFG.shipping)} per ${CFG.shipPer} boxes) · sent the next day` : 'Shipping cost is confirmed by sales.'}</i>`, kb);
+    return show(chatId, msgId, `🧾 <b>Your order</b>\n\n${rows.join('\n')}\n\n<b>Total: ${usd(total)}</b> + shipping\n${CFG.shipping ? shipLine(S.cart[chatId]) : '<i>Shipping cost is confirmed by sales.</i>'}`, kb);
   }
   if (key === 'checkout') {
     if (!cartCount(chatId)) return screen(chatId, msgId, 'cart', user);
@@ -471,7 +478,7 @@ async function sendPay(no, first) {
   const lines = CFG.payment.map((l) => '• ' + esc(l)).join('\n');
   const how = (lines || CFG.bunq) ? `💳 <b>How to pay</b>\n${lines || '• bunq.me (button below)'}\n${esc(CFG.payNote).replace('order number', `order number (<b>#${no}</b>)`)}` : 'Sales will send you the payment details here.';
   const head = first ? `✅ <b>Order #${no} received!</b>\n\n${cartRows(o.items).join('\n')}\n\n` : `🧾 <b>Order #${no} – final amount</b>\n\n`;
-  return send(o.uid, `${head}Products: ${usd(o.total)} (${boxes(o.items)} boxes)\nFast shipping (next day): ${usd(o.ship || 0)}\n<b>To pay: ${usd(all)}</b>\n\n${how}\n\n<i>Anything you send here goes to sales.</i>`,
+  return send(o.uid, `${head}Products: ${usd(o.total)} (${boxes(o.items)} boxes)\n${o.ship ? `Fast shipping (next day): ${usd(o.ship)}` : '🎁 Shipping: <b>FREE</b> (next day)'}\n<b>To pay: ${usd(all)}</b>\n\n${how}\n\n<i>Anything you send here goes to sales.</i>`,
     [...bunqBtn(no, all), [{ text: '🏠 Menu', callback_data: 'menu' }]]);
 }
 async function orderStatus(cb, no, st) {
@@ -503,7 +510,7 @@ async function handle(msg) {
       if (names) {
         if (S.welcomeMsg) await tg('deleteMessage', { chat_id: msg.chat.id, message_id: S.welcomeMsg }).catch(() => {});   // keep the group clean
         const pop = CAT.products.filter((p) => /^(TR|RT)\d/.test(p.code)).slice(0, 14).map((p) => `${esc(p.name)} ${esc(p.size.split(' ×')[0])} · <b>${usd(p.price)}</b>`).join('\n');
-        const m = await send(msg.chat.id, `👋 Welcome ${names} to <b>${esc(CFG.name)}</b>!\n\n🔥 <b>Popular boxes</b> (10 vials)\n${pop}\n\n📋 Type <b>/pricelist</b> for all ${CAT.products.length} products, or <b>/price tirz</b> for one product.\n🛒 Order via the button below.\n🚚 Fast shipping, sent the next day.`, channelButtons());
+        const m = await send(msg.chat.id, `👋 Welcome ${names} to <b>${esc(CFG.name)}</b>!\n\n🔥 <b>Popular boxes</b> (10 vials)\n${pop}\n\n📋 Type <b>/pricelist</b> for all ${CAT.products.length} products, or <b>/price tirz</b> for one product.\n🛒 Order via the button below.\n${CFG.freeFrom ? `🎁 <b>Order ${CFG.freeFrom} boxes = FREE shipping</b> · sent the next day.` : '🚚 Fast shipping, sent the next day.'}`, channelButtons());
         S.welcomeMsg = m.message_id; save();
       }
     }
