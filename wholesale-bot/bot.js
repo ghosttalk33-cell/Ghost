@@ -1,4 +1,4 @@
-// Wholesale Boxes 99% — Telegram bot for the HG wholesale channel.
+// Wholesale Boxes 99% — Telegram bot for the Wholesale Boxes 99% group.
 //
 // For customers (English): menu with order link, full price list per product, search by typing a name,
 // how to order, shipping, quality & COA, partner program, and "Talk to sales" (messages go to you, you reply in Telegram).
@@ -30,10 +30,10 @@ const CFG = {
   owners: String(process.env.OWNER_ID || '').split(/[,\s]+/).filter(Boolean),
   channel: process.env.CHANNEL || '',                                    // @username or -100… id (else learned when the bot is made admin)
   channelLink: process.env.CHANNEL_LINK || 'https://t.me/+rvO8X1jBcRY2ODA0',                           // https://t.me/… (invite link for private channels)
-  orderUrl: process.env.ORDER_URL || 'https://hgpep.com/wholesale',
-  site: process.env.SITE || 'hgpep.com',
+  orderUrl: process.env.ORDER_URL || 'https://t.me/+rvO8X1jBcRY2ODA0',
+  site: process.env.SITE || '',
   whatsapp: process.env.WHATSAPP || '',                                  // e.g. https://wa.me/…
-  contact: process.env.CONTACT || '@Hgpep',
+  contact: process.env.CONTACT || '',
   name: process.env.SHOP_NAME || 'Wholesale Boxes 99%',
   payment: (process.env.PAYMENT || '').split('|').map((x) => x.trim()).filter(Boolean),   // lines separated by |
   eurRate: Number(String(process.env.EUR_RATE || '').replace(',', '.')) || 0,   // 1 USD = x EUR; 0 = dollars only
@@ -119,16 +119,14 @@ const deepLink = (p) => `https://t.me/${BOT.username}?start=${p}`;
 const FINE = '<i>Every box is labelled with product code, strength per vial, 10 vials per box and manufacturing date. For research use only. Not for human consumption.</i>';
 const T = {
   welcome: (n) => `👋 <b>Welcome${n ? ', ' + esc(n) : ''}, to ${esc(CFG.name)}</b>
-High-grade peptide boxes by <b>HG Peptide</b>, with clear pricing and 10 vials per box.
+99% purity peptide boxes · 10 vials per box · clear USD box prices.
 
-🔹 ${CAT.products.length} products · simple USD box prices
-🔹 Batch documentation for applicable batches
-🔹 Direct fulfillment with tracking
-🔹 Quality promise: up to 10× compensation*
+🔹 ${CAT.products.length} products
+🔹 Labelled boxes · COAs from Freedom Diagnostics and other labs
+🔹 Fast shipping, sent the next day${CFG.freeFrom ? ` · 🎁 <b>FREE from ${CFG.freeFrom} boxes</b>` : ''}
+🔹 Tracking on every order
 
-Choose an option below, or just <b>type a product name</b> (for example <code>tirzepatide</code> or <code>BPC</code>) to see the prices.
-
-<i>*If a verifiable third-party lab confirms a tested batch fails the agreed specification. Terms apply.</i>`,
+Choose an option below, or just <b>type a product name</b> (for example <code>tirzepatide</code> or <code>BPC</code>) to see the prices.`,
   how: () => `📦 <b>How to order</b>
 
 1️⃣ Open <b>💰 Price list & order</b> (or type a product name) and tap <b>➕</b> to add boxes.
@@ -154,16 +152,13 @@ ${CFG.shipping ? `⚡ <b>Fast shipping:</b> ${shipRule()}\n\n` : ''}Questions ab
 ✓ Every box labelled: product code, mg per vial, 10 vials/box, manufacturing date
 ✓ Product code, strength and box size shown before ordering
 
-🛡 <b>Quality promise</b>
-If an independent, verifiable third-party laboratory confirms that a tested batch fails the agreed specification, compensation of up to <b>10×</b> the tested product value may apply under the quality guarantee terms.
-
 ${FINE}`,
-  partner: () => `🤝 <b>HG Partner Program</b>
+  partner: () => `🤝 <b>Partner program</b>
 
-01 · <b>Free to start.</b> No membership fee, no large upfront inventory.
-02 · <b>Ready-to-use storefront.</b> No need to build a website yourself.
-03 · <b>Fulfillment support.</b> We ship, you focus on your market.
-04 · <b>Partner pricing.</b> Better terms as verified volume grows.
+Do you resell or order regularly?
+01 · <b>Volume prices</b> for repeat and larger orders.
+02 · <b>Direct shipping</b> to your own customers.
+03 · <b>Fast fulfillment</b>, sent the next day.
 
 Interested? Tap <b>💬 Talk to sales</b> and tell us a bit about what you do.`,
   sales: () => `💬 <b>Talk to sales</b>
@@ -307,7 +302,8 @@ async function screen(chatId, msgId, key, user) {
   if (key === 'checkout') {
     if (!cartCount(chatId)) return screen(chatId, msgId, 'cart', user);
     S.mode[chatId] = 'checkout'; save();
-    return show(chatId, msgId, `📮 <b>Almost done!</b>\n\nSend your shipping details in <b>one message</b>:\n\n<code>Name\nStreet + number\nPostcode + city\nCountry\nPhone</code>\n\nAdd a note if you like (payment method, deadline…).`, [[{ text: '⬅️ Back to order', callback_data: 'cart' }]]);
+    const { total } = cartLines(chatId), ship = shipFor(S.cart[chatId]);
+    return show(chatId, msgId, `📮 <b>Almost done!</b> Your order: <b>${cartCount(chatId)} boxes</b> · ${usd(total)}${CFG.shipping ? ` + ${ship ? usd(ship) + ' shipping' : '🎁 FREE shipping'} = <b>${usd(total + ship)}</b>` : ''}\n\n✍️ <b>Type your shipping details below</b> and send them as <b>one message</b>:\n\n<code>John Smith\nMain Street 12\n1012 AB Amsterdam\nNetherlands\n+31 6 12345678</code>\n\n👉 Right after that you get your order number and the <b>payment link</b>${CFG.bunq && CFG.eurRate ? ' (bunq)' : ''}.`, [[{ text: '⬅️ Back to order', callback_data: 'cart' }, { text: '🏠 Menu', callback_data: 'menu' }]]);
   }
 }
 
