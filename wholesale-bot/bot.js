@@ -467,7 +467,7 @@ async function placeOrder(msg, details) {
   delete S.cart[uid]; delete S.mode[uid]; save();
   const who = `${esc(S.orders[no].who)}${u.username ? ' @' + esc(u.username) : ''} (<code>${uid}</code>)`;
   for (const o of CFG.owners) {
-    const m = await send(o, `🛒 <b>NIEUWE BESTELLING #${no}</b>\nVan: ${who}\n\n${rows.join('\n')}\n\n<b>Totaal: ${usd(total)}</b> + verzending\n\n📮 <b>Verzendgegevens</b>\n${esc(details)}\n\n<i>Antwoord op dit bericht om de klant te schrijven (bijv. betaalgegevens + verzendkosten).</i>`,
+    const m = await send(o, `🛒 <b>NIEUWE BESTELLING #${no}</b>\nVan: ${who}\n\n${rows.join('\n')}\n\nProducten: ${usd(total)}\n${CFG.shipping ? (shipFor(S.orders[no].items) ? `Verzending: ${usd(shipFor(S.orders[no].items))}` : '🎁 Verzending: GRATIS') + `\n<b>Te betalen: ${usd(total + shipFor(S.orders[no].items))}</b>` : '<b>+ verzending</b>'}\n\n📮 <b>Verzendgegevens</b>\n${esc(details)}\n\n<i>De klant heeft het eindbedrag en de bunq-betaallink al gekregen. Antwoord op dit bericht om de klant te schrijven.</i>`,
       [[{ text: '✅ Betaald', callback_data: `o:${no}:paid` }, { text: '📦 Verzonden', callback_data: `o:${no}:sent` }], [{ text: '❌ Annuleren', callback_data: `o:${no}:cancel` }]]);
     S.relay[`${o}:${m.message_id}`] = uid;
   }
@@ -482,7 +482,7 @@ async function sendPay(no, first) {
   const lines = CFG.payment.map((l) => '• ' + esc(l)).join('\n');
   const how = (lines || CFG.bunq) ? `💳 <b>How to pay</b>\n${lines || '• bunq.me (button below)'}\n${esc(CFG.payNote).replace('order number', `order number (<b>#${no}</b>)`)}` : 'Sales will send you the payment details here.';
   const head = first ? `✅ <b>Order #${no} received!</b>\n\n${cartRows(o.items).join('\n')}\n\n` : `🧾 <b>Order #${no} – final amount</b>\n\n`;
-  return send(o.uid, `${head}Products: ${usd(o.total)} (${boxes(o.items)} boxes)\n${o.ship ? `Fast shipping (next day): ${usd(o.ship)}` : '🎁 Shipping: <b>FREE</b> (next day)'}\n<b>To pay: ${usd(all)}</b>\n\n${how}\n\n<i>Anything you send here goes to sales.</i>`,
+  return send(o.uid, `${head}Products: ${usd(o.total)} (${boxes(o.items)} box${boxes(o.items) === 1 ? '' : 'es'})\n${o.ship ? `Fast shipping (next day): ${usd(o.ship)}` : '🎁 Shipping: <b>FREE</b> (next day)'}\n<b>To pay: ${usd(all)}</b>\n\n${how}\n\n<i>Anything you send here goes to sales.</i>`,
     [...bunqBtn(no, all), [{ text: '🏠 Menu', callback_data: 'menu' }]]);
 }
 async function orderStatus(cb, no, st) {
