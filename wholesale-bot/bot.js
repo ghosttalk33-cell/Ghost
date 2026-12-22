@@ -50,6 +50,13 @@ if (!CFG.token) { console.error('TELEGRAM_TOKEN ontbreekt in wholesale-bot/.env 
 const DATA = path.join(HERE, 'data');
 fs.mkdirSync(DATA, { recursive: true });
 const STATE_FILE = path.join(DATA, 'state.json');
+// only one bot at a time: a second copy would fight over Telegram updates (409 Conflict) and both would go quiet
+const PID_FILE = path.join(DATA, 'wholesale-bot.pid');
+try {
+  const old = Number(fs.readFileSync(PID_FILE, 'utf8'));
+  if (old && old !== process.pid && /bot\.js/.test(fs.readFileSync(`/proc/${old}/cmdline`, 'utf8'))) { try { console.log(`ℹ️ Oude bot (pid ${old}) wordt gestopt`); process.kill(old, 'SIGTERM'); } catch {} }
+} catch {}
+try { fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(PID_FILE, String(process.pid)); } catch {}
 const CATALOG_FILE = path.join(HERE, 'catalog.json');
 
 let S = { users: {}, relay: {}, mode: {}, offset: 0, channel: '', cart: {}, orders: {}, nextOrder: 1001 };
@@ -63,7 +70,8 @@ const saveCatalog = () => { CAT.updated = new Date().toISOString().slice(0, 10);
 
 // ---------------------------------------------------------------- Telegram
 async function tg(method, body = {}) {
-  const r = await fetch(`${CFG.api}/bot${CFG.token}/${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  // a hard timeout so a dropped phone connection can never freeze the bot (getUpdates waits up to 50 s itself)
+  const r = await fetch(`${CFG.api}/bot${CFG.token}/${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(method === 'getUpdates' ? 70e3 : 30e3) });
   const j = await r.json();
   if (!j.ok) throw new Error(`Telegram ${method}: ${j.description}`);
   return j.result;
@@ -76,7 +84,7 @@ async function sendBoxPhoto(chat_id, kb, extra = {}) {
   const fd = new FormData();
   for (const [k, v] of Object.entries(base)) fd.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
   fd.append('photo', new Blob([fs.readFileSync(new URL('./assets/boxes.jpg', import.meta.url))], { type: 'image/jpeg' }), 'boxes.jpg');
-  const j = await (await fetch(`${CFG.api}/bot${CFG.token}/sendPhoto`, { method: 'POST', body: fd })).json();
+  const j = await (await fetch(`${CFG.api}/bot${CFG.token}/sendPhoto`, { method: 'POST', body: fd, signal: AbortSignal.timeout(60e3) })).json();
   if (!j.ok) throw new Error(`Telegram sendPhoto: ${j.description}`);
   S.boxPhoto = j.result.photo?.at(-1)?.file_id; save();
   return j.result;
