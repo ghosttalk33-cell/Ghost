@@ -1408,6 +1408,52 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     if (p && p.percent > 0 && (!p.untilDate || p.untilDate >= today)) return { pct: +p.percent, until: p.untilDate || '', from: 'site' };
     return { pct: 0 };
   }
+  // Live nacontrole: vlak voor een melding de productpagina van de concurrent opnieuw lezen.
+  // Prijzen uit de prijsvolger kunnen dagen oud zijn; een prijs die op de site niet meer klopt telt niet mee.
+  const LIVE_TTL = 6 * 3600e3, MAX_AGE = 48 * 3600e3;
+  const liveKey = o => `${o.url}|${o.price}`;
+  const liveOf = o => { const x = (D.live || {})[liveKey(o)]; return x && Date.now() - x.at < LIVE_TTL ? x : null; };
+  const ago = t => { const m = Math.max(1, Math.round((Date.now() - t) / 60e3)); return m < 60 ? `${m} min geleden` : m < 48 * 60 ? `${Math.round(m / 60)} uur geleden` : `${Math.round(m / 1440)} dagen geleden`; };
+  const num = v => { v = String(v).trim(); if (/,\d{1,2}$/.test(v)) v = v.replace(/\./g, '').replace(',', '.'); else v = v.replace(/,/g, ''); const n = parseFloat(v); return Number.isFinite(n) && n > 0 ? n : null; };
+  function pagePrices(html) {
+    const out = [];
+    const vm = html.match(/data-product_variations=["']([^"']+)["']/);
+    if (vm) { try { for (const v of JSON.parse(vm[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&'))) { const n = num(v.display_price); if (n) out.push(n); } } catch {} }
+    for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi))
+      for (const p of m[1].matchAll(/"(?:price|lowPrice|highPrice)"\s*:\s*"?([\d.,]+)/g)) { const n = num(p[1]); if (n) out.push(n); }
+    for (const m of html.matchAll(/(?:product|og):price:amount["'][^>]*content=["']([\d.,]+)/gi)) { const n = num(m[1]); if (n) out.push(n); }
+    if (out.length) return out;
+    // Geen gestructureerde prijs: zichtbare eurobedragen op de pagina
+    const text = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&euro;|&#8364;/g, '€').replace(/&nbsp;|&#160;/g, ' ');
+    for (const m of text.matchAll(/€\s*([\d.]+(?:,\d{2})?)|([\d.]+,\d{2})\s*€/g)) { const n = num(m[1] || m[2]); if (n) out.push(n); }
+    return out;
+  }
+  async function checkLive(o) {
+    const at = Date.now();
+    try {
+      const r = await fetch(o.url, { headers: UA, signal: AbortSignal.timeout(15000) });
+      if (!r.ok) return { at, status: 'unknown' };
+      const prices = pagePrices(await r.text());
+      if (!prices.length) return { at, status: 'unknown' };
+      const ok = prices.some(p => Math.abs(p - o.price) <= Math.max(0.05, o.price * 0.02));
+      const near = prices.slice().sort((a, b) => Math.abs(a - o.price) - Math.abs(b - o.price))[0];
+      return { at, status: ok ? 'ok' : 'changed', now: near };
+    } catch { return { at, status: 'unknown' }; }
+  }
+  // Controleert de goedkoopste concurrent per regel; valt er een af, dan komt de volgende aan de beurt.
+  async function refreshLive() {
+    D.live = D.live || {};
+    for (const k of Object.keys(D.live)) if (Date.now() - D.live[k].at > 7 * 864e5) delete D.live[k];
+    for (let round = 0; round < 4; round++) {
+      const todo = competition().rows.map(r => r.best).filter(o => !liveOf(o)).slice(0, 15);
+      if (!todo.length) break;
+      for (let i = 0; i < todo.length; i += 4) {
+        const res = await Promise.all(todo.slice(i, i + 4).map(checkLive));
+        res.forEach((x, j) => { D.live[liveKey(todo[i + j])] = x; });
+      }
+      save();
+    }
+  }
   function competition() {
     const s = st();
     const { shop, list } = shopOffers();
@@ -1428,10 +1474,19 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     const ignore = new Set((s.compete?.ignore || []).map(h => host(h)));
     const ignored = id => ignore.has(host((shops.find(x => x.id === id) || {}).url || ''));
     const byPep = new Map();
-    const odd = [];
+    const odd = [], gone = new Map();
+    let old = 0;
+    const scanOf = id => +((shops.find(x => x.id === id) || {}).lastScan) || 0;
     for (const me of ours.values()) {
       const mg = vialMg(me);
-      const same = offers.filter(o => o.shopId !== shop.id && !ignored(o.shopId) && o.peptide === me.peptide && vial(o) && Math.abs(vialMg(o) - mg) <= mg * 0.15);
+      const same0 = offers.filter(o => o.shopId !== shop.id && !ignored(o.shopId) && o.peptide === me.peptide && vial(o) && Math.abs(vialMg(o) - mg) <= mg * 0.15);
+      // Te oude prijzen (prijsvolger > 48 uur niet bij die shop geweest) en prijzen die live niet meer kloppen tellen niet mee
+      const same = same0.filter(o => {
+        if (Date.now() - scanOf(o.shopId) > MAX_AGE) { if (o.perMg < me.perMg) old++; return false; }
+        const lv = liveOf(o);
+        if (lv && lv.status === 'changed') { if (o.perMg < me.perMg && !gone.has(o.url)) gone.set(o.url, { o, me, lv, shopName: nameOf(o.shopId) }); return false; }
+        return true;
+      });
       // Verdacht lage prijs (minder dan de helft van het midden van alle shops): waarschijnlijk verkeerd uitgelezen
       // (bijv. de prijs van een kleinere vial). Niet meetellen, wel apart noemen zodat je het zelf kunt nakijken.
       const all = [...same.map(o => o.perMg), me.perMg / (1 - (myDiscount().pct || 0) / 100)].sort((a, b) => a - b);
@@ -1439,25 +1494,29 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
       const fair = all.length >= 3 ? same.filter(o => { const bad = o.perMg < median * 0.5; if (bad) odd.push({ o, me, shopName: nameOf(o.shopId) }); return !bad; }) : same;
       const cheaper = fair.filter(o => o.perMg < me.perMg * (1 - min)).sort((a, b) => a.perMg - b.perMg);
       if (!cheaper.length) continue;
-      const row = { pep: me.peptide, me, best: cheaper[0], shopName: nameOf(cheaper[0].shopId), n: new Set(cheaper.map(o => o.shopId)).size, gap: 1 - cheaper[0].perMg / me.perMg };
+      const row = { pep: me.peptide, me, best: cheaper[0], shopName: nameOf(cheaper[0].shopId), n: new Set(cheaper.map(o => o.shopId)).size, gap: 1 - cheaper[0].perMg / me.perMg, scanned: scanOf(cheaper[0].shopId) };
       // Per peptide alleen de grootte met het grootste verschil
       if (!byPep.has(row.pep) || row.gap > byPep.get(row.pep).gap) byPep.set(row.pep, row);
     }
     const rows = [...byPep.values()].sort((a, b) => b.gap - a.gap);
-    return { shop, rows, disc, odd };
+    return { shop, rows, disc, odd, gone: [...gone.values()], old };
   }
   function competeText(all) {
-    const { shop, rows, disc, odd } = competition();
+    const { shop, rows, disc, odd, gone, old } = competition();
     if (!shop) return 'De prijzen van je shop zijn nog niet bekend.';
     const until = disc.until ? ' t/m ' + new Date(disc.until + 'T12:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' }) : '';
     const dl = disc.pct ? `\n🏷️ <i>Met jouw korting van ${disc.pct}%${until} (${disc.from === 'site' ? 'actie op de website' : 'ingesteld met /mijnkorting'}): jouw prijzen ná korting.</i>` : `\n<i>Zonder korting. Heb je nu korting op alles? Stuur /mijnkorting 15</i>`;
-    if (!rows.length) return `✅ <b>Concurrentie</b>\n\nGeen enkele andere shop in de prijsvolger is goedkoper voor dezelfde vial dan ${esc(host(shop.url))}. 💪${dl}`;
+    const goneTxt = gone.length ? `\n\n🔁 <b>Niet meer actueel</b> <i>(live gecheckt: de prijs op de site is veranderd, telt niet mee)</i>:\n` + gone.slice(0, 6).map(x => `• ${esc(labelOf(x.me))} ${esc(vialMg(x.me) + ' mg')}: <a href="${esc(x.o.url)}">${esc(x.shopName)}</a> <s>${esc(price(x.o))}</s> → nu ${esc(money(x.lv.now, cur()))}`).join('\n') : '';
+    const oldTxt = old ? `\n\n🕒 <i>${old} prijs${old > 1 ? 'zen' : ''} van shops die al meer dan 48 uur niet zijn gecheckt, telt niet mee.</i>` : '';
+    const when = r => { const lv = liveOf(r.best); return lv && lv.status === 'ok' ? ` <i>✅ live gecheckt ${esc(ago(lv.at))}</i>` : r.scanned ? ` <i>🕒 prijs van ${esc(ago(r.scanned))}${lv ? ', live niet te controleren' : ''}</i>` : ''; };
+    if (!rows.length) return `✅ <b>Concurrentie</b>\n\nGeen enkele andere shop in de prijsvolger is goedkoper voor dezelfde vial dan ${esc(host(shop.url))}. 💪${dl}${goneTxt}${oldTxt}`;
     const show = all ? rows : rows.slice(0, 12);
     const size = o => (o.dose && !/[x×]/.test(o.dose) ? o.dose : vialMg(o) + ' mg');
     return `🕵️ <b>Concurrentie: hier zijn anderen goedkoper</b>\n<i>Dezelfde losse vial (zelfde grootte) bij een andere shop. Pakken, capsules, pennen en bundels tellen niet mee.</i>${dl}\n\n` +
-      show.map(r => `• <b>${esc(labelOf(r.me))} ${esc(size(r.me))}</b>: jij ${r.me.before ? `<s>${esc(money(r.me.before, cur()))}</s> ` : ''}${esc(price(r.me))} · <a href="${esc(r.best.url)}">${esc(r.shopName)}</a> ${esc(price(r.best))}${vialMg(r.best) !== vialMg(r.me) ? ` (${esc(size(r.best))})` : ''} <b>−${Math.round(r.gap * 100)}%</b>${r.n > 1 ? ` · nog ${r.n - 1} shop${r.n > 2 ? 's' : ''} goedkoper` : ''}`).join('\n') +
+      show.map(r => `• <b>${esc(labelOf(r.me))} ${esc(size(r.me))}</b>: jij ${r.me.before ? `<s>${esc(money(r.me.before, cur()))}</s> ` : ''}${esc(price(r.me))} · <a href="${esc(r.best.url)}">${esc(r.shopName)}</a> ${esc(price(r.best))}${vialMg(r.best) !== vialMg(r.me) ? ` (${esc(size(r.best))})` : ''} <b>−${Math.round(r.gap * 100)}%</b>${r.n > 1 ? ` · nog ${r.n - 1} shop${r.n > 2 ? 's' : ''} goedkoper` : ''}${when(r)}`).join('\n') +
       (rows.length > show.length ? `\n\n…en nog ${rows.length - show.length}. Alles: /concurrentie` : '') +
       (odd.length ? `\n\n⚠️ <b>Niet meegeteld, verdacht laag</b> <i>(minder dan de helft van wat de andere shops vragen, waarschijnlijk verkeerd uitgelezen):</i>\n` + odd.slice(0, 6).map(x => `• ${esc(labelOf(x.me))} ${esc(vialMg(x.me) + ' mg')}: <a href="${esc(x.o.url)}">${esc(x.shopName)}</a> ${esc(price(x.o))}`).join('\n') : '') +
+      goneTxt + oldTxt +
       ((st().compete?.ignore || []).length ? `\n\n🙈 Genegeerd: ${esc(st().compete.ignore.join(', '))}` : '') +
       '\n\n<i>Klopt een shop niet? Stuur /negeer shopnaam.nl. Alleen voor jou zichtbaar.</i>';
   }
@@ -2086,6 +2145,7 @@ ${faqs || '-'}`;
     await announce('promo', html, plain, { title: 'Nieuwe lage prijzen', subtitle: `${labelOf(top)}${top.dose ? ' ' + top.dose : ''} nu`, from: 'Vanaf vandaag', price: price(top), footer: host(shop.url) }, top);
     D.launchAt = Date.now(); save();
     const s = st();
+    if (s.adminId) await refreshLive();
     if (s.adminId) await tg('sendMessage', { chat_id: s.adminId, parse_mode: 'HTML', text: `📣 Je nieuwe prijzen zijn opgemerkt (${items.length} producten goedkoper). Ik heb "Nieuwe lage prijzen" in de groep gezet en berichten voor X en WhatsApp klaargezet (📤 Delen).\n\n${competeText(false)}`, disable_web_page_preview: true }).catch(() => {});
   }
 
@@ -2339,7 +2399,7 @@ ${faqs || '-'}`;
         // Alleen voor de beheerder, privé. Anders uitleggen waarom er niets gebeurt (in plaats van stil blijven).
         if (!priv) break;
         if (!s.adminId || from.id !== s.adminId) { reply = '🔒 Dit commando is alleen voor de beheerder. Koppel jezelf eerst: stuur <code>/koppel CODE</code> (de code staat in Ghost Poster bij 🔗 Koppelen → 🤖 Bot).'; break; }
-        if (cmd === 'concurrentie') { reply = competeText(true); break; }
+        if (cmd === 'concurrentie') { await refreshLive(); reply = competeText(true); break; }
         if (cmd === 'negeer') {
           // /negeer shop.nl (uitsluiten) · /negeer -shop.nl (weer meetellen) · /negeer (lijst)
           const list = new Set(s.compete?.ignore || []);
@@ -2447,6 +2507,7 @@ ${faqs || '-'}`;
       const co = s.compete || {};
       if (co.enabled && s.adminId && D.lastCompete !== t.day && past(t, co.time || '10:00')) {
         D.lastCompete = t.day; save();
+        await refreshLive();
         const { rows } = competition();
         const sig = rows.map(r => r.pep + ':' + Math.round(r.best.perMg * 100)).join('|');
         if (rows.length && sig !== D.competeSig) await tg('sendMessage', { chat_id: s.adminId, text: competeText(false), parse_mode: 'HTML', disable_web_page_preview: true }).catch(() => {});
@@ -2545,7 +2606,7 @@ ${faqs || '-'}`;
   }
 
   return {
-    _t: { handle: u => handle(u), extrasTick, data: () => D, status }, // alleen voor tests
+    _t: { handle: u => handle(u), extrasTick, data: () => D, status, refreshLive, competeText }, // alleen voor tests
     // Per nieuwsbericht één zin uitleg (AI). Geeft een lijst met zinnen in dezelfde volgorde, of [] als het niet lukt.
     explainNews: async items => {
       const a = st().ai || {};
