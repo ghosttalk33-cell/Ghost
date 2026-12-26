@@ -13,6 +13,7 @@ const path = require('path');
 const INFO = require('./peptide-info');
 const QUIZ = require('./peptide-quiz');
 const card = require('./card');
+const quiet = require('./quiet');
 const video = require('./video');
 const createAI = require('./ai');
 
@@ -526,7 +527,7 @@ module.exports = function createBot({ dir, getSettings, saveSettings, tg, pwData
     '/warn – waarschuwing geven (na ' + ((st().antispam || {}).maxWarn || 3) + ' keer gedempt)\n/unwarn – waarschuwingen wissen\n' +
     '/mute – dempen (24 uur), of bijv. <code>/mute 30m</code>, <code>/mute 2u</code>, <code>/mute 3d</code>\n/unmute – weer laten praten\n' +
     '/kick – uit de groep halen (kan opnieuw lid worden)\n/ban – verbannen (kan niet terugkomen)\n/unban – verbanning opheffen\n/del – het bericht verwijderen' +
-    '\n\n<b>Privé met de bot:</b>\n⚡ /flash bpc 20% 3u – flash deal in de groep\n🎁 /winnaars – uitgedeelde prijzen · /gebruikt CODE\n🗓️ /week – top-3-check en planning\n🕵️ /concurrentie · /mijnkorting 15 · /negeer shop.nl\n🗓️ /planning – AI-weekplanning (/planning nieuw)\n🤖 /autopost aan|uit – berichten automatisch plaatsen op X, Facebook en Instagram\n📣 /reclame – hoeveel reclame per dag in de groep (bijv. /reclame 1)\n🚫 /verkopers – verkopers automatisch verbannen (aan/uit, lijst)';
+    '\n\n<b>Privé met de bot:</b>\n⚡ /flash bpc 20% 3u – flash deal in de groep\n🎁 /winnaars – uitgedeelde prijzen · /gebruikt CODE\n🗓️ /week – top-3-check en planning\n🕵️ /concurrentie · /mijnkorting 15 · /negeer shop.nl\n🗓️ /planning – AI-weekplanning (/planning nieuw)\n🤖 /autopost aan|uit – berichten automatisch plaatsen op X, Facebook en Instagram\n📣 /reclame – hoeveel reclame per dag in de groep (bijv. /reclame 1)\n🚫 /verkopers – verkopers automatisch verbannen (aan/uit, lijst)\n🤫 /automatisch aan|uit – zelf posten in groepen (deals, acties, quiz, nieuws)';
   async function permsOf(chatId) {
     try { const c = await tg('getChat', { chat_id: chatId }); if (c.permissions) return c.permissions; } catch {}
     return { can_send_messages: true, can_send_audios: true, can_send_documents: true, can_send_photos: true, can_send_videos: true, can_send_video_notes: true, can_send_voice_notes: true, can_send_polls: true, can_send_other_messages: true, can_add_web_page_previews: true };
@@ -2328,6 +2329,17 @@ ${faqs || '-'}`;
         reply = 'De AI-chat staat nog niet aan.'; break;
       case 'welkom': case 'welkomstcadeau':
         reply = priv ? cmdWelcomeGift(from) : (welcomeMarkup() ? '🎁 Tik op de knop in het welkomstbericht, of stuur me privé /welkom.' : ''); break;
+      case 'automatisch': case 'auto': {
+        if (!priv) break;
+        if (!s.adminId || from.id !== s.adminId) { reply = '🔒 Dit commando is alleen voor de beheerder.'; break; }
+        const a = arg.trim().toLowerCase();
+        if (/^(aan|on)$/.test(a)) { s.autoGroup = true; saveSettings(); }
+        else if (/^(uit|off)$/.test(a)) { s.autoGroup = false; saveSettings(); }
+        reply = s.autoGroup === true
+          ? '📣 <b>Automatische groepsberichten staan AAN.</b>\nDeals, acties, quiz, nieuws en geplande posts gaan vanzelf naar de groep.\n\n/automatisch uit – uitzetten'
+          : '🤫 <b>Automatische groepsberichten staan UIT.</b>\nDe bot post niets meer uit zichzelf in groepen of kanalen. Hij antwoordt nog wel als een lid hem iets vraagt, en wat jij zelf plaatst gaat gewoon door. Concepten en meldingen krijg je privé.\n\n/automatisch aan – weer aanzetten';
+        break;
+      }
       case 'verkopers': case 'verkoper': {
         if (!priv) break;
         if (!s.adminId || from.id !== s.adminId) { reply = '🔒 Dit commando is alleen voor de beheerder.'; break; }
@@ -2532,7 +2544,7 @@ ${faqs || '-'}`;
       }
     } catch (e) { status.error = e.message; }
   }
-  setInterval(tasks, 30e3);
+  setInterval(() => quiet.auto(tasks), 30e3);
 
   // ---------- Luisteren (long polling) ----------
   const status = { running: false, error: '', lastUpdate: 0, answered: 0, chats: [], username: '' };

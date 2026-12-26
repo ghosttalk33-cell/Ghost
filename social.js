@@ -10,6 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const quiet = require('./quiet');
 
 module.exports = function createSocial({ dir }) {
   const DATA = path.join(dir, 'data', 'social');
@@ -200,6 +201,14 @@ module.exports = function createSocial({ dir }) {
 
   // ---------- Telegram ----------
   async function tg(method, payload, ms = 60000) {
+    // Stille modus: geplande/automatische berichten niet naar groepen of kanalen (privéberichten aan jou wel)
+    if (quiet.isAuto() && (settings.bot || {}).autoGroup !== true && /^(send|forward|copy|pin)/.test(method)) {
+      const chat = String((payload instanceof FormData ? payload.get('chat_id') : (payload || {}).chat_id) || '');
+      if (chat.startsWith('-') || chat.startsWith('@') || (settings.telegram.chats || []).map(String).includes(chat)) {
+        console.log(`🤫 Stille modus: automatisch ${method} naar ${chat} overgeslagen`);
+        return { message_id: 0, chat: { id: chat }, skipped: true };
+      }
+    }
     const url = `https://api.telegram.org/bot${settings.telegram.botToken}/${method}`;
     const signal = AbortSignal.timeout(ms);
     const r = payload instanceof FormData ? await fetch(url, { method: 'POST', body: payload, signal })
@@ -551,8 +560,8 @@ module.exports = function createSocial({ dir }) {
     } catch (e) { console.error('Ghost Poster:', e.message); }
     busy = false;
   }
-  setInterval(tick, 30e3);
-  setTimeout(tick, 5000);
+  setInterval(() => quiet.auto(tick), 30e3);
+  setTimeout(() => quiet.auto(tick), 5000);
 
   // ---------- API ----------
   const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
