@@ -15,8 +15,8 @@ function pcb_ms() {
 
 function pcb_standaard() {
 	return array(
-		'naam'         => 'Peptide Community Brabant',
-		'welkom'       => 'De besloten community voor iedereen in Brabant die zich in peptiden verdiept. Onderzoek, labrapporten en ervaringen met bronnen.',
+		'naam'         => 'PeptidePraat',
+		'welkom'       => 'De community van peptidepraat.nl. Praat mee over onderzoek, labrapporten en bronnen.',
 		'registratie'  => 'keuren', // open | keuren | link
 		'uitnodiging'  => '',
 		'dm'           => 1,
@@ -144,6 +144,7 @@ function pcb_installeer() {
 			array( 'groep', 'Algemeen', 'Stel je voor en praat mee', '💬', 0 ),
 			array( 'groep', 'COA & labrapporten', 'Certificaten delen en samen lezen', '🔬', 0 ),
 			array( 'groep', 'Onderzoek & nieuws', 'Studies, papers en artikelen', '📚', 0 ),
+			array( 'groep', 'Brabant', 'Voor leden uit Brabant, bijvoorbeeld voor meet-ups', '📍', 0 ),
 		);
 		foreach ( $start as $i => $r ) {
 			$wpdb->insert( pcb_t( 'chats' ), array(
@@ -159,6 +160,10 @@ function pcb_installeer() {
 
 	if ( ! pcb_inst( 'uitnodiging' ) ) {
 		pcb_inst_bewaar( array( 'uitnodiging' => wp_generate_password( 12, false ) ) );
+	}
+	if ( 'Peptide Community Brabant' === pcb_inst( 'naam' ) ) { // Naam uit versie 1.0.0.
+		$std = pcb_standaard();
+		pcb_inst_bewaar( array( 'naam' => $std['naam'], 'welkom' => $std['welkom'] ) );
 	}
 	pcb_push_sleutels();
 	if ( ! wp_next_scheduled( 'pcb_opruimen' ) ) {

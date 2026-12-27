@@ -91,7 +91,7 @@ Koppelen gaat op het tabblad **🔗 Koppelen**, met uitleg per stap:
 
 De sleutels staan alleen op je server in `data/social/` en worden nooit naar de browser gestuurd.
 
-## 💬 Peptide Community Brabant
+## 💬 PeptidePraat App
 
 Eigen chat-app voor peptidepraat.nl (WordPress-plugin): zie **[community-app/README.md](community-app/README.md)**.
 

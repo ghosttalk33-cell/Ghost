@@ -53,14 +53,14 @@ function pcb_manifest() {
 	echo wp_json_encode( array(
 		'id'               => wp_parse_url( pcb_app_url(), PHP_URL_PATH ),
 		'name'             => $naam,
-		'short_name'       => 'Peptide Community Brabant' === $naam ? 'PC Brabant' : mb_substr( $naam, 0, 12 ),
+		'short_name'       => mb_substr( $naam, 0, 12 ),
 		'description'      => pcb_inst( 'welkom' ),
 		'lang'             => 'nl',
 		'start_url'        => pcb_app_url(),
 		'scope'            => pcb_app_url(),
 		'display'          => 'standalone',
-		'background_color' => '#a3152d',
-		'theme_color'      => '#a3152d',
+		'background_color' => '#0d2238',
+		'theme_color'      => '#0d2238',
 		'icons'            => array(
 			array( 'src' => PCB_URL . 'assets/icoon-192.png', 'sizes' => '192x192', 'type' => 'image/png' ),
 			array( 'src' => PCB_URL . 'assets/icoon-512.png', 'sizes' => '512x512', 'type' => 'image/png' ),
@@ -96,9 +96,9 @@ function pcb_pagina() {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title><?php echo esc_html( pcb_inst( 'naam' ) ); ?></title>
 <meta name="description" content="<?php echo esc_attr( pcb_inst( 'welkom' ) ); ?>">
-<meta name="theme-color" content="#a3152d">
+<meta name="theme-color" content="#0d2238">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="PC Brabant">
+<meta name="apple-mobile-web-app-title" content="<?php echo esc_attr( mb_substr( pcb_inst( 'naam' ), 0, 12 ) ); ?>">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="<?php echo esc_url( pcb_app_url() . '?pp=manifest' ); ?>">
 <link rel="icon" href="<?php echo esc_url( $u . 'icoon-192.png' ); ?>">

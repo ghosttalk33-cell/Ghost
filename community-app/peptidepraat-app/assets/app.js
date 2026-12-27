@@ -1,4 +1,4 @@
-/* Peptide Community Brabant: de app. Zonder bibliotheken. */
+/* PeptidePraat: de app. Zonder bibliotheken. */
 (() => {
 'use strict';
 
@@ -92,7 +92,7 @@ const doe = async p => { try { return await p; } catch (e) { toast(e.message); r
 
 const ga = pad => { if (location.hash === '#' + pad) teken(); else location.hash = pad; };
 
-const KLEUREN = ['#a3152d', '#1d4f91', '#1f6b4f', '#8a4b08', '#6a3d9a', '#0b6477', '#8c2f6b', '#4d5a1f'];
+const KLEUREN = ['#a8473c', '#1d4f91', '#1f6b4f', '#8a4b08', '#6a3d9a', '#0b6477', '#8c2f6b', '#4d5a1f'];
 const NAAMKLEUR_DONKER = ['#ff9aa6', '#9cc3ff', '#8fd9b8', '#f0b878', '#cfb2f2', '#86d3e4', '#f0a5d3', '#cbd98f'];
 const donker = matchMedia('(prefers-color-scheme: dark)');
 const naamkleur = id => (donker.matches ? NAAMKLEUR_DONKER : KLEUREN)[id % 8];
