@@ -12,6 +12,18 @@ function pcb_beheer_aantal() {
 	return count( pcb_wachtenden() ) + (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . pcb_t( 'rapporten' ) . ' WHERE klaar = 0' );
 }
 
+function pcb_welkomsttekst( $c ) {
+	$app     = pcb_inst( 'naam' );
+	$teksten = array(
+		'Mededelingen'       => "*Welkom bij $app!* 👋\n\nFijn dat je er bent. Hier praten we over onderzoek, labrapporten en bronnen.\n\n1. Lees de huisregels bij Ik.\n2. Zet je meldingen aan, dan mis je niets.\n3. Stel je even voor in Algemeen.\n\nIn dit kanaal lees je het nieuws van de beheerder.",
+		'Algemeen'           => "*Welkom in Algemeen!* 💬\n\nStel je even voor:\n• Hoe mogen we je noemen?\n• Waar kom je vandaan?\n• Over welk onderwerp lees je je in?\n\nEen bijnaam is prima. Deel geen gezondheidsgegevens.",
+		'COA & labrapporten' => "*Welkom bij COA & labrapporten!* 🔬\n\nHeb je een certificaat en weet je niet wat er staat? Deel het hier als foto of PDF, dan lezen we het samen.\n\nHaal eerst je naam en bestelgegevens eraf. En onthoud: een COA zegt iets over één lot, niet over alles van een merk.",
+		'Onderzoek & nieuws' => "*Welkom bij Onderzoek & nieuws!* 📚\n\nHier delen we studies, papers en artikelen. Zet er kort bij:\n• Waar gaat het over?\n• Is het onderzocht in cellen, dieren of mensen?\n• De link naar de bron.",
+		'Brabant'            => "*Welkom in de groep Brabant!* 📍\n\nDeze groep is voor leden uit Brabant. Laat weten uit welke stad of welk dorp je komt, en of je een meet-up leuk zou vinden.",
+	);
+	return isset( $teksten[ $c->naam ] ) ? $teksten[ $c->naam ] : '*Welkom in ' . $c->naam . "!* 👋\n\n" . ( $c->omschrijving ? $c->omschrijving . ".\n\n" : '' ) . 'Praat gerust mee.';
+}
+
 pcb_route( 'GET', '/beheer', 'staf', function () {
 	global $wpdb;
 	$b       = pcb_t( 'berichten' );
@@ -49,6 +61,11 @@ pcb_route( 'GET', '/beheer', 'staf', function () {
 		),
 		'uitnodiging' => pcb_app_url() . '#/uitnodiging/' . pcb_inst( 'uitnodiging' ),
 	);
+	// Voorstel voor een eerste bericht in groepen waar nog niets staat.
+	$uit['welkom'] = array();
+	foreach ( $wpdb->get_results( 'SELECT * FROM ' . pcb_t( 'chats' ) . " WHERE soort <> 'prive' AND laatste_id = 0 ORDER BY volgorde, id" ) as $c ) {
+		$uit['welkom'][] = array( 'id' => (int) $c->id, 'naam' => $c->icoon . ' ' . $c->naam, 'tekst' => pcb_welkomsttekst( $c ) );
+	}
 	if ( pcb_is_baas() ) {
 		$uit['inst'] = pcb_inst();
 		unset( $uit['inst']['uitnodiging'] );

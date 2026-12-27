@@ -59,12 +59,12 @@ function pcb_manifest() {
 		'start_url'        => pcb_app_url(),
 		'scope'            => pcb_app_url(),
 		'display'          => 'standalone',
-		'background_color' => '#0d2238',
-		'theme_color'      => '#0d2238',
+		'background_color' => '#070d18',
+		'theme_color'      => '#070d18',
 		'icons'            => array(
-			array( 'src' => PCB_URL . 'assets/icoon-192.png', 'sizes' => '192x192', 'type' => 'image/png' ),
-			array( 'src' => PCB_URL . 'assets/icoon-512.png', 'sizes' => '512x512', 'type' => 'image/png' ),
-			array( 'src' => PCB_URL . 'assets/icoon-vol.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable' ),
+			array( 'src' => PCB_URL . 'assets/icoon-192.png?i=2', 'sizes' => '192x192', 'type' => 'image/png' ),
+			array( 'src' => PCB_URL . 'assets/icoon-512.png?i=2', 'sizes' => '512x512', 'type' => 'image/png' ),
+			array( 'src' => PCB_URL . 'assets/icoon-vol.png?i=2', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable' ),
 		),
 	) );
 	exit;
@@ -96,13 +96,14 @@ function pcb_pagina() {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title><?php echo esc_html( pcb_inst( 'naam' ) ); ?></title>
 <meta name="description" content="<?php echo esc_attr( pcb_inst( 'welkom' ) ); ?>">
-<meta name="theme-color" content="#0d2238">
+<meta name="theme-color" content="#f6f8fc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#070d18" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="<?php echo esc_attr( mb_substr( pcb_inst( 'naam' ), 0, 12 ) ); ?>">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="<?php echo esc_url( pcb_app_url() . '?pp=manifest' ); ?>">
-<link rel="icon" href="<?php echo esc_url( $u . 'icoon-192.png' ); ?>">
-<link rel="apple-touch-icon" href="<?php echo esc_url( $u . 'icoon-vol.png' ); ?>">
+<link rel="icon" href="<?php echo esc_url( $u . 'icoon-192.png?i=2' ); ?>">
+<link rel="apple-touch-icon" href="<?php echo esc_url( $u . 'icoon-vol.png?i=2' ); ?>">
 <link rel="stylesheet" href="<?php echo esc_url( $u . 'app.css' . $v ); ?>">
 </head>
 <body>

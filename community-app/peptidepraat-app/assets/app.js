@@ -102,7 +102,7 @@ function avatar(lid, klasse) {
   const w = lid.naam.split(' ').filter(Boolean);
   return h('span', { class: 'ava ' + (klasse || ''), style: 'background:' + KLEUREN[lid.id % 8], 'aria-hidden': 'true' }, ([...w[0]][0] + (w[1] ? [...w[1]][0] : '')).toUpperCase());
 }
-const chatbeeld = (c, k) => c.ander ? avatar(c.ander, k) : h('span', { class: 'ava groep ' + (k || ''), 'aria-hidden': 'true' }, c.icoon || '💬');
+const chatbeeld = (c, k) => c.ander ? avatar(c.ander, k) : h('span', { class: 'ava groep t' + c.id % 6 + ' ' + (k || ''), 'aria-hidden': 'true' }, c.icoon || '💬');
 const rolbadge = r => r && h('span', { class: 'rol ' + r }, r === 'baas' ? 'Beheerder' : 'Moderator');
 
 const dag = t => new Date(t).toDateString();
@@ -292,7 +292,7 @@ function nav() {
 }
 
 function zetlinks(titel, inhoud, extra) {
-  links.replaceChildren(h('header', { class: 'kop' }, h('h1', { class: 'vul kap' }, titel), extra), h('div', { class: 'paneel' }, inhoud), nav());
+  links.replaceChildren(h('header', { class: 'kop' }, titel === S.sessie.naam && h('img', { class: 'logo', src: C.map + 'icoon-192.png', alt: '' }), h('h1', { class: 'vul kap' }, titel), extra), h('div', { class: 'paneel' }, inhoud), nav());
 }
 
 async function haalchats() {
@@ -510,6 +510,9 @@ async function tekenbeheer() {
           h('button', { type: 'button', class: 'knop s licht', onclick: () => toonlid(r.van.id) }, 'Lid bekijken'),
           h('button', { type: 'button', class: 'knop s licht', onclick: async () => { if (await doe(post('/rapport/' + r.id + '/klaar'))) { await doe(haalchats()); teken(); } } }, 'Laten staan'))))) : null,
 
+    b.welkom.length ? h('div', { class: 'kaart' }, h('h3', {}, 'Welkomstberichten'), h('p', { class: 'klein' }, b.welkom.length === 1 ? 'In één groep staat nog niets. Er ligt een welkomstbericht klaar.' : 'In ' + b.welkom.length + ' groepen staat nog niets. Er liggen welkomstberichten klaar.'),
+      h('button', { type: 'button', class: 'knop', onclick: () => welkomstberichten(b.welkom) }, 'Bekijken en plaatsen')) : null,
+
     b.gepland.length ? h('section', { class: 'stapel' }, h('h3', {}, 'Ingepland'), b.gepland.map(g =>
       h('div', { class: 'kaart' }, h('p', { class: 'klein' }, moment(g.tijd) + ' in ' + g.chat), h('p', {}, g.tekst),
         h('button', { type: 'button', class: 'knop s licht', style: 'justify-self:start', onclick: async () => { if (await vraag('Gepland bericht verwijderen?', '', 'Verwijderen', true) && await doe(post('/bericht/' + g.id + '/weg'))) teken(); } }, 'Verwijderen')))) : null,
@@ -534,6 +537,22 @@ async function tekenbeheer() {
       veld('Huisregels', h('textarea', { name: 'regels', rows: 9, value: i.regels }), 'Eén regel per regel.'),
     ], 'Opslaan', async d => { await post('/instellingen', d); await sessie(); toast('Opgeslagen.'); teken(); }))));
 }
+/** Klaargezette berichten nalopen, aanpassen en in één keer plaatsen en vastzetten. */
+function welkomstberichten(lijst) {
+  const d = blad(h('h2', { tabindex: -1, autofocus: true, style: 'outline:0' }, 'Welkomstberichten'), h('p', { class: 'klein' }, 'Pas aan wat je wilt. Een leeg vak wordt overgeslagen. De berichten komen onder jouw naam te staan en worden vastgezet. Leden krijgen er geen melding van.'),
+    formulier(lijst.map(w => veld(w.naam, h('textarea', { name: 'w' + w.id, rows: 7, maxlength: 4000, value: w.tekst }))), 'Alles plaatsen', async (g, f) => {
+      for (const w of [...lijst].reverse()) { // Mededelingen als laatste, dan staat die bovenaan.
+        const vak = f.elements['w' + w.id];
+        if (!vak || !g['w' + w.id].trim()) continue;
+        const r = await post('/chat/' + w.id + '/bericht', { tekst: g['w' + w.id], stil: 1 });
+        vak.closest('label').remove(); // Bij een fout halverwege niet nog eens plaatsen.
+        await post('/bericht/' + r.bericht.id + '/vast', { aan: 1 });
+      }
+      d.close(); toast('De welkomstberichten staan erin.');
+      await doe(haalchats()); teken();
+    }), h('button', { type: 'button', class: 'knop licht', onclick: () => d.close() }, 'Annuleren'));
+}
+
 const keuze = (naam, waarde, opties) => { const s = h('select', { name: naam }, opties.map(([v, t]) => h('option', { value: v }, t))); s.value = waarde; return s; };
 
 function chatformulier(c) {
