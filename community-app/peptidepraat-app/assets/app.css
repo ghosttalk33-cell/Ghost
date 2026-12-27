@@ -216,3 +216,10 @@ dialog.beeld .sluit { position: fixed; top: calc(.5rem + var(--boven)); right: .
 .kopieer input { font-size: .875rem; }
 details.kaart > summary { cursor: pointer; font-weight: 600; min-height: 1.5rem; }
 details.kaart[open] > summary { margin-bottom: .25rem; }
+
+/* Uitleg: app op het beginscherm */
+.stappen { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; counter-reset: stap; }
+.stappen li { display: flex; gap: .875rem; align-items: flex-start; }
+.stappen strong { display: block; font-size: 1.0625rem; line-height: 1.3; }
+.stappen strong::before { counter-increment: stap; content: counter(stap) ". "; }
+.stapicoon { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: .75rem; flex: none; background: var(--merk); color: #fff; }

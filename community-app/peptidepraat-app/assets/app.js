@@ -32,6 +32,7 @@ const PADEN = {
   vast: 'M9 4h6l-1 6 3.5 3.5h-11L10 10zM12 13.5V20', antwoord: 'M10 6L4 11.5 10 17M4.5 11.5H14c3.5 0 6 2.3 6 6', kopie: 'M9 9h11v11H9zM5 15H4V4h11v1', pen: 'M4 20l1-4.5L16.5 4 20 7.5 8.5 19z',
   weg: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', vlag: 'M6 21V4h12l-2.5 4L18 12H6', oog: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 14.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
   foto: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9v.01', bestand: 'M6 3h8l4 4v14H6zM14 3v4h4', poll: 'M5 20V10M12 20V4M19 20v-7', klok: 'M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17zM12 7.500V12l3 2',
+  deel: 'M12 15V3.5M8 7l4-4 4 4M8 10.500H5.500V21h13V10.500H16', telefoon: 'M7 2.500h10v19H7zM11 18.500h2',
   bel: 'M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500h4', 'bel-uit': 'M6 16V11a6 6 0 0 1 9-5.200M18 11v5l1.500 2h-15M10 20.500h4M4 4l16 16', vink: 'M4 12.500l5 5L20 7', vinken: 'M1.500 12.500l5 5L17 7M11.500 16l1.500 1.500L23 7',
 };
 const NS = 'http://www.w3.org/2000/svg';
@@ -192,7 +193,9 @@ function welkomscherm(stap) {
   const na = async () => { await sessie(); await haalchats(); location.hash = '/'; teken(); vraagopslag(); };
   let kern;
 
-  if (s.ik) {
+  if (stap === 'installeren') {
+    kern = [merk(true), installatiehulp(), h('button', { type: 'button', class: 'knop licht', onclick: naar(s.ik ? '/' : '/welkom') }, s.ik ? 'Terug naar de app' : 'Terug')];
+  } else if (s.ik) {
     const ban = s.ik.toegang === 'ban';
     kern = [merk(true), h('div', { class: 'kaart' },
       h('h2', {}, ban ? 'Je hebt geen toegang meer' : 'Je aanmelding is binnen'),
@@ -241,7 +244,8 @@ function welkomscherm(stap) {
     const dicht = s.registratie === 'link' && !uitnodiging();
     kern = [merk(), h('div', { class: 'stapel' },
       dicht ? h('p', {}, h('strong', {}, 'Lid worden kan alleen met een uitnodigingslink.')) : h('button', { type: 'button', class: 'knop', onclick: naar('/aanmelden') }, 'Lid worden'),
-      h('button', { type: 'button', class: 'knop licht', onclick: naar('/inloggen') }, 'Ik heb al een account')),
+      h('button', { type: 'button', class: 'knop licht', onclick: naar('/inloggen') }, 'Ik heb al een account'),
+        !alsapp() && h('button', { type: 'button', class: 'tekstknop', style: 'text-align:center', onclick: naar('/installeren') }, 'Zo zet je de app op je telefoon')),
       S.chats.length ? h('div', { class: 'kaart' }, h('h3', {}, 'Zonder account lezen'), S.chats.map(c =>
         h('a', { class: 'rij', href: '#/chat/' + c.id, style: 'color:inherit;text-decoration:none' }, chatbeeld(c), h('span', { class: 'vul' }, h('strong', {}, c.naam), h('span', { class: 'klein kap', style: 'display:block' }, c.laatst ? c.laatst.tekst : c.omschrijving))))) : null,
       h('div', { class: 'kaart' }, h('h3', {}, 'Huisregels'), regellijst()),
@@ -307,10 +311,57 @@ function chatregel(c) {
 }
 
 let installeer = null;
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installeer = e; if (S.tab === 'chats' && schil?.isConnected) tekenlijst(); });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installeer = e; if (location.hash === '#/installeren') teken(); else if (S.tab === 'chats' && schil?.isConnected) tekenlijst(); });
 const alsapp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const kanpush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!S.sessie.push;
+// Browsers binnen Telegram, Facebook en Instagram kunnen geen apps op het beginscherm zetten.
+const inapp = /FBAN|FBAV|Instagram|Telegram|; wv\)/i.test(navigator.userAgent) || !!window.TelegramWebviewProxy;
+
+/** Uitleg in stappen voor het toestel dat iemand in handen heeft. */
+function installatiehulp() {
+  const android = /Android/i.test(navigator.userAgent);
+  const stap = (i, titel, uitleg) => h('li', {}, h('span', { class: 'stapicoon' }, icoon(i)), h('div', {}, h('strong', {}, titel), uitleg && h('p', { class: 'klein' }, uitleg)));
+  const kopie = h('button', { type: 'button', class: 'knop s licht', onclick: () => kopieer(C.app) }, 'Kopieer het adres');
+  const kaart = (titel, ...rest) => h('div', { class: 'kaart' }, h('h2', {}, titel), rest);
+  if (alsapp()) return kaart('De app staat al op je beginscherm', h('p', {}, 'Je hoeft niets meer te doen.'));
+  if (inapp) {
+    return kaart('Open de app eerst in ' + (ios ? 'Safari' : 'Chrome'), h('p', {}, 'Je kijkt nu binnen een andere app. Daar kan installeren niet.'), h('ol', { class: 'stappen' },
+      stap('kopie', 'Kopieer het adres', 'Met de knop hieronder.'),
+      stap('telefoon', 'Open ' + (ios ? 'Safari' : 'Chrome'), 'Plak het adres bovenin en ga ernaartoe.'),
+      stap('vink', 'Tik daar op "Zo zet je de app op je telefoon"')), kopie);
+  }
+  if (installeer) {
+    return kaart('Zet de app op je ' + (android ? 'telefoon' : 'computer'), h('p', {}, 'Eén tik en het staat erop. Gratis, en zonder Play Store.'),
+      h('button', { type: 'button', class: 'knop', onclick: async () => {
+        const i = installeer; installeer = null;
+        await i.prompt();
+        const keus = await i.userChoice;
+        if (keus.outcome === 'accepted') toast('Gelukt! De app staat zo tussen je andere apps.');
+        teken();
+      } }, 'Installeren'));
+  }
+  if (ios) {
+    return kaart('Zet de app op je iPhone', h('p', {}, 'Klaar in een halve minuut. Gratis, en zonder App Store.'), h('ol', { class: 'stappen' },
+      stap('deel', 'Tik op het deel-knopje', 'Het vierkantje met de pijl omhoog. Zie je het niet? Tik dan eerst op de drie puntjes.'),
+      stap('plus', 'Kies "Zet op beginscherm"', 'Veeg de lijst iets omhoog als je het niet ziet.'),
+      stap('vink', 'Tik op "Voeg toe"'),
+      stap('ik', 'Open de app en log in', 'Dat hoeft maar één keer. Zet daarna bij "Ik" je meldingen aan.')),
+      h('p', { class: 'klein' }, 'Lukt het niet? Open dit adres in Safari.'), kopie);
+  }
+  if (android) {
+    return kaart('Zet de app op je telefoon', h('p', {}, 'Klaar in een halve minuut. Gratis, en zonder Play Store.'), h('ol', { class: 'stappen' },
+      stap('punten', 'Tik op het menu van je browser', 'De drie puntjes of streepjes, boven of onder in beeld.'),
+      stap('plus', 'Kies "App installeren"', 'Bij sommige telefoons heet dit "Toevoegen aan startscherm".'),
+      stap('vink', 'Bevestig met "Installeren"')),
+      h('p', { class: 'klein' }, 'Lukt het niet? Open dit adres in Chrome.'), kopie);
+  }
+  return kaart('Zet de app op je telefoon', h('ol', { class: 'stappen' },
+    stap('telefoon', 'Pak je telefoon en ga naar', C.app.replace(/^https?:\/\//, '').replace(/\/$/, '')),
+    stap('vink', 'Tik op "Zo zet je de app op je telefoon"', 'Je ziet dan de stappen voor jouw telefoon.')),
+    h('p', { class: 'klein' }, 'Op de computer werkt de app gewoon in je browser.'), kopie);
+}
+
 const weggetikt = k => { try { return localStorage.getItem('pcb-tip-' + k); } catch (_) { return null; } };
 
 function tip() {
@@ -320,7 +371,7 @@ function tip() {
   if (!alsapp() && !weggetikt('app') && (installeer || ios)) {
     return installeer
       ? kaart('app', 'Zet de app op je beginscherm', 'Dan open je hem net als elke andere app.', 'Installeren', async () => { const i = installeer; installeer = null; await i.prompt(); tekenlijst(); })
-      : kaart('app', 'Zet de app op je beginscherm', 'Tik in Safari op Delen en kies "Zet op beginscherm". Daarna kun je ook meldingen aanzetten.');
+      : kaart('app', 'Zet de app op je beginscherm', 'Dan open je hem net als elke andere app, en krijg je meldingen.', 'Laat zien hoe', () => ga('/installeren'));
   }
   if (kanpush() && Notification.permission === 'default' && !weggetikt('push')) {
     return kaart('push', 'Meldingen aanzetten?', 'Dan mis je geen nieuwe berichten.', 'Aanzetten', async () => { await doe(pushaan()); tekenlijst(); });
@@ -416,6 +467,7 @@ async function tekenik() {
       veld('Over mij', h('textarea', { name: 'bio', maxlength: 200, value: ik.bio }), 'Zichtbaar voor alle leden. Zet hier geen gezondheidsgegevens neer.'),
     ], 'Opslaan', async d => { await post('/profiel', d); await sessie(); toast('Opgeslagen.'); teken(); }),
     meld,
+    !alsapp() && h('button', { type: 'button', class: 'knop licht', onclick: () => ga('/installeren') }, 'Zo zet je de app op je telefoon'),
     h('details', { class: 'kaart' }, h('summary', {}, 'Huisregels'), regellijst()),
     h('div', { class: 'stapel' }, h('p', { class: 'klein' }, 'Ingelogd als ' + ik.email),
       h('div', { class: 'knoppen' }, h('button', { type: 'button', class: 'knop licht', onclick: uitloggen }, 'Uitloggen'), !ik.baas && h('button', { type: 'button', class: 'knop gevaar', onclick: accountweg }, 'Account verwijderen')),
@@ -962,6 +1014,7 @@ async function teken() {
     history.replaceState(null, '', s.ik ? '#/' : '#/aanmelden');
     return teken();
   }
+  if (deel === 'installeren') return welkomscherm(deel);
   if (!s.ik || s.ik.toegang !== 'ok') {
     if (deel === 'chat' && !s.ik && S.chats.some(c => c.id === +arg)) {
       maakschil();
