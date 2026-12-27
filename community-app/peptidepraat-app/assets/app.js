@@ -477,6 +477,7 @@ async function tekenbeheer() {
       vink('Leden mogen elkaar privéberichten sturen', 'dm', i.dm),
       vink('Leden mogen links plaatsen', 'links', i.links),
       vink('Nieuwe artikelen van de website automatisch in Mededelingen zetten', 'artikelen', i.artikelen),
+      vink('Links naar de app op de website tonen (menu, community en privacy)', 'website', i.website),
       veld('Verboden woorden', h('textarea', { name: 'woorden', value: i.woorden }), 'Eén per regel. Een website kan ook, zoals shop.nl.'),
       veld('Huisregels', h('textarea', { name: 'regels', rows: 9, value: i.regels }), 'Eén regel per regel.'),
     ], 'Opslaan', async d => { await post('/instellingen', d); await sessie(); toast('Opgeslagen.'); teken(); }))));

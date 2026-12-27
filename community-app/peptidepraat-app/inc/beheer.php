@@ -156,13 +156,17 @@ pcb_route( 'POST', '/instellingen', 'baas', function ( $r ) {
 		'woorden'     => pcb_tekst( $r['woorden'], 4000 ),
 		'registratie' => in_array( $r['registratie'], array( 'open', 'keuren', 'link' ), true ) ? $r['registratie'] : 'keuren',
 	);
-	foreach ( array( 'dm', 'links', 'artikelen' ) as $k ) {
+	foreach ( array( 'dm', 'links', 'artikelen', 'website' ) as $k ) {
 		$n[ $k ] = empty( $r[ $k ] ) ? 0 : 1;
 	}
 	if ( '' === $n['naam'] ) {
 		return pcb_fout( 'Geef je community een naam.' );
 	}
+	$website = (int) pcb_inst( 'website' );
 	pcb_inst_bewaar( $n );
+	if ( $website !== $n['website'] ) {
+		pcb_cache_leeg();
+	}
 	return array( 'ok' => 1 );
 } );
 

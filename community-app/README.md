@@ -25,9 +25,9 @@ Bijwerken: upload de nieuwe zip op dezelfde manier en kies "Huidige vervangen". 
 
 Privéberichten kan niemand meelezen, ook de baas niet. Alleen een bericht dat een lid zelf meldt, verschijnt bij Beheer.
 
-## Tekst voor de privacypagina
+## Links op de website
 
-> **Community-app:** we bewaren je e-mailadres (alleen om in te loggen), je gekozen naam, profielfoto en de berichten, foto's, spraakberichten en stemmen die je plaatst. Alles staat op onze eigen hosting. Zet je meldingen aan, dan stuurt je browser een signaal via de dienst van Google, Apple, Mozilla of Microsoft; de inhoud van berichten gaat daar niet langs. In de app kun je onder "Ik" je account en al je berichten zelf verwijderen.
+De plugin zet zelf "App" in het hoofdmenu, een blok op /community/ en een stukje over de app op /privacy/ en /privacybeleid/. Het thema wordt niet aangepast. Uitzetten kan in de app: **Beheer → Instellingen**.
 
 ## Techniek
 

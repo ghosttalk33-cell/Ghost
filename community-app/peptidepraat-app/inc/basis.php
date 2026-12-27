@@ -23,6 +23,7 @@ function pcb_standaard() {
 		'links'        => 1,
 		'woorden'      => '',
 		'artikelen'    => 0,
+		'website'      => 1,
 		'regels'       => "Geen doseringen of schema's. Ook niet \"wat ik zelf doe\".\nGeen verkoop. Geen shoplinks, kortingscodes of aanbiedingen, ook niet in privéberichten.\nClaims met bron. Noem de studie, of zeg dat het een mening is.\nDeel geen gezondheidsgegevens van jezelf of anderen.\nKritiek op een onderzoek mag. Op een persoon niet.\nDit is geen medisch advies. Ga met klachten naar je arts.",
 	);
 }
@@ -170,6 +171,7 @@ function pcb_installeer() {
 		wp_schedule_event( time() + 3600, 'daily', 'pcb_opruimen' );
 	}
 	update_option( 'pcb_versie', PCB_VERSIE );
+	pcb_cache_leeg();
 }
 register_activation_hook( PCB_BESTAND, 'pcb_installeer' );
 
