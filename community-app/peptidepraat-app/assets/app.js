@@ -180,7 +180,8 @@ function formulier(velden, knop, verstuur) {
 
 /* ---------- Welkom, inloggen en aanmelden ---------- */
 
-const uitnodiging = () => { try { return sessionStorage.getItem('pcb-uitnodiging') || ''; } catch (_) { return ''; } };
+// In localStorage, zodat de uitnodiging er nog is als iemand eerst de app installeert en daar pas een account maakt.
+const uitnodiging = () => { try { return localStorage.getItem('pcb-uitnodiging') || ''; } catch (_) { return ''; } };
 
 function regellijst() {
   return h('ol', { class: 'regels' }, S.sessie.regels.split('\n').filter(r => r.trim()).map(r => h('li', {}, r)));
@@ -190,17 +191,24 @@ function welkomscherm(stap) {
   const s = S.sessie;
   const naar = p => () => { location.hash = p; };
   const merk = klein => h('div', { class: 'merk' }, h('img', { src: C.map + 'icoon-192.png', alt: '' }), h('h1', {}, s.naam), !klein && h('p', {}, s.welkom));
-  const na = async () => { await sessie(); await haalchats(); location.hash = '/'; teken(); vraagopslag(); };
+  const na = async () => { try { localStorage.removeItem('pcb-uitnodiging'); } catch (_) {} await sessie(); await haalchats(); location.hash = '/'; teken(); vraagopslag(); };
   let kern;
 
   if (stap === 'installeren') {
-    kern = [merk(true), installatiehulp(), h('button', { type: 'button', class: 'knop licht', onclick: naar(s.ik ? '/' : '/welkom') }, s.ik ? 'Terug naar de app' : 'Terug')];
+    kern = [merk(true), installatiehulp(), h('button', { type: 'button', class: 'knop licht', onclick: naar(s.ik ? '/' : '/welkom') }, s.ik ? 'Terug naar de chats' : 'Terug')];
+    if (!s.ik && !alsapp()) {
+      kern.splice(2, 0, h('div', { class: 'kaart' }, h('h2', {}, 'Daarna maak je je account'),
+        h('p', {}, 'Open de app op je telefoon en tik op "Lid worden". Heb je al een account? Dan log je daar in.')));
+    }
+    // Een iPhone geeft de app een eigen opslag. Zet de uitnodiging daarom in het startadres.
+    if (ios && uitnodiging()) document.querySelector('link[rel=manifest]').href = C.app + '?pp=manifest&u=' + encodeURIComponent(uitnodiging());
   } else if (s.ik) {
     const ban = s.ik.toegang === 'ban';
     kern = [merk(true), h('div', { class: 'kaart' },
       h('h2', {}, ban ? 'Je hebt geen toegang meer' : 'Je aanmelding is binnen'),
       h('p', {}, ban ? 'De beheerder heeft je toegang ingetrokken.' : 'De beheerder kijkt er zo snel mogelijk naar. Je krijgt een mail als je bent toegelaten.'),
       !ban && h('button', { type: 'button', class: 'knop', onclick: async () => { await doe(sessie().then(haalchats)); teken(); } }, 'Opnieuw kijken'),
+      !ban && downloadknop(),
       h('button', { type: 'button', class: 'knop licht', onclick: uitloggen }, 'Uitloggen'),
       h('button', { type: 'button', class: 'tekstknop', onclick: accountweg }, 'Mijn account verwijderen'))];
   } else if (stap === 'inloggen') {
@@ -242,10 +250,12 @@ function welkomscherm(stap) {
     kern = [merk(true), kaart, h('button', { type: 'button', class: 'tekstknop', onclick: naar('/welkom') }, 'Terug')];
   } else {
     const dicht = s.registratie === 'link' && !uitnodiging();
-    kern = [merk(), h('div', { class: 'stapel' },
-      dicht ? h('p', {}, h('strong', {}, 'Lid worden kan alleen met een uitnodigingslink.')) : h('button', { type: 'button', class: 'knop', onclick: naar('/aanmelden') }, 'Lid worden'),
-      h('button', { type: 'button', class: 'knop licht', onclick: naar('/inloggen') }, 'Ik heb al een account'),
-        !alsapp() && h('button', { type: 'button', class: 'tekstknop', style: 'text-align:center', onclick: naar('/installeren') }, 'Zo zet je de app op je telefoon')),
+    const eerstapp = mobiel && !alsapp();
+    const lid = dicht ? h('p', {}, h('strong', {}, 'Lid worden kan alleen met een uitnodigingslink.')) : h('button', { type: 'button', class: 'knop' + (eerstapp ? ' licht' : ''), onclick: naar('/aanmelden') }, 'Lid worden');
+    const al = h('button', { type: 'button', class: 'knop licht', onclick: naar('/inloggen') }, 'Ik heb al een account');
+    kern = [merk(), h('div', { class: 'stapel' }, eerstapp
+      ? [downloadknop(''), h('p', { class: 'klein', style: 'text-align:center' }, 'Je account maak je daarna in de app. Liever in je browser? Dat kan ook:'), lid, al]
+      : [lid, al, downloadknop()]),
       S.chats.length ? h('div', { class: 'kaart' }, h('h3', {}, 'Zonder account lezen'), S.chats.map(c =>
         h('a', { class: 'rij', href: '#/chat/' + c.id, style: 'color:inherit;text-decoration:none' }, chatbeeld(c), h('span', { class: 'vul' }, h('strong', {}, c.naam), h('span', { class: 'klein kap', style: 'display:block' }, c.laatst ? c.laatst.tekst : c.omschrijving))))) : null,
       h('div', { class: 'kaart' }, h('h3', {}, 'Huisregels'), regellijst()),
@@ -314,51 +324,57 @@ let installeer = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installeer = e; if (location.hash === '#/installeren') teken(); else if (S.tab === 'chats' && schil?.isConnected) tekenlijst(); });
 const alsapp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const mobiel = ios || /Android/i.test(navigator.userAgent);
 const kanpush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!S.sessie.push;
 // Browsers binnen Telegram, Facebook en Instagram kunnen geen apps op het beginscherm zetten.
 const inapp = /FBAN|FBAV|Instagram|Telegram|; wv\)/i.test(navigator.userAgent) || !!window.TelegramWebviewProxy;
+
+/** Meteen installeren als de browser dat kan, anders de stappen voor dit toestel laten zien. */
+async function download() {
+  if (!installeer) return ga('/installeren');
+  const i = installeer; installeer = null; // De browser staat één keer vragen toe.
+  await i.prompt();
+  const keus = await i.userChoice;
+  if (keus.outcome === 'accepted') toast(S.sessie.ik ? 'Gelukt! De app staat zo tussen je andere apps.' : 'Gelukt! Open de app en maak daar je account.');
+  teken();
+}
+const downloadknop = klasse => !alsapp() && h('button', { type: 'button', class: 'knop ' + (klasse ?? 'licht'), onclick: download }, 'Download de app');
 
 /** Uitleg in stappen voor het toestel dat iemand in handen heeft. */
 function installatiehulp() {
   const android = /Android/i.test(navigator.userAgent);
   const stap = (i, titel, uitleg) => h('li', {}, h('span', { class: 'stapicoon' }, icoon(i)), h('div', {}, h('strong', {}, titel), uitleg && h('p', { class: 'klein' }, uitleg)));
-  const kopie = h('button', { type: 'button', class: 'knop s licht', onclick: () => kopieer(C.app) }, 'Kopieer het adres');
+  const kopie = h('button', { type: 'button', class: 'knop s licht', onclick: () => kopieer(C.app + (!S.sessie.ik && uitnodiging() ? '#/uitnodiging/' + uitnodiging() : '')) }, 'Kopieer het adres');
   const kaart = (titel, ...rest) => h('div', { class: 'kaart' }, h('h2', {}, titel), rest);
   if (alsapp()) return kaart('De app staat al op je beginscherm', h('p', {}, 'Je hoeft niets meer te doen.'));
   if (inapp) {
     return kaart('Open de app eerst in ' + (ios ? 'Safari' : 'Chrome'), h('p', {}, 'Je kijkt nu binnen een andere app. Daar kan installeren niet.'), h('ol', { class: 'stappen' },
       stap('kopie', 'Kopieer het adres', 'Met de knop hieronder.'),
       stap('telefoon', 'Open ' + (ios ? 'Safari' : 'Chrome'), 'Plak het adres bovenin en ga ernaartoe.'),
-      stap('vink', 'Tik daar op "Zo zet je de app op je telefoon"')), kopie);
+      stap('vink', 'Tik daar op "Download de app"')), kopie);
   }
   if (installeer) {
-    return kaart('Zet de app op je ' + (android ? 'telefoon' : 'computer'), h('p', {}, 'Eén tik en het staat erop. Gratis, en zonder Play Store.'),
-      h('button', { type: 'button', class: 'knop', onclick: async () => {
-        const i = installeer; installeer = null;
-        await i.prompt();
-        const keus = await i.userChoice;
-        if (keus.outcome === 'accepted') toast('Gelukt! De app staat zo tussen je andere apps.');
-        teken();
-      } }, 'Installeren'));
+    return kaart('Download de app op je ' + (android ? 'telefoon' : 'computer'), h('p', {}, 'Eén tik en het staat erop. Gratis, en zonder Play Store.'),
+      downloadknop(''));
   }
   if (ios) {
-    return kaart('Zet de app op je iPhone', h('p', {}, 'Klaar in een halve minuut. Gratis, en zonder App Store.'), h('ol', { class: 'stappen' },
+    return kaart('Download de app op je iPhone', h('p', {}, 'Klaar in een halve minuut. Gratis, en zonder App Store.'), h('ol', { class: 'stappen' },
       stap('deel', 'Tik op het deel-knopje', 'Het vierkantje met de pijl omhoog. Zie je het niet? Tik dan eerst op de drie puntjes.'),
       stap('plus', 'Kies "Zet op beginscherm"', 'Veeg de lijst iets omhoog als je het niet ziet.'),
       stap('vink', 'Tik op "Voeg toe"'),
-      stap('ik', 'Open de app en log in', 'Dat hoeft maar één keer. Zet daarna bij "Ik" je meldingen aan.')),
+      stap('ik', 'Open de app', (S.sessie.ik ? 'Log daar één keer in.' : 'Maak daar je account.') + ' Zet daarna bij "Ik" je meldingen aan.')),
       h('p', { class: 'klein' }, 'Lukt het niet? Open dit adres in Safari.'), kopie);
   }
   if (android) {
-    return kaart('Zet de app op je telefoon', h('p', {}, 'Klaar in een halve minuut. Gratis, en zonder Play Store.'), h('ol', { class: 'stappen' },
+    return kaart('Download de app op je telefoon', h('p', {}, 'Klaar in een halve minuut. Gratis, en zonder Play Store.'), h('ol', { class: 'stappen' },
       stap('punten', 'Tik op het menu van je browser', 'De drie puntjes of streepjes, boven of onder in beeld.'),
       stap('plus', 'Kies "App installeren"', 'Bij sommige telefoons heet dit "Toevoegen aan startscherm".'),
       stap('vink', 'Bevestig met "Installeren"')),
       h('p', { class: 'klein' }, 'Lukt het niet? Open dit adres in Chrome.'), kopie);
   }
-  return kaart('Zet de app op je telefoon', h('ol', { class: 'stappen' },
+  return kaart('Download de app op je telefoon', h('ol', { class: 'stappen' },
     stap('telefoon', 'Pak je telefoon en ga naar', C.app.replace(/^https?:\/\//, '').replace(/\/$/, '')),
-    stap('vink', 'Tik op "Zo zet je de app op je telefoon"', 'Je ziet dan de stappen voor jouw telefoon.')),
+    stap('vink', 'Tik op "Download de app"', 'Je ziet dan de stappen voor jouw telefoon.')),
     h('p', { class: 'klein' }, 'Op de computer werkt de app gewoon in je browser.'), kopie);
 }
 
@@ -368,10 +384,8 @@ function tip() {
   const kaart = (k, titel, tekst, knop, fn) => h('div', { class: 'kaart tip' }, h('h3', {}, titel), h('p', { class: 'klein' }, tekst), h('div', { class: 'knoppen' },
     knop && h('button', { type: 'button', class: 'knop s', onclick: fn }, knop),
     h('button', { type: 'button', class: 'knop s licht', onclick: () => { try { localStorage.setItem('pcb-tip-' + k, 1); } catch (_) {} tekenlijst(); } }, 'Niet nu')));
-  if (!alsapp() && !weggetikt('app') && (installeer || ios)) {
-    return installeer
-      ? kaart('app', 'Zet de app op je beginscherm', 'Dan open je hem net als elke andere app.', 'Installeren', async () => { const i = installeer; installeer = null; await i.prompt(); tekenlijst(); })
-      : kaart('app', 'Zet de app op je beginscherm', 'Dan open je hem net als elke andere app, en krijg je meldingen.', 'Laat zien hoe', () => ga('/installeren'));
+  if (!alsapp() && !weggetikt('app') && (installeer || mobiel)) {
+    return kaart('app', 'Download de app', 'Dan open je hem net als elke andere app, en krijg je meldingen.', 'Download de app', download);
   }
   if (kanpush() && Notification.permission === 'default' && !weggetikt('push')) {
     return kaart('push', 'Meldingen aanzetten?', 'Dan mis je geen nieuwe berichten.', 'Aanzetten', async () => { await doe(pushaan()); tekenlijst(); });
@@ -467,7 +481,7 @@ async function tekenik() {
       veld('Over mij', h('textarea', { name: 'bio', maxlength: 200, value: ik.bio }), 'Zichtbaar voor alle leden. Zet hier geen gezondheidsgegevens neer.'),
     ], 'Opslaan', async d => { await post('/profiel', d); await sessie(); toast('Opgeslagen.'); teken(); }),
     meld,
-    !alsapp() && h('button', { type: 'button', class: 'knop licht', onclick: () => ga('/installeren') }, 'Zo zet je de app op je telefoon'),
+    downloadknop(),
     h('details', { class: 'kaart' }, h('summary', {}, 'Huisregels'), regellijst()),
     h('div', { class: 'stapel' }, h('p', { class: 'klein' }, 'Ingelogd als ' + ik.email),
       h('div', { class: 'knoppen' }, h('button', { type: 'button', class: 'knop licht', onclick: uitloggen }, 'Uitloggen'), !ik.baas && h('button', { type: 'button', class: 'knop gevaar', onclick: accountweg }, 'Account verwijderen')),
@@ -1029,8 +1043,8 @@ async function teken() {
   document.querySelectorAll('dialog').forEach(d => d.close());
 
   if (deel === 'uitnodiging') {
-    try { sessionStorage.setItem('pcb-uitnodiging', arg || ''); } catch (_) {}
-    history.replaceState(null, '', s.ik ? '#/' : '#/aanmelden');
+    if (!s.ik) try { localStorage.setItem('pcb-uitnodiging', arg || ''); } catch (_) {}
+    history.replaceState(null, '', s.ik ? '#/' : mobiel && !alsapp() ? '#/welkom' : '#/aanmelden');
     return teken();
   }
   if (deel === 'installeren') return welkomscherm(deel);

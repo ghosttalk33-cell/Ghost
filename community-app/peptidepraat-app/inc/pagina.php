@@ -50,13 +50,14 @@ function pcb_json( $d ) {
 function pcb_manifest() {
 	header( 'Content-Type: application/manifest+json; charset=utf-8' );
 	$naam = pcb_inst( 'naam' );
+	$u    = isset( $_GET['u'] ) && is_string( $_GET['u'] ) ? wp_unslash( $_GET['u'] ) : '';
 	echo wp_json_encode( array(
 		'id'               => wp_parse_url( pcb_app_url(), PHP_URL_PATH ),
 		'name'             => $naam,
 		'short_name'       => mb_substr( $naam, 0, 12 ),
 		'description'      => pcb_inst( 'welkom' ),
 		'lang'             => 'nl',
-		'start_url'        => pcb_app_url(),
+		'start_url'        => pcb_app_url() . ( pcb_uitgenodigd( $u ) ? '#/uitnodiging/' . rawurlencode( $u ) : '' ),
 		'scope'            => pcb_app_url(),
 		'display'          => 'standalone',
 		'background_color' => '#070d18',

@@ -27,14 +27,15 @@ function pcb_website_aanvullen( $html ) {
 	// Hoofdmenu, tenzij het thema er zelf al een link naar de app in heeft.
 	if ( preg_match( '~<ul class="nav-list".*?</ul>(?=\s*<div class="nav-mobile-extra">)~s', $html, $m, PREG_OFFSET_CAPTURE ) && false === strpos( $m[0][0], $app ) ) {
 		$html = substr_replace( $html, '<li><a href="' . $app . '">App</a></li>', $m[0][1] + strlen( $m[0][0] ) - 5, 0 );
+		$html = str_replace( '<div class="nav-mobile-extra">', '<div class="nav-mobile-extra"><a class="btn btn-block" href="' . $app . '#/installeren">Download de app</a>', $html );
 		// Net te krap met een extra menu-item: laat daar alleen het vergrootglas zien.
 		$html = pcb_voeg_voor( $html, '</head>', '<style>@media (min-width:1100px) and (max-width:1160px){.header-search span{display:none}}</style>' );
 	}
 
 	if ( 'community' === $pad ) {
 		$blok = '<section class="card card-entry" style="margin-bottom:1.5rem"><h2>Praat mee in de app</h2>'
-			. '<p>Chat met andere leden over onderzoek, labrapporten en bronnen. Gratis, en je zet de app zo op je beginscherm.</p>'
-			. '<p class="card-actions"><a class="btn" href="' . $app . '">Open de app</a> <a class="btn btn-line" href="' . $app . '#/installeren">Zo zet je hem op je telefoon</a></p></section>';
+			. '<p>Chat met andere leden over onderzoek, labrapporten en bronnen. Download de app en maak daar je gratis account.</p>'
+			. '<p class="card-actions" style="display:flex;flex-wrap:wrap;gap:.625rem"><a class="btn" href="' . $app . '#/installeren">Download de app</a> <a class="btn btn-line" href="' . $app . '">Open in je browser</a></p></section>';
 		$html = pcb_voeg_voor( $html, '<aside class="follow follow-band"', $blok );
 	} elseif ( in_array( $pad, array( 'privacy', 'privacybeleid' ), true ) && false === strpos( $html, 'Community-app' ) ) {
 		$tekst = 'we bewaren je e-mailadres (om in te loggen en je berichten over je account te sturen), je gekozen naam, profielfoto en de berichten, foto’s, spraakberichten en stemmen die je plaatst. Alles staat op onze eigen hosting. Zet je meldingen aan, dan stuurt je browser een signaal via de dienst van Google, Apple, Mozilla of Microsoft; de inhoud van berichten gaat daar niet langs. In de app kun je onder “Ik” je account en al je berichten zelf verwijderen.';
