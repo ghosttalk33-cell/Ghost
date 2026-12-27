@@ -190,7 +190,7 @@ function regellijst() {
 function welkomscherm(stap) {
   const s = S.sessie;
   const naar = p => () => { location.hash = p; };
-  const merk = klein => h('div', { class: 'merk' }, h('img', { src: C.map + 'icoon-192.png', alt: '' }), h('h1', {}, s.naam), !klein && h('p', {}, s.welkom));
+  const merk = klein => h('div', { class: 'merk' }, h('img', { src: C.map + 'icoon-192.png?i=3', alt: '' }), h('h1', {}, s.naam), !klein && h('p', {}, s.welkom));
   const na = async () => { try { localStorage.removeItem('pcb-uitnodiging'); } catch (_) {} await sessie(); await haalchats(); location.hash = '/'; teken(); vraagopslag(); };
   let kern;
 
@@ -302,7 +302,7 @@ function nav() {
 }
 
 function zetlinks(titel, inhoud, extra) {
-  links.replaceChildren(h('header', { class: 'kop' }, titel === S.sessie.naam && h('img', { class: 'logo', src: C.map + 'icoon-192.png', alt: '' }), h('h1', { class: 'vul kap' }, titel), extra), h('div', { class: 'paneel' }, inhoud), nav());
+  links.replaceChildren(h('header', { class: 'kop' }, titel === S.sessie.naam && h('img', { class: 'logo', src: C.map + 'icoon-192.png?i=3', alt: '' }), h('h1', { class: 'vul kap' }, titel), extra), h('div', { class: 'paneel' }, inhoud), nav());
 }
 
 async function haalchats() {
@@ -596,7 +596,7 @@ function sluitchat() {
 
 function leegrechts() {
   sluitchat();
-  rechts.replaceChildren(h('div', { class: 'leeg' }, h('img', { src: C.map + 'icoon-192.png', alt: '' }), h('p', {}, 'Kies een chat om te beginnen.')));
+  rechts.replaceChildren(h('div', { class: 'leeg' }, h('img', { src: C.map + 'icoon-192.png?i=3', alt: '' }), h('p', {}, 'Kies een chat om te beginnen.')));
 }
 
 async function openchat(id) {

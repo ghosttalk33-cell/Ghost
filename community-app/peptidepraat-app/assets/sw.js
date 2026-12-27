@@ -1,6 +1,6 @@
 // VERSIE, MAP en APP worden door WordPress boven dit bestand gezet.
 const OPSLAG = 'pcb-' + VERSIE;
-const BESTANDEN = [APP, MAP + 'app.css?v=' + VERSIE, MAP + 'app.js?v=' + VERSIE, MAP + 'icoon-192.png',
+const BESTANDEN = [APP, MAP + 'app.css?v=' + VERSIE, MAP + 'app.js?v=' + VERSIE, MAP + 'icoon-192.png?i=3',
   ...['400', '600', '700'].map(w => MAP + 'fonts/outfit-' + w + '.woff2')];
 
 self.addEventListener('install', e => {
@@ -28,7 +28,7 @@ self.addEventListener('push', e => {
     let m = { titel: 'Nieuw bericht', tekst: 'Open de app om het te lezen.', chat: 0 };
     try { m = await (await fetch(APP + '?pp=laatste', { credentials: 'include', cache: 'no-store' })).json(); } catch (_) {}
     await self.registration.showNotification(m.titel, {
-      body: m.tekst, icon: MAP + 'icoon-192.png', badge: MAP + 'badge.png',
+      body: m.tekst, icon: MAP + 'icoon-192.png?i=3', badge: MAP + 'badge.png?i=3',
       tag: 'chat-' + m.chat, renotify: true, data: { url: APP + (m.chat ? '#/chat/' + m.chat : '') },
     });
   })());

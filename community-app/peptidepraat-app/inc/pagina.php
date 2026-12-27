@@ -63,9 +63,9 @@ function pcb_manifest() {
 		'background_color' => '#070d18',
 		'theme_color'      => '#070d18',
 		'icons'            => array(
-			array( 'src' => PCB_URL . 'assets/icoon-192.png?i=2', 'sizes' => '192x192', 'type' => 'image/png' ),
-			array( 'src' => PCB_URL . 'assets/icoon-512.png?i=2', 'sizes' => '512x512', 'type' => 'image/png' ),
-			array( 'src' => PCB_URL . 'assets/icoon-vol.png?i=2', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable' ),
+			array( 'src' => PCB_URL . 'assets/icoon-192.png?i=3', 'sizes' => '192x192', 'type' => 'image/png' ),
+			array( 'src' => PCB_URL . 'assets/icoon-512.png?i=3', 'sizes' => '512x512', 'type' => 'image/png' ),
+			array( 'src' => PCB_URL . 'assets/icoon-vol.png?i=3', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable' ),
 		),
 	) );
 	exit;
@@ -103,8 +103,8 @@ function pcb_pagina() {
 <meta name="apple-mobile-web-app-title" content="<?php echo esc_attr( mb_substr( pcb_inst( 'naam' ), 0, 12 ) ); ?>">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="<?php echo esc_url( pcb_app_url() . '?pp=manifest' ); ?>">
-<link rel="icon" href="<?php echo esc_url( $u . 'icoon-192.png?i=2' ); ?>">
-<link rel="apple-touch-icon" href="<?php echo esc_url( $u . 'icoon-vol.png?i=2' ); ?>">
+<link rel="icon" href="<?php echo esc_url( $u . 'icoon-192.png?i=3' ); ?>">
+<link rel="apple-touch-icon" href="<?php echo esc_url( $u . 'icoon-vol.png?i=3' ); ?>">
 <link rel="stylesheet" href="<?php echo esc_url( $u . 'app.css' . $v ); ?>">
 </head>
 <body>
