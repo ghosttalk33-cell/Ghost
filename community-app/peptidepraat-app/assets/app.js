@@ -519,6 +519,30 @@ function tekenleden() {
   zoek('');
 }
 
+/** De baas past naam, tekst of foto van een lid aan. */
+function lidprofiel(l) {
+  let nieuw; // undefined: laten staan, 0: weghalen, anders het nummer van de nieuwe foto
+  const beeld = h('div', {}, avatar(l, 'xl'));
+  const weg = h('button', { type: 'button', class: 'knop licht s', hidden: !l.avatar, onclick: () => { nieuw = 0; weg.hidden = true; beeld.replaceChildren(avatar({ ...l, avatar: '' }, 'xl')); } }, 'Foto weghalen');
+  const foto = h('input', { type: 'file', accept: 'image/*', class: 'verborgen', tabindex: -1, 'aria-label': 'Foto van dit lid', onchange: async () => {
+    if (!foto.files[0]) return;
+    const m = await doe(uploadfoto(foto.files[0], 400));
+    if (m) { nieuw = m.id; weg.hidden = false; beeld.replaceChildren(avatar({ ...l, avatar: m.url }, 'xl')); }
+  } });
+  const d = blad(h('h2', {}, 'Profiel van ' + l.naam),
+    h('div', { class: 'profiel' }, beeld, h('div', { class: 'knoppen' }, foto, h('button', { type: 'button', class: 'knop licht s', onclick: () => foto.click() }, 'Andere foto'), weg)),
+    formulier([
+      veld('Naam in de app', h('input', { name: 'naam', maxlength: 30, required: true, value: l.naam })),
+      veld('Over dit lid', h('textarea', { name: 'bio', maxlength: 200, value: l.bio }), 'Zichtbaar voor alle leden.'),
+    ], 'Opslaan', async g => {
+      if (g.naam.trim() === l.naam) delete g.naam;
+      await post('/lid/' + l.id + '/profiel', { ...g, ...(nieuw !== undefined && { avatar: nieuw }) });
+      d.close(); toast('Profiel aangepast.');
+      await doe(haalchats());
+      if (S.chat) ververs(S.chat).catch(() => {}); else teken();
+    }));
+}
+
 async function toonlid(id) {
   const l = await doe(get('/lid/' + id));
   if (!l) return;
@@ -530,6 +554,7 @@ async function toonlid(id) {
   menu([h('div', { class: 'rij' }, avatar(l, 'xl'), h('div', { class: 'vul' }, h('h2', {}, l.naam), rolbadge(l.rol), h('p', { class: 'klein' }, 'Lid sinds ' + new Date(l.sinds).toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' })))), l.bio && h('p', { style: 'white-space:pre-wrap' }, l.bio)], [
     !zelf && l.toegang !== 'ban' && !l.blok && (S.sessie.dm || ik.staf || l.rol) && ['chats', 'Stuur een privébericht', async () => { const r = await doe(post('/dm/' + id)); if (r) ga('/chat/' + r.chat); }],
     !zelf && !l.rol && !ik.staf && ['bel-uit', l.blok ? 'Niet meer blokkeren' : 'Blokkeren', async () => { if (await doe(post('/lid/' + id + '/blok', { aan: l.blok ? 0 : 1 }))) toast(l.blok ? 'Niet meer geblokkeerd.' : 'Dit lid kan je geen privéberichten meer sturen.'); }],
+    ik.baas && !zelf && ['pen', 'Profiel aanpassen', () => lidprofiel(l)],
     mag && l.toegang === 'wacht' && ['vink', 'Goedkeuren', () => actie('goedkeuren')],
     mag && l.toegang === 'ok' && (l.stil ? ['bel', 'Mag weer schrijven', () => actie('stil-uit')] : ['klok', 'Tijdelijk niet laten schrijven', () => menu(h('h2', {}, 'Hoelang mag ' + l.naam + ' niet schrijven?'), [[1, '1 uur'], [24, '1 dag'], [168, '1 week'], [720, '30 dagen']].map(([u, t]) => ['klok', t, () => actie('stil', { uren: u })]))]),
     mag && ik.baas && l.toegang === 'ok' && ['beheer', l.rol === 'mod' ? 'Geen moderator meer' : 'Moderator maken', () => actie(l.rol === 'mod' ? 'mod-weg' : 'mod')],

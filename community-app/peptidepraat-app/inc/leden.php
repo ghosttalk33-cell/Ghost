@@ -306,8 +306,9 @@ pcb_route( 'POST', '/registreer', 'gast', function ( $r ) {
 
 /* ---------- Profiel ---------- */
 
-pcb_route( 'POST', '/profiel', 'lid', function ( $r ) {
-	$id = get_current_user_id();
+/** Naam, tekst en foto opslaan. De foto is altijd geüpload door wie nu is ingelogd. */
+function pcb_profiel_bewaar( $id, $r ) {
+	global $wpdb;
 	if ( isset( $r['naam'] ) ) {
 		$naam = pcb_regel( $r['naam'], 60 );
 		$ok   = pcb_naam_controle( $naam, $id );
@@ -320,18 +321,35 @@ pcb_route( 'POST', '/profiel', 'lid', function ( $r ) {
 		update_user_meta( $id, 'pcb_bio', wp_slash( pcb_tekst( $r['bio'], 200 ) ) );
 	}
 	if ( isset( $r['avatar'] ) ) {
-		global $wpdb;
 		$oud   = (int) get_user_meta( $id, 'pcb_avatar', true );
-		$nieuw = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . pcb_t( 'media' ) . " WHERE id = %d AND user_id = %d AND soort = 'foto' AND bericht_id = 0", $r['avatar'], $id ) );
-		if ( ! $nieuw ) {
+		$nieuw = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . pcb_t( 'media' ) . " WHERE id = %d AND user_id = %d AND soort = 'foto' AND bericht_id = 0", $r['avatar'], get_current_user_id() ) );
+		if ( $r['avatar'] && ! $nieuw ) {
 			return pcb_fout( 'Deze foto werkt niet.' );
 		}
-		update_user_meta( $id, 'pcb_avatar', (int) $nieuw->id );
-		if ( $oud && $oud !== (int) $nieuw->id ) {
+		if ( $nieuw ) {
+			$wpdb->update( pcb_t( 'media' ), array( 'user_id' => $id ), array( 'id' => $nieuw->id ) );
+			update_user_meta( $id, 'pcb_avatar', (int) $nieuw->id );
+		} else {
+			delete_user_meta( $id, 'pcb_avatar' );
+		}
+		if ( $oud && ( ! $nieuw || $oud !== (int) $nieuw->id ) ) {
 			pcb_media_weg( $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . pcb_t( 'media' ) . ' WHERE id = %d', $oud ) ) );
 		}
 	}
 	return array( 'ok' => 1 );
+}
+
+pcb_route( 'POST', '/profiel', 'lid', function ( $r ) {
+	return pcb_profiel_bewaar( get_current_user_id(), $r );
+} );
+
+/** De baas kan het profiel van elk lid aanpassen. */
+pcb_route( 'POST', '/lid/(?P<id>\d+)/profiel', 'baas', function ( $r ) {
+	$id = (int) $r['id'];
+	if ( ! get_user_meta( $id, 'pcb_lid', true ) ) {
+		return pcb_fout( 'Dit lid bestaat niet meer.', 404 );
+	}
+	return pcb_profiel_bewaar( $id, $r );
 } );
 
 pcb_route( 'POST', '/account-weg', 'gast', function ( $r ) {
