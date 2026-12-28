@@ -55,6 +55,21 @@ function toast(tekst) {
   setTimeout(() => t.remove(), 4000);
 }
 
+/** Popup bovenin als er iets binnenkomt terwijl je in de app zit. */
+function popup(m) {
+  if (!m.chat || S.chat?.id === m.chat && !document.hidden) return S.chat && ververs(S.chat).catch(() => {});
+  document.querySelector('.popup')?.remove();
+  const c = S.chats.find(x => x.id === m.chat);
+  const p = h('button', { type: 'button', class: 'popup', 'aria-live': 'polite', onclick: () => { p.remove(); ga('/chat/' + m.chat); } }, c ? chatbeeld(c, 'k') : null,
+    h('span', { class: 'vul' }, h('strong', { class: 'kap' }, m.titel), h('span', { class: 'kap' }, m.kort || m.tekst)));
+  let y0 = 0;
+  p.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
+  p.addEventListener('touchmove', e => { if (y0 - e.touches[0].clientY > 24) p.remove(); }, { passive: true });
+  document.body.append(p); tril([40, 40, 40]);
+  setTimeout(() => p.remove(), 5000);
+  haalchats().then(tekenlijst).catch(() => {});
+}
+
 async function sessie() {
   const r = await fetch(C.app + '?pp=sessie', { cache: 'no-store', credentials: 'same-origin' });
   if (!r.ok) throw new Error('De app is even niet bereikbaar.');
@@ -431,17 +446,18 @@ function installatiehulp() {
     h('p', { class: 'klein' }, 'Op de computer werkt de app gewoon in je browser.'), kopie);
 }
 
-const weggetikt = k => { try { return localStorage.getItem('pcb-tip-' + k); } catch (_) { return null; } };
+/** Een weggetikte tip komt na 3 dagen nog eens terug. */
+const weggetikt = k => { try { return Date.now() - (+localStorage.getItem('pcb-tip-' + k) || 0) < 3 * 864e5; } catch (_) { return false; } };
 
 function tip() {
   const kaart = (k, titel, tekst, knop, fn) => h('div', { class: 'kaart tip' }, h('h3', {}, titel), h('p', { class: 'klein' }, tekst), h('div', { class: 'knoppen' },
     knop && h('button', { type: 'button', class: 'knop s', onclick: fn }, knop),
-    h('button', { type: 'button', class: 'knop s licht', onclick: () => { try { localStorage.setItem('pcb-tip-' + k, 1); } catch (_) {} tekenlijst(); } }, 'Niet nu')));
+    h('button', { type: 'button', class: 'knop s licht', onclick: () => { try { localStorage.setItem('pcb-tip-' + k, Date.now()); } catch (_) {} tekenlijst(); } }, 'Niet nu')));
   if (!alsapp() && !weggetikt('app') && (installeer || mobiel)) {
     return kaart('app', 'Download de app', 'Dan open je hem net als elke andere app, en krijg je meldingen.', 'Download de app', download);
   }
   if (kanpush() && Notification.permission === 'default' && !weggetikt('push')) {
-    return kaart('push', 'Meldingen aanzetten?', 'Dan mis je geen nieuwe berichten.', 'Aanzetten', async () => { await doe(pushaan()); tekenlijst(); });
+    return kaart('push', 'Meldingen aanzetten?', 'Dan krijg je een popup bij een nieuw bericht, net als bij WhatsApp.', 'Aanzetten', async () => { await doe(pushaan()); tekenlijst(); });
   }
   return null;
 }
@@ -512,7 +528,8 @@ async function pushaan() {
     throw new Error('Meldingen aanzetten lukt niet in deze browser.');
   }
   await post('/push', { endpoint: a.endpoint });
-  toast('Meldingen staan aan.');
+  const goed = await post('/push-test', { endpoint: a.endpoint }).catch(() => null);
+  toast('Meldingen staan aan.' + (goed ? ' Je krijgt zo een testmelding.' : ''));
 }
 async function pushuit() {
   const a = await abonnement();
@@ -546,8 +563,19 @@ async function tekenik() {
     return;
   }
   const aan = !!(await abonnement().catch(() => null)) && Notification.permission === 'granted';
-  meld.append(h('p', { class: 'klein' }, aan ? 'Meldingen staan aan op dit apparaat. In een chat kun je ze per groep dempen.' : 'Krijg een melding bij nieuwe berichten.'),
-    h('button', { type: 'button', class: 'knop s ' + (aan ? 'licht' : ''), style: 'justify-self:start', onclick: async () => { await doe(aan ? pushuit() : pushaan()); teken(); } }, aan ? 'Uitzetten' : 'Aanzetten'));
+  const stand = (r, naam) => h('button', { type: 'button', 'aria-pressed': !!ik.rustig === !!r ? 'true' : 'false', onclick: async e => {
+    const kn = e.currentTarget;
+    if (!await doe(post('/push-stand', { rustig: r }))) return;
+    ik.rustig = r; kn.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === kn));
+  } }, naam);
+  meld.append(...[
+    h('p', { class: 'klein' }, aan ? 'Meldingen staan aan op dit apparaat. In een chat kun je ze per groep dempen.' : Notification.permission === 'denied' ? 'Meldingen zijn geblokkeerd. Zet ze aan bij de instellingen van je telefoon: Apps, deze app of je browser, Meldingen.' : 'Krijg een popup bij een nieuw bericht, net als bij WhatsApp.'),
+    aan && h('div', { class: 'segment twee', role: 'group', 'aria-label': 'Hoe vaak' }, stand(0, 'Elk bericht'), stand(1, 'Rustig')),
+    aan && h('p', { class: 'klein' }, 'Rustig: in groepen hooguit één melding per 10 minuten. Privéberichten en antwoorden aan jou komen altijd.'),
+    h('div', { class: 'knoppen' },
+      aan && h('button', { type: 'button', class: 'knop s', onclick: async () => { if (await doe(abonnement().then(a => post('/push-test', { endpoint: a?.endpoint || '' })))) toast('Verstuurd. Je ziet hem binnen een paar tellen.'); } }, 'Testmelding'),
+      h('button', { type: 'button', class: 'knop s ' + (aan ? 'licht' : ''), onclick: async () => { await doe(aan ? pushuit() : pushaan()); teken(); } }, aan ? 'Uitzetten' : 'Aanzetten')),
+  ].filter(Boolean));
 }
 
 /* ---------- Beheer ---------- */
@@ -747,6 +775,8 @@ function gelezen(k) {
   const tot = Math.max(0, ...k.map.keys());
   if (tot <= (k.gelezen || 0)) return;
   k.gelezen = tot;
+  // Melding van deze chat weghalen; die heb je nu gezien.
+  navigator.serviceWorker?.getRegistration(C.app).then(r => r?.getNotifications?.({ tag: 'chat-' + k.id })).then(l => l?.forEach(n => n.close())).catch(() => {});
   post('/chat/' + k.id + '/gelezen', { tot }).then(() => {
     const c = S.chats.find(x => x.id === k.id);
     if (c?.ongelezen) { c.ongelezen = 0; tekenlijst(); }
@@ -1244,7 +1274,7 @@ async function start() {
   polsslag();
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register(C.app + '?pp=sw', { scope: C.app }).catch(() => {});
-    navigator.serviceWorker.addEventListener('message', e => { if (e.data?.open) ga(e.data.open); });
+    navigator.serviceWorker.addEventListener('message', e => { if (e.data?.open) ga(e.data.open); if (e.data?.melding) popup(e.data.melding); });
     // Een abonnement kan zijn vernieuwd of bij een vorig account horen.
     if (S.sessie.ik?.toegang === 'ok') abonnement().then(a => a && Notification.permission === 'granted' && post('/push', { endpoint: a.endpoint })).catch(() => {});
   }

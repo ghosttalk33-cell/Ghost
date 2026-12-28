@@ -116,6 +116,7 @@ function pcb_sessie() {
 			'bio'     => (string) get_user_meta( $id, 'pcb_bio', true ),
 			'email'   => wp_get_current_user()->user_email,
 			'stil'    => pcb_is_gedempt( $id ),
+			'rustig'  => (int) get_user_meta( $id, 'pcb_rustig', true ),
 		) );
 		if ( 'ok' !== $uit['ik']['toegang'] ) {
 			unset( $uit['ik']['email'] );

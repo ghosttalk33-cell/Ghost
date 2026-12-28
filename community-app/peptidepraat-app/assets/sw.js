@@ -27,8 +27,13 @@ self.addEventListener('push', e => {
   e.waitUntil((async () => {
     let m = { titel: 'Nieuw bericht', tekst: 'Open de app om het te lezen.', chat: 0 };
     try { m = await (await fetch(APP + '?pp=laatste', { credentials: 'include', cache: 'no-store' })).json(); } catch (_) {}
+    // App open in beeld: laat de app zelf een popup tonen. iPhones eisen altijd een echte melding.
+    if (!m.test && !/iPhone|iPad|Macintosh/.test(navigator.userAgent)) {
+      const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter(c => c.url.startsWith(APP) && c.visibilityState === 'visible');
+      if (open.length) return open.forEach(c => c.postMessage({ melding: m }));
+    }
     await self.registration.showNotification(m.titel, {
-      body: m.tekst, icon: MAP + 'icoon-192.png?i=3', badge: MAP + 'badge.png?i=3',
+      body: m.tekst, icon: MAP + 'icoon-192.png?i=3', badge: MAP + 'badge.png?i=3', vibrate: [120, 60, 120], timestamp: m.tijd || Date.now(),
       tag: 'chat-' + m.chat, renotify: true, data: { url: APP + (m.chat ? '#/chat/' + m.chat : '') },
     });
   })());

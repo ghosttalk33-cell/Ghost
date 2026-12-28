@@ -88,9 +88,56 @@ function pcb_push_klaar( $bericht ) {
 	global $wpdb;
 	if ( pcb_push_publiek() && $wpdb->get_var( 'SELECT id FROM ' . pcb_t( 'push' ) . ' LIMIT 1' ) ) {
 		wp_schedule_single_event( time(), 'pcb_push', array( (int) $bericht, 0 ) );
-		add_action( 'shutdown', 'spawn_cron' );
+		add_action( 'shutdown', function () use ( $bericht ) {
+			// Kan de server het antwoord alvast afronden, verstuur dan meteen. Anders via WP-Cron.
+			if ( function_exists( 'fastcgi_finish_request' ) && fastcgi_finish_request() ) {
+				wp_clear_scheduled_hook( 'pcb_push', array( (int) $bericht, 0 ) );
+				ignore_user_abort( true );
+				do_action( 'pcb_push', (int) $bericht, 0 );
+			}
+			spawn_cron();
+		} );
 	}
 }
+
+/** Eén lege push. Geeft de antwoordcode van de pushdienst; verlopen adressen worden opgeruimd. */
+function pcb_push_stuur( $s ) {
+	global $wpdb;
+	$a    = wp_safe_remote_post( $s->endpoint, array(
+		'timeout'     => 6,
+		'redirection' => 0,
+		'headers'     => array( 'Authorization' => pcb_push_bewijs( $s->endpoint ), 'TTL' => '86400', 'Urgency' => 'high', 'Content-Length' => '0' ),
+	) );
+	$code = (int) wp_remote_retrieve_response_code( $a );
+	if ( 404 === $code || 410 === $code ) {
+		$wpdb->delete( pcb_t( 'push' ), array( 'id' => $s->id ) );
+	} elseif ( $code >= 200 && $code < 300 ) {
+		$wpdb->update( pcb_t( 'push' ), array( 'gemeld' => pcb_ms() ), array( 'id' => $s->id ) );
+	}
+	return $code;
+}
+
+/** Elk bericht, of rustig: in groepen hooguit één per 10 minuten. */
+pcb_route( 'POST', '/push-stand', 'lid', function ( $r ) {
+	update_user_meta( get_current_user_id(), 'pcb_rustig', empty( $r['rustig'] ) ? 0 : 1 );
+	return array( 'ok' => 1 );
+} );
+
+/** Testmelding naar het apparaat waarop je tikt. */
+pcb_route( 'POST', '/push-test', 'lid', function ( $r ) {
+	global $wpdb;
+	$ik = get_current_user_id();
+	if ( ! pcb_rem( 'pushtest' . $ik, 6, 600 ) ) {
+		return pcb_fout( 'Even wachten. Probeer het over 10 minuten nog eens.', 429 );
+	}
+	$s = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . pcb_t( 'push' ) . ' WHERE user_id = %d AND hash = %s', $ik, hash( 'sha256', (string) $r['endpoint'] ) ) );
+	set_transient( 'pcb_pushtest_' . $ik, 1, 60 );
+	$code = $s ? pcb_push_stuur( $s ) : 0;
+	if ( $code < 200 || $code >= 300 ) {
+		delete_transient( 'pcb_pushtest_' . $ik );
+	}
+	return $code >= 200 && $code < 300 ? array( 'ok' => 1 ) : pcb_fout( 'De testmelding kon niet worden verstuurd. Zet meldingen uit en weer aan, en probeer het nog eens.', 500 );
+} );
 
 add_action( 'pcb_push', function ( $bericht, $na ) {
 	global $wpdb;
@@ -109,22 +156,12 @@ add_action( 'pcb_push', function ( $bericht, $na ) {
 		if ( $s->gedempt || $s->laatst >= $b->id || 'ok' !== pcb_toegang( $s->user_id ) || in_array( (int) $b->user_id, pcb_blokken( $s->user_id ), true ) ) {
 			continue;
 		}
-		// In drukke groepen hooguit één melding per 10 minuten, tot het lid weer gekeken heeft.
+		// Wie "Rustig" koos, krijgt in groepen hooguit één melding per 10 minuten, tot het lid weer gekeken heeft.
 		$direct = 'groep' !== $b->soort || $op === (int) $s->user_id;
-		if ( ! $direct && $s->gemeld > pcb_ms() - 600000 ) {
+		if ( ! $direct && $s->gemeld > pcb_ms() - 600000 && get_user_meta( $s->user_id, 'pcb_rustig', true ) ) {
 			continue;
 		}
-		$a    = wp_safe_remote_post( $s->endpoint, array(
-			'timeout'     => 6,
-			'redirection' => 0,
-			'headers'     => array( 'Authorization' => pcb_push_bewijs( $s->endpoint ), 'TTL' => '86400', 'Urgency' => 'high', 'Content-Length' => '0' ),
-		) );
-		$code = wp_remote_retrieve_response_code( $a );
-		if ( 404 === $code || 410 === $code ) {
-			$wpdb->delete( $p, array( 'id' => $s->id ) );
-		} elseif ( $code >= 200 && $code < 300 ) {
-			$wpdb->update( $p, array( 'gemeld' => pcb_ms() ), array( 'id' => $s->id ) );
-		}
+		pcb_push_stuur( $s );
 	}
 }, 10, 2 );
 
@@ -136,12 +173,24 @@ function pcb_push_laatste() {
 	if ( ! pcb_is_lid() ) {
 		return $uit;
 	}
+	if ( get_transient( 'pcb_pushtest_' . $ik ) ) {
+		delete_transient( 'pcb_pushtest_' . $ik );
+		return array( 'titel' => 'Het werkt! 🎉', 'tekst' => 'Zo zie je een nieuw bericht van ' . pcb_inst( 'naam' ) . '.', 'chat' => 0, 'test' => 1 );
+	}
 	$b = $wpdb->get_row( $wpdb->prepare( 'SELECT b.*, c.soort, c.naam FROM ' . pcb_t( 'berichten' ) . ' b JOIN ' . pcb_t( 'chats' ) . ' c ON c.id = b.chat_id LEFT JOIN ' . pcb_t( 'gelezen' ) . " g ON g.chat_id = b.chat_id AND g.user_id = %d WHERE b.status = 'live' AND b.stil = 0 AND b.user_id <> %d AND b.id > COALESCE(g.laatst, 0) AND COALESCE(g.gedempt, 0) = 0 AND (c.soort <> 'prive' OR c.lid_a = %d OR c.lid_b = %d) ORDER BY b.id DESC LIMIT 1", $ik, $ik, $ik, $ik ) );
 	if ( $b ) {
-		$van          = pcb_naam( $b->user_id );
-		$uit['titel'] = 'prive' === $b->soort ? $van : $b->naam;
-		$uit['tekst'] = ( 'groep' === $b->soort ? $van . ': ' : '' ) . pcb_kort( $b, 140 );
+		// De laatste ongelezen berichten uit deze chat onder elkaar, het nieuwste onderaan.
+		$waar   = $wpdb->prepare( ' FROM ' . pcb_t( 'berichten' ) . " WHERE chat_id = %d AND status = 'live' AND stil = 0 AND user_id <> %d AND id > (SELECT COALESCE(MAX(laatst), 0) FROM " . pcb_t( 'gelezen' ) . ' WHERE chat_id = %d AND user_id = %d)', $b->chat_id, $ik, $b->chat_id, $ik );
+		$aantal = (int) $wpdb->get_var( 'SELECT COUNT(*)' . $waar );
+		$regels = array();
+		foreach ( array_reverse( $wpdb->get_results( 'SELECT *' . $waar . ' ORDER BY id DESC LIMIT 4' ) ) as $x ) {
+			$regels[] = ( 'groep' === $b->soort ? pcb_naam( $x->user_id ) . ': ' : '' ) . pcb_kort( $x, $aantal > 1 ? 80 : 140 );
+		}
+		$uit['titel'] = ( 'prive' === $b->soort ? pcb_naam( $b->user_id ) : $b->naam ) . ( $aantal > 1 ? ' (' . $aantal . ' nieuw)' : '' );
+		$uit['tekst'] = implode( "\n", $regels );
+		$uit['kort']  = end( $regels );
 		$uit['chat']  = (int) $b->chat_id;
+		$uit['tijd']  = (int) $b->tijd;
 	}
 	return $uit;
 }
