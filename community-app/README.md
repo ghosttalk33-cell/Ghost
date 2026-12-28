@@ -21,7 +21,7 @@ Bijwerken: upload de nieuwe zip op dezelfde manier en kies "Huidige vervangen". 
 | Meepraten in groepen, foto's, PDF, spraak, polls | ✅ | ✅ | ✅ |
 | Video, inplannen, versturen zonder melding, vastzetten | ✅ | ✅ | |
 | Leden toelaten, stilzetten, verbannen, berichten wissen | ✅ | ✅ | |
-| Groepen maken, moderators kiezen, instellingen | ✅ | | |
+| Groepen maken en ordenen, moderators kiezen, profielen aanpassen, overzicht, logboek, instellingen | ✅ | | |
 
 Privéberichten kan niemand meelezen, ook de baas niet. Alleen een bericht dat een lid zelf meldt, verschijnt bij Beheer.
 
@@ -31,6 +31,6 @@ De plugin zet zelf "App" in het hoofdmenu, een blok op /community/ en een stukje
 
 ## Techniek
 
-PHP 7.4+ en WordPress 6.0+, zonder externe diensten. Eigen tabellen (`wp_pcb_*`), bestanden in `uploads/community/`. Nieuwe berichten worden elke 2,5 seconde opgehaald zolang een chat open is.
+PHP 7.4+ en WordPress 6.0+, zonder externe diensten. Eigen tabellen (`wp_pcb_*`), bestanden in `uploads/community/`. Zolang een chat open is, kijkt de app elke 2,5 seconde in een klein vast bestandje (`uploads/community/puls/`) of er iets nieuws is. Alleen dan wordt WordPress zelf gebruikt.
 
 Zip opnieuw maken: `cd community-app && rm -f peptidepraat-app.zip && zip -rX peptidepraat-app.zip peptidepraat-app`

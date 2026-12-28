@@ -82,7 +82,7 @@ function pcb_pagina() {
 	$up    = wp_parse_url( wp_get_upload_dir()['baseurl'] );
 	$eigen = "'self' " . $up['scheme'] . '://' . $up['host'] . ( isset( $up['port'] ) ? ':' . $up['port'] : '' );
 	header( 'Content-Type: text/html; charset=utf-8' );
-	header( "Content-Security-Policy: default-src 'none'; script-src $eigen; style-src $eigen 'unsafe-inline'; img-src $eigen data: blob:; media-src $eigen blob:; font-src $eigen; connect-src $eigen; manifest-src 'self'; worker-src 'self'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" );
+	header( "Content-Security-Policy: default-src 'none'; script-src $eigen; style-src $eigen 'unsafe-inline'; img-src $eigen data: blob:; media-src $eigen blob:; font-src $eigen; connect-src $eigen blob:; manifest-src 'self'; worker-src 'self'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" );
 	header( 'Referrer-Policy: strict-origin-when-cross-origin' );
 	header( 'Permissions-Policy: camera=(), geolocation=(), microphone=(self)' );
 	$config = array(

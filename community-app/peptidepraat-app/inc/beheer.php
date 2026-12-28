@@ -59,6 +59,7 @@ pcb_route( 'GET', '/beheer', 'staf', function () {
 			'berichten' => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $b WHERE status = 'live' AND tijd > %d", $week ) ),
 			'actief'    => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT user_id) FROM $b WHERE tijd > %d", $week ) ),
 		),
+		'overzicht'   => pcb_is_baas() ? pcb_overzicht() : null,
 		'uitnodiging' => pcb_app_url() . '#/uitnodiging/' . pcb_inst( 'uitnodiging' ),
 	);
 	// Voorstel voor een eerste bericht in groepen waar nog niets staat.
@@ -87,6 +88,7 @@ pcb_route( 'POST', '/lid/(?P<id>\d+)/actie', 'staf', function ( $r ) {
 			delete_user_meta( $id, 'pcb_wacht' );
 			pcb_begin_gelezen( $id );
 			$u = get_userdata( $id );
+			pcb_push_lid( $id, 'Je bent erbij! 🎉', 'Je bent toegelaten tot ' . pcb_inst( 'naam' ) . '. Tik om mee te praten.', '/' );
 			wp_mail( $u->user_email, 'Je bent toegelaten tot ' . pcb_inst( 'naam' ), "Welkom!\n\nJe aanmelding is goedgekeurd. Je kunt nu meepraten:\n" . pcb_app_url() );
 			break;
 		case 'afwijzen':
@@ -119,12 +121,16 @@ pcb_route( 'POST', '/lid/(?P<id>\d+)/actie', 'staf', function ( $r ) {
 		default:
 			return pcb_fout( 'Onbekende actie.' );
 	}
+	pcb_log( $r['actie'], $id );
+	pcb_puls_alles();
 	return array( 'ok' => 1 );
 } );
 
 pcb_route( 'POST', '/rapport/(?P<id>\d+)/klaar', 'staf', function ( $r ) {
 	global $wpdb;
 	$wpdb->update( pcb_t( 'rapporten' ), array( 'klaar' => 1 ), array( 'id' => (int) $r['id'] ) );
+	pcb_log( 'klacht', (int) $wpdb->get_var( $wpdb->prepare( 'SELECT b.user_id FROM ' . pcb_t( 'rapporten' ) . ' r JOIN ' . pcb_t( 'berichten' ) . ' b ON b.id = r.bericht_id WHERE r.id = %d', $r['id'] ) ) );
+	pcb_puls( 0 );
 	return array( 'ok' => 1 );
 } );
 
@@ -138,20 +144,26 @@ pcb_route( 'POST', '/chats/bewaar', 'baas', function ( $r ) {
 		'map'          => pcb_regel( $r['map'], 30 ),
 		'openbaar'     => 'kanaal' === $r['soort'] && ! empty( $r['openbaar'] ) ? 1 : 0,
 		'dicht'        => empty( $r['dicht'] ) ? 0 : 1,
+		'boven'        => empty( $r['boven'] ) ? 0 : 1,
 	);
 	if ( '' === $d['naam'] ) {
 		return pcb_fout( 'Geef de chat een naam.' );
 	}
 	if ( (int) $r['id'] ) {
 		if ( null === $r['map'] ) {
-			unset( $d['map'] ); // Een oudere app kent mappen niet; laat ze dan staan.
+			unset( $d['map'], $d['boven'] ); // Een oudere app kent mappen niet; laat ze dan staan.
 		}
 		$wpdb->update( pcb_t( 'chats' ), $d, array( 'id' => (int) $r['id'] ) );
+		pcb_log( 'groep-pas', 0, $d['naam'] );
+		pcb_puls( (int) $r['id'] );
 		return array( 'id' => (int) $r['id'] );
 	}
 	$d['volgorde'] = 1 + (int) $wpdb->get_var( 'SELECT MAX(volgorde) FROM ' . pcb_t( 'chats' ) );
 	$wpdb->insert( pcb_t( 'chats' ), $d );
-	return array( 'id' => (int) $wpdb->insert_id );
+	$id = (int) $wpdb->insert_id;
+	pcb_log( 'groep', 0, $d['naam'] );
+	pcb_puls( 0 );
+	return array( 'id' => $id );
 } );
 
 pcb_route( 'POST', '/chats/(?P<id>\d+)/weg', 'baas', function ( $r ) {
@@ -166,6 +178,8 @@ pcb_route( 'POST', '/chats/(?P<id>\d+)/weg', 'baas', function ( $r ) {
 	$wpdb->delete( pcb_t( 'berichten' ), array( 'chat_id' => $c->id ) );
 	$wpdb->delete( pcb_t( 'gelezen' ), array( 'chat_id' => $c->id ) );
 	$wpdb->delete( pcb_t( 'chats' ), array( 'id' => $c->id ) );
+	pcb_log( 'groep-weg', 0, $c->naam );
+	pcb_puls( $c->id );
 	return array( 'ok' => 1 );
 } );
 
@@ -176,6 +190,7 @@ pcb_route( 'POST', '/instellingen', 'baas', function ( $r ) {
 		'afzender'    => sanitize_email( (string) $r['afzender'] ),
 		'regels'      => pcb_tekst( $r['regels'], 4000 ),
 		'woorden'     => pcb_tekst( $r['woorden'], 4000 ),
+		'dosering'    => in_array( $r['dosering'], array( 'waarschuwen', 'blokkeren', 'uit' ), true ) ? $r['dosering'] : pcb_inst( 'dosering' ),
 		'registratie' => in_array( $r['registratie'], array( 'open', 'keuren', 'link' ), true ) ? $r['registratie'] : 'keuren',
 	);
 	foreach ( array( 'dm', 'links', 'artikelen', 'website' ) as $k ) {
@@ -186,6 +201,7 @@ pcb_route( 'POST', '/instellingen', 'baas', function ( $r ) {
 	}
 	$website = (int) pcb_inst( 'website' );
 	pcb_inst_bewaar( $n );
+	pcb_log( 'inst' );
 	if ( $website !== $n['website'] ) {
 		pcb_cache_leeg();
 	}
@@ -195,5 +211,6 @@ pcb_route( 'POST', '/instellingen', 'baas', function ( $r ) {
 /** Nieuwe uitnodigingslink; de oude werkt dan niet meer. */
 pcb_route( 'POST', '/uitnodiging/nieuw', 'baas', function () {
 	pcb_inst_bewaar( array( 'uitnodiging' => wp_generate_password( 12, false ) ) );
+	pcb_log( 'link' );
 	return array( 'ok' => 1 );
 } );

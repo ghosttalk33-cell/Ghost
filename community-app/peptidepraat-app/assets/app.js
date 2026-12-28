@@ -32,6 +32,8 @@ const PADEN = {
   vast: 'M9 4h6l-1 6 3.5 3.5h-11L10 10zM12 13.5V20', antwoord: 'M10 6L4 11.5 10 17M4.5 11.5H14c3.5 0 6 2.3 6 6', kopie: 'M9 9h11v11H9zM5 15H4V4h11v1', pen: 'M4 20l1-4.5L16.5 4 20 7.5 8.5 19z',
   weg: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', vlag: 'M6 21V4h12l-2.5 4L18 12H6', oog: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 14.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
   foto: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9v.01', bestand: 'M6 3h8l4 4v14H6zM14 3v4h4', poll: 'M5 20V10M12 20V4M19 20v-7', klok: 'M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17zM12 7.500V12l3 2',
+  door: 'M14 6l6 5.500-6 5.500M19.500 11.500H10c-3.500 0-6 2.300-6 6', omhoog: 'M12 19V5M6 11l6-6 6 6', omlaag: 'M12 5v14M6 13l6 6 6-6', ster: 'M12 4l2.500 5.200 5.700.8-4.100 4 1 5.700-5.100-2.700-5.100 2.700 1-5.700-4.100-4 5.700-.8z', lijst: 'M8 6h12M8 12h12M8 18h12M4 6v.01M4 12v.01M4 18v.01',
+  camera: 'M4 7.500h3.500L9 5h6l1.500 2.500H20V19H4zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z', stop: 'M7 7h10v10H7z', slot: 'M6.500 11h11v9h-11zM8.500 11V8a3.500 3.500 0 0 1 7 0v3',
   deel: 'M12 15V3.5M8 7l4-4 4 4M8 10.500H5.500V21h13V10.500H16', telefoon: 'M7 2.500h10v19H7zM11 18.500h2',
   map: 'M3.500 7.500a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2v7.500a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z',
   megafoon: 'M4 10v4h3l8 4.500v-13L7 10zM7 14l1.500 5.500h2.500L9.800 15.300M18 9.500a3.500 3.500 0 0 1 0 5', microscoop: 'M10 3.500l4 1.500-3 8-4-1.500zM6 11l6.500 2.500M13.500 7.500a6 6 0 0 1 1.500 11.500M5 20.500h14M8 17h5',
@@ -58,10 +60,11 @@ function toast(tekst) {
 
 /** Popup bovenin als er iets binnenkomt terwijl je in de app zit. */
 function popup(m) {
-  if (!m.chat || S.chat?.id === m.chat && !document.hidden) return S.chat && ververs(S.chat).catch(() => {});
+  if (m.pad && S.sessie.ik?.toegang === 'wacht') return kijkofertoegang();
+  if (!m.chat && !m.pad || m.chat && S.chat?.id === m.chat && !document.hidden) return S.chat && ververs(S.chat).catch(() => {});
   document.querySelector('.popup')?.remove();
   const c = S.chats.find(x => x.id === m.chat);
-  const p = h('button', { type: 'button', class: 'popup', 'aria-live': 'polite', onclick: () => { p.remove(); ga('/chat/' + m.chat); } }, c ? chatbeeld(c, 'k') : null,
+  const p = h('button', { type: 'button', class: 'popup', 'aria-live': 'polite', onclick: () => { p.remove(); ga(m.pad || '/chat/' + m.chat); } }, c ? chatbeeld(c, 'k') : null,
     h('span', { class: 'vul' }, h('strong', { class: 'kap' }, m.titel), h('span', { class: 'kap' }, m.kort || m.tekst)));
   let y0 = 0;
   p.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
@@ -102,7 +105,7 @@ async function api(methode, pad, data, opnieuw) {
     return api(methode, pad, data, true);
   }
   const f = new Error(j?.message || (r.status === 413 ? 'Dit bestand is te groot.' : 'Er ging iets mis. Probeer het opnieuw.'));
-  f.status = r.status;
+  f.status = r.status; f.code = j?.code;
   throw f;
 }
 const get = pad => api('GET', pad);
@@ -124,6 +127,8 @@ function zetthema(t) {
   document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.content = isdonker() ? '#060b16' : '#f6f8fc'; });
 }
 zetthema();
+const letters = () => { try { return localStorage.getItem('pcb-letters') || '100%'; } catch (_) { return '100%'; } };
+document.documentElement.style.fontSize = letters();
 systeemdonker.addEventListener('change', () => zetthema());
 const naamkleur = id => (isdonker() ? NAAMKLEUR_DONKER : KLEUREN)[id % 8];
 function avatar(lid, klasse) {
@@ -150,7 +155,15 @@ const kortetijd = t => dag(t) === new Date().toDateString() ? klok(t) : new Date
 const moment = t => new Date(t).toLocaleString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Links klikbaar maken en *vet* tonen. */
-function opmaak(tekst) {
+function opmaak(tekst, noemt = []) {
+  if (noemt.length) {
+    const namen = noemt.map(l => l.naam).sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    return tekst.split(new RegExp('(@(?:' + namen.join('|') + '))(?![\\p{L}\\p{N}])', 'giu')).map((deel, i) => {
+      if (i % 2 === 0) return opmaak(deel);
+      const l = noemt.find(x => x.naam.toLowerCase() === deel.slice(1).toLowerCase()), ik = S.sessie.ik;
+      return h('button', { type: 'button', class: 'noem' + (l && l.id === ik?.id ? ' ik' : ''), onclick: () => l && ik && toonlid(l.id) }, deel);
+    });
+  }
   const uit = [];
   let rest = 0;
   for (const m of tekst.matchAll(/https?:\/\/[^\s<>"]+|(?<![\p{L}\p{N}*])\*([^*\n]+)\*(?![\p{L}\p{N}*])/gu)) {
@@ -194,12 +207,13 @@ function veegdicht(d) {
   };
   d.addEventListener('touchend', los); d.addEventListener('touchcancel', los);
 }
-function vraag(titel, tekst, knop, gevaar) {
+function vraag(titel, tekst, knop, gevaar, liever) {
   return new Promise(klaar => {
     let ja = false;
     const d = blad(h('h2', {}, titel), tekst && h('p', {}, tekst), h('div', { class: 'knoppen' },
-      h('button', { type: 'button', class: 'knop' + (gevaar ? ' gevaar' : ''), onclick: () => { ja = true; d.close(); } }, knop),
-      h('button', { type: 'button', class: 'knop licht', onclick: () => d.close() }, 'Annuleren')));
+      liever && h('button', { type: 'button', class: 'knop', onclick: () => d.close() }, liever),
+      h('button', { type: 'button', class: 'knop' + (gevaar ? ' gevaar' : liever ? ' licht' : ''), onclick: () => { ja = true; d.close(); } }, knop),
+      !liever && h('button', { type: 'button', class: 'knop licht', onclick: () => d.close() }, 'Annuleren')));
     d.addEventListener('close', () => klaar(ja));
   });
 }
@@ -209,8 +223,44 @@ function menu(boven, keuzes) {
     h('button', { type: 'button', class: gevaar ? 'gevaar' : '', onclick: () => { d.close(); fn(); } }, icoon(i), t))));
   return d;
 }
-function beeld(src) {
-  const d = h('dialog', { class: 'beeld', 'aria-label': 'Foto', onclick: () => d.close(), onclose: () => d.remove() }, h('img', { src, alt: 'Foto op volledig scherm' }), icoonknop('sluit', 'Sluiten', () => d.close(), 'sluit'));
+/** Foto op volledig scherm: knijpen of dubbeltikken om in te zoomen, vegen voor de volgende, omlaag om te sluiten. */
+function beeld(src, lijst = [src]) {
+  let nr = Math.max(0, lijst.indexOf(src)), z = 1, x = 0, y = 0, tik = 0, begin = null;
+  const vingers = new Map();
+  const img = h('img', { alt: 'Foto op volledig scherm', draggable: 'false' });
+  const zet = zacht => { img.style.transition = zacht ? 'transform .2s' : ''; img.style.transform = `translate(${x}px,${y}px) scale(${z})`; };
+  const teller = h('span', { class: 'teller', hidden: lijst.length < 2 });
+  const opslaan = h('a', { class: 'kn-icoon opslaan', 'aria-label': 'Foto opslaan', title: 'Foto opslaan' }, icoon('omlaag'));
+  const naar = n => { nr = (n + lijst.length) % lijst.length; z = 1; x = y = 0; zet(); img.src = opslaan.href = lijst[nr]; opslaan.download = 'peptidepraat-foto.jpg'; teller.textContent = nr + 1 + ' van ' + lijst.length; };
+  const grens = () => { const mx = innerWidth * (z - 1) / 2, my = innerHeight * (z - 1) / 2; x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y)); };
+  const stand = () => { const p = [...vingers.values()]; begin = { x, y, z, px: p.reduce((a, q) => a + q.x, 0) / p.length, py: p.reduce((a, q) => a + q.y, 0) / p.length, ver: p[1] ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0 }; };
+  const vak = h('div', { class: 'foto-vak',
+    onpointerdown: e => { vingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); vak.setPointerCapture(e.pointerId); stand(); },
+    onpointermove: e => {
+      if (!vingers.has(e.pointerId)) return;
+      vingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const p = [...vingers.values()], px = p.reduce((a, q) => a + q.x, 0) / p.length, py = p.reduce((a, q) => a + q.y, 0) / p.length;
+      if (p[1] && begin.ver) z = Math.max(1, Math.min(6, begin.z * Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) / begin.ver));
+      x = begin.x * z / begin.z + px - begin.px; y = begin.y * z / begin.z + py - begin.py;
+      if (z > 1) grens(); else if (!p[1]) { if (Math.abs(x) > Math.abs(y)) y = 0; else x = 0; }
+      zet();
+    },
+    onpointerup: e => {
+      const los = vingers.size === 1; vingers.delete(e.pointerId);
+      if (!los) return stand();
+      if (z === 1) {
+        if (y > 110) return d.close();
+        if (Math.abs(x) > 70 && lijst.length > 1) return naar(nr + (x < 0 ? 1 : -1));
+        const stil = Math.hypot(x, y) < 8; x = y = 0; zet(true);
+        if (!stil) return;
+      }
+      if (Math.hypot(e.clientX - begin.px, e.clientY - begin.py) > 8) return;
+      if (Date.now() - tik < 320) { tik = 0; if (z > 1) { z = 1; x = y = 0; } else { z = 2.5; x = (innerWidth / 2 - e.clientX) * 1.5; y = (innerHeight / 2 - e.clientY) * 1.5; grens(); } zet(true); } else tik = Date.now();
+    },
+    onpointercancel: e => { vingers.delete(e.pointerId); if (z === 1) x = y = 0; zet(true); },
+    onwheel: e => { e.preventDefault(); z = Math.max(1, Math.min(6, z * (e.deltaY < 0 ? 1.15 : .87))); grens(); zet(); } }, img);
+  const d = h('dialog', { class: 'beeld', 'aria-label': 'Foto', onclose: () => d.remove(), onkeydown: e => { if (lijst.length > 1 && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) naar(nr + (e.key === 'ArrowRight' ? 1 : -1)); } }, vak, teller, opslaan, icoonknop('sluit', 'Sluiten', () => d.close(), 'sluit'));
+  naar(nr);
   document.body.append(d);
   d.showModal();
 }
@@ -261,8 +311,9 @@ function welkomscherm(stap) {
     const ban = s.ik.toegang === 'ban';
     kern = [merk(true), h('div', { class: 'kaart' },
       h('h2', {}, ban ? 'Je hebt geen toegang meer' : 'Je aanmelding is binnen'),
-      h('p', {}, ban ? 'De beheerder heeft je toegang ingetrokken.' : 'De beheerder kijkt er zo snel mogelijk naar. Je krijgt een mail als je bent toegelaten.'),
-      !ban && h('button', { type: 'button', class: 'knop', onclick: async () => { await doe(sessie().then(haalchats)); teken(); } }, 'Opnieuw kijken'),
+      h('p', {}, ban ? 'De beheerder heeft je toegang ingetrokken.' : 'De beheerder kijkt er zo snel mogelijk naar. Laat je een melding sturen, dan weet je het meteen. Je krijgt ook een mail.'),
+      !ban && kanpush() && Notification.permission !== 'granted' && h('button', { type: 'button', class: 'knop', onclick: async e => { const kn = e.currentTarget; if (await doe(pushaan().then(() => 1))) kn.remove(); } }, 'Stuur me een melding'),
+      !ban && h('button', { type: 'button', class: 'knop licht', onclick: kijkofertoegang }, 'Opnieuw kijken'),
       !ban && downloadknop(),
       h('button', { type: 'button', class: 'knop licht', onclick: uitloggen }, 'Uitloggen'),
       h('button', { type: 'button', class: 'tekstknop', onclick: accountweg }, 'Mijn account verwijderen'))];
@@ -277,8 +328,19 @@ function welkomscherm(stap) {
       h('button', { type: 'button', class: 'tekstknop', onclick: naar('/welkom') }, 'Terug')];
   } else if (stap === 'vergeten') {
     kern = [merk(true), h('div', { class: 'kaart' }, h('h2', {}, 'Wachtwoord vergeten'),
-      formulier([veld('E-mailadres', h('input', { name: 'email', type: 'email', autocomplete: 'email', required: true }))], 'Stuur mij een link',
-        async (d, f) => { await post('/vergeten', d); f.replaceWith(h('p', {}, 'Als dit adres bij ons bekend is, staat er zo een link in je mail.'), spamtip('Geen mail')); })),
+      formulier([veld('E-mailadres', h('input', { name: 'email', type: 'email', autocomplete: 'email', required: true }))], 'Stuur mij een code',
+        async (d, f) => {
+          await post('/vergeten', d);
+          const code = h('input', { name: 'code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 7, required: true });
+          f.replaceWith(h('p', {}, 'Als dit adres bij ons bekend is, staat er zo een code van 6 cijfers in je mail. Ben je beheerder, dan krijg je een link.'), spamtip('Geen mail'),
+            formulier([veld('Code', code), veld('Nieuw wachtwoord', h('input', { name: 'wachtwoord', type: 'password', minlength: 10, autocomplete: 'new-password', required: true }), 'Minstens 10 tekens.')], 'Opslaan en inloggen', async g => {
+              await post('/herstel', { ...g, email: d.email });
+              toast('Je nieuwe wachtwoord is opgeslagen.');
+              try { await post('/login', { email: d.email, wachtwoord: g.wachtwoord }); } catch (e) { location.hash = '/inloggen'; throw e; }
+              await na();
+            }));
+          code.focus();
+        })),
       h('button', { type: 'button', class: 'tekstknop', onclick: naar('/inloggen') }, 'Terug naar inloggen')];
   } else if (stap === 'aanmelden') {
     const kaart = h('div', { class: 'kaart' });
@@ -324,6 +386,7 @@ function welkomscherm(stap) {
 async function uitloggen() {
   await pushuit().catch(() => {});
   await doe(post('/uitloggen'));
+  try { localStorage.removeItem('pcb-concept'); } catch (_) {}
   location.hash = '/';
   location.reload();
 }
@@ -370,7 +433,7 @@ function zetlinks(titel, inhoud, extra, terug) {
 
 async function haalchats() {
   const r = await get('/chats');
-  S.chats = r.chats; S.beheer = r.beheer;
+  S.chats = r.chats; S.beheer = r.beheer; S.lijstpuls = r.puls;
 }
 
 function chatregel(c) {
@@ -379,7 +442,8 @@ function chatregel(c) {
     h('span', { class: 'vul' },
       h('span', { class: 'rij', style: 'justify-content:space-between' }, h('span', { class: 'naam kap' }, c.naam), l && h('time', {}, kortetijd(l.tijd))),
       h('span', { class: 'rij', style: 'justify-content:space-between' },
-        h('span', { class: 'klein kap' }, l ? (l.ik ? 'Jij: ' : l.van && c.soort === 'groep' ? l.van + ': ' : '') + l.tekst : c.omschrijving),
+        h('span', { class: 'klein kap' }, concepten[c.id] && S.chat?.id !== c.id ? [h('b', { class: 'concept' }, 'Concept: '), concepten[c.id]] : l ? (l.ik ? 'Jij: ' : l.van && c.soort === 'groep' ? l.van + ': ' : '') + l.tekst : c.omschrijving),
+        c.genoemd ? h('span', { class: 'tel', 'aria-label': 'Je bent genoemd' }, '@') : null,
         c.ongelezen ? h('span', { class: 'tel' + (c.gedempt ? ' stil' : ''), 'aria-label': c.ongelezen + ' ongelezen' }, c.ongelezen > 99 ? '99+' : c.ongelezen) : null)));
 }
 
@@ -472,9 +536,12 @@ function mapregel(naam, groepen) {
     h('span', { class: 'vul' },
       h('span', { class: 'rij', style: 'justify-content:space-between' }, h('span', { class: 'naam kap' }, naam), l && h('time', {}, kortetijd(l.tijd))),
       h('span', { class: 'rij', style: 'justify-content:space-between' },
-        h('span', { class: 'klein kap' }, eerst?.laatst ? eerst.naam + ': ' + eerst.laatst.tekst : opnaam(groepen).map(c => c.naam).join(', ')),
+        h('span', { class: 'klein kap' }, eerst?.laatst ? eerst.naam + ': ' + eerst.laatst.tekst : inmap(groepen).map(c => c.naam).join(', ')),
         n ? h('span', { class: 'tel' + (telt.length ? '' : ' stil'), 'aria-label': n + ' ongelezen' }, n > 99 ? '99+' : n) : h('span', { class: 'verder', 'aria-hidden': 'true' }, icoon('terug')))));
 }
+const zelfdeprovincie = c => { const p = S.sessie.ik?.provincie, n = x => x.normalize('NFD').toLowerCase().replace(/[^a-z]/g, '').replace(/^noordbrabant$/, 'brabant').replace(/^fryslan$/, 'friesland'); return !!p && c.soort !== 'prive' && n(c.naam) === n(p); };
+/** Op alfabet, met je eigen provincie bovenaan. */
+const inmap = l => { const o = opnaam(l); return [...o.filter(zelfdeprovincie), ...o.filter(c => !zelfdeprovincie(c))]; };
 const opnaam = l => [...l].sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
 
 let hoofdpos = 0, vorigemap = '';
@@ -487,7 +554,7 @@ function tekenlijst() {
   const boven = zelfde ? nu : S.map ? 0 : hoofdpos;
   vorigemap = S.map;
   const nieuw = s.ik.baas && icoonknop('plus', 'Nieuwe groep of kanaal', () => chatformulier(null, S.map));
-  if (S.map) zetlinks(S.map, opnaam(in_).map(chatregel), nieuw, () => ga('/'));
+  if (S.map) zetlinks(S.map, inmap(in_).map(c => zelfdeprovincie(c) ? [chatregel(c), h('p', { class: 'eigen klein' }, icoon('ster'), 'Jouw provincie')] : chatregel(c)), nieuw, () => ga('/'));
   else {
     const gehad = new Set();
     zetlinks(s.naam, [tip(), S.chats.length ? S.chats.map(c => {
@@ -495,7 +562,7 @@ function tekenlijst() {
       if (gehad.has(c.map)) return null;
       gehad.add(c.map);
       return mapregel(c.map, S.chats.filter(x => x.map === c.map));
-    }) : h('p', { class: 'inhoud' }, 'Er zijn nog geen chats.')], nieuw);
+    }) : h('p', { class: 'inhoud' }, 'Er zijn nog geen chats.')], [icoonknop('zoek', 'Zoeken in alle chats', zoekalles, 'stil'), nieuw]);
   }
   links.querySelector('.paneel').scrollTop = boven;
 }
@@ -604,9 +671,16 @@ async function tekenik() {
       veld('Naam in de app', h('input', { name: 'naam', maxlength: 30, required: true, value: ik.naam })),
       veld('Over mij', h('textarea', { name: 'bio', maxlength: 200, value: ik.bio }), 'Zichtbaar voor alle leden. Zet hier geen gezondheidsgegevens neer.'),
     ], 'Opslaan', async d => { await post('/profiel', d); await sessie(); toast('Opgeslagen.'); teken(); }),
+    h('div', { class: 'kaart' }, h('h3', {}, 'Jouw provincie'), provinciekeuze(), h('p', { class: 'klein' }, 'Je groep staat dan bovenaan bij Provincies. Andere leden zien dit niet.')),
     meld,
     h('div', { class: 'kaart' }, h('h3', {}, 'Weergave'), h('div', { class: 'segment', role: 'group', 'aria-label': 'Weergave' }, [['auto', 'telefoon', 'Automatisch'], ['licht', 'zon', 'Licht'], ['donker', 'maan', 'Donker']].map(([t, i, n]) =>
-      h('button', { type: 'button', 'aria-pressed': thema() === t ? 'true' : 'false', onclick: e => { zetthema(t); tril(8); e.currentTarget.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === e.currentTarget)); } }, icoon(i), n)))),
+      h('button', { type: 'button', 'aria-pressed': thema() === t ? 'true' : 'false', onclick: e => { zetthema(t); tril(8); e.currentTarget.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === e.currentTarget)); } }, icoon(i), n))),
+      h('h3', {}, 'Letters'), h('div', { class: 'segment', role: 'group', 'aria-label': 'Grootte van de letters' }, [['100%', 'Gewoon'], ['112.5%', 'Groot'], ['125%', 'Extra groot']].map(([m, n]) =>
+        h('button', { type: 'button', 'aria-pressed': letters() === m ? 'true' : 'false', onclick: e => { try { localStorage.setItem('pcb-letters', m); } catch (_) {} document.documentElement.style.fontSize = m; e.currentTarget.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === e.currentTarget)); } }, n)))),
+    h('details', { class: 'kaart' }, h('summary', {}, 'Wachtwoord wijzigen'), formulier([
+      veld('Huidig wachtwoord', h('input', { name: 'oud', type: 'password', autocomplete: 'current-password', required: true })),
+      veld('Nieuw wachtwoord', h('input', { name: 'nieuw', type: 'password', minlength: 10, autocomplete: 'new-password', required: true }), 'Minstens 10 tekens. Je andere apparaten worden uitgelogd.'),
+    ], 'Wijzigen', async (g, f) => { await post('/wachtwoord', g); f.reset(); await sessie(); toast('Je wachtwoord is gewijzigd.'); })),
     downloadknop(),
     h('details', { class: 'kaart' }, h('summary', {}, 'Huisregels'), regellijst()),
     h('div', { class: 'stapel' }, h('p', { class: 'klein' }, 'Ingelogd als ' + ik.email),
@@ -625,7 +699,7 @@ async function tekenik() {
   meld.append(...[
     h('p', { class: 'klein' }, aan ? 'Meldingen staan aan op dit apparaat. In een chat kun je ze per groep dempen.' : Notification.permission === 'denied' ? 'Meldingen zijn geblokkeerd. Zet ze aan bij de instellingen van je telefoon: Apps, deze app of je browser, Meldingen.' : 'Krijg een popup bij een nieuw bericht, net als bij WhatsApp.'),
     aan && h('div', { class: 'segment twee', role: 'group', 'aria-label': 'Hoe vaak' }, stand(0, 'Elk bericht'), stand(1, 'Rustig')),
-    aan && h('p', { class: 'klein' }, 'Rustig: in groepen hooguit één melding per 10 minuten. Privéberichten en antwoorden aan jou komen altijd.'),
+    aan && h('p', { class: 'klein' }, 'Rustig: in groepen hooguit één melding per 10 minuten. Privéberichten, antwoorden aan jou en berichten met @jouw naam komen altijd.'),
     h('div', { class: 'knoppen' },
       aan && h('button', { type: 'button', class: 'knop s', onclick: async () => { if (await doe(abonnement().then(a => post('/push-test', { endpoint: a?.endpoint || '' })))) toast('Verstuurd. Je ziet hem binnen een paar tellen.'); } }, 'Testmelding'),
       h('button', { type: 'button', class: 'knop s ' + (aan ? 'licht' : ''), onclick: async () => { await doe(aan ? pushuit() : pushaan()); teken(); } }, aan ? 'Uitzetten' : 'Aanzetten')),
@@ -674,13 +748,17 @@ async function tekenbeheer() {
 
     ik.baas && h('section', { class: 'stapel' }, h('h3', {}, 'Groepen en kanalen'),
       h('div', { style: 'margin:0 -1rem' }, S.chats.filter(c => c.soort !== 'prive').sort((x, y) => x.volgorde - y.volgorde).map(c => h('button', { type: 'button', class: 'regel', onclick: () => chatformulier(c) }, chatbeeld(c, 'k'), h('span', { class: 'vul' }, h('span', { class: 'naam' }, c.naam), h('span', { class: 'klein', style: 'display:block' }, c.soort === 'kanaal' ? 'Alleen jij en je moderators plaatsen' : c.dicht ? 'Gesloten' : 'Iedereen praat mee', c.map && ' · ' + c.map)), icoon('pen')))),
-      h('button', { type: 'button', class: 'knop licht', onclick: () => chatformulier() }, 'Groep of kanaal toevoegen')),
+      h('div', { class: 'knoppen' }, h('button', { type: 'button', class: 'knop licht', onclick: () => chatformulier() }, 'Groep toevoegen'), h('button', { type: 'button', class: 'knop licht', onclick: () => volgorde(i.sorteer) }, 'Volgorde'))),
+
+    b.overzicht && overzicht(b.overzicht),
+    ik.baas && logboek(),
 
     i && h('details', { class: 'kaart' }, h('summary', {}, 'Instellingen'), formulier([
       veld('Naam van de community', h('input', { name: 'naam', maxlength: 50, required: true, value: i.naam })),
       veld('Welkomsttekst', h('textarea', { name: 'welkom', maxlength: 500, value: i.welkom })),
       veld('Afzender van je mails', h('input', { name: 'afzender', type: 'email', value: i.afzender }), 'Leden zien dit adres als ze op een mail wachten. Hiermee verander je niet hoe de mail wordt verstuurd.'),
       veld('Wie mag lid worden', keuze('registratie', i.registratie, [['keuren', 'Ik keur nieuwe leden goed'], ['open', 'Iedereen, meteen'], ['link', 'Alleen met uitnodigingslink']])),
+      veld('Als iemand een dosering typt', keuze('dosering', i.dosering, [['waarschuwen', 'Eerst waarschuwen'], ['blokkeren', 'Niet laten versturen'], ['uit', 'Niets doen']]), 'Geldt in groepen, niet voor jou en je moderators. "Flesje van 5 mg" mag gewoon, "5 mg per dag" niet.'),
       vink('Leden mogen elkaar privéberichten sturen', 'dm', i.dm),
       vink('Leden mogen links plaatsen', 'links', i.links),
       vink('Nieuwe artikelen van de website automatisch in Mededelingen zetten', 'artikelen', i.artikelen),
@@ -724,6 +802,7 @@ function chatformulier(c, inmap = '') {
     veld('In een map?', mapkeuze, 'Groepen in dezelfde map staan samen onder één regel. Zo blijft de lijst kort.'), mapnaam,
     veld('Omschrijving', h('input', { name: 'omschrijving', maxlength: 200, value: n.omschrijving })),
     veld('Emoji als plaatje', h('input', { name: 'icoon', maxlength: 8, value: n.icoon })),
+    vink('Altijd bovenaan in de lijst', 'boven', n.boven),
     vink('Kanaal ook zonder account te lezen', 'openbaar', n.openbaar),
     vink('Groep tijdelijk sluiten: leden kunnen lezen, niet schrijven', 'dicht', n.dicht),
   ], c ? 'Opslaan' : 'Maken', async g => {
@@ -749,11 +828,19 @@ function leegrechts() {
   if (groot.matches) leeg(); else setTimeout(leeg, 400); // Eerst rustig het beeld uit laten schuiven.
 }
 
+/** Een half getypt bericht blijft op dit toestel bewaard tot je het verstuurt. */
+let concepten = {};
+try { concepten = JSON.parse(localStorage.getItem('pcb-concept')) || {}; } catch (_) {}
+function bewaarconcept(id, tekst) {
+  if (tekst.trim()) concepten[id] = tekst; else delete concepten[id];
+  try { localStorage.setItem('pcb-concept', JSON.stringify(concepten)); } catch (_) {}
+}
+
 async function openchat(id) {
   if (S.chat?.id === id) return;
   sluitchat();
   const uitlijst = S.chats.find(c => c.id === id);
-  const k = S.chat = { id, map: new Map(), els: new Map(), wacht: [], versie: 0, meer: false, info: uitlijst, vast: [], ongelezen: uitlijst?.ongelezen || 0, bijlagen: [], antwoord: null, bewerk: null, nieuw: 0, actief: Date.now() };
+  const k = S.chat = { id, map: new Map(), els: new Map(), wacht: [], versie: 0, meer: false, info: uitlijst, vast: [], ongelezen: uitlijst?.ongelezen || 0, concept: concepten[id] || '', bijlagen: [], antwoord: null, bewerk: null, nieuw: 0, actief: Date.now() };
   k.lijst = h('div', { class: 'berichten', role: 'log', 'aria-label': 'Berichten', onscroll: () => {
     if (k.lijst.scrollTop < 300 && k.meer && !k.laadt) ouder(k);
     naaronderknop(k);
@@ -783,6 +870,7 @@ async function openchat(id) {
   // Foto's laden later en duwen de lijst omlaag; blijf dan onderaan.
   k.lijst.addEventListener('load', () => { if (k.plak) k.lijst.scrollTop = k.lijst.scrollHeight; }, true);
   naaronderknop(k); gelezen(k);
+  if (S.springnaar?.chat === id) { const n = S.springnaar.id; S.springnaar = null; spring(k, n); }
 }
 
 function eersteongelezen(k) {
@@ -796,6 +884,7 @@ function verwerk(k, r) {
   k.info = r.chat; k.versie = Math.max(k.versie, r.nu);
   if (r.vast) k.vast = r.vast;
   k.typt = r.typt || [];
+  if (r.puls !== undefined) k.pulsadres = r.puls;
   if (r.ander_las !== undefined) k.anderlas = r.ander_las;
 }
 const lijstvan = k => [...k.map.values()].sort((a, b) => a.id - b.id);
@@ -864,6 +953,7 @@ function chatmenu(k) {
   menu([h('div', { class: 'rij' }, chatbeeld(c), h('div', { class: 'vul' }, h('h2', {}, c.naam), c.omschrijving && h('p', { class: 'klein' }, c.omschrijving)))], [
     ik && ['bel' + (l?.gedempt ? '' : '-uit'), l?.gedempt ? 'Meldingen weer aan' : 'Meldingen dempen', async () => { if (await doe(post('/chat/' + k.id + '/dempen', { aan: l?.gedempt ? 0 : 1 }))) { await doe(haalchats()); tekenlijst(); toast(l?.gedempt ? 'Meldingen staan weer aan.' : 'Deze chat is gedempt.'); } }],
     ['zoek', 'Zoeken', () => zoekin(k)],
+    ik && ['foto', 'Foto\'s en bestanden', () => toonmedia(k)],
     ik?.baas && c.soort !== 'prive' && ['pen', 'Aanpassen', () => chatformulier(c)],
   ]);
 }
@@ -927,9 +1017,10 @@ function bericht(k, b, eerst, las) {
   if (groep && !mijn && eerst) bel.append(h('div', { class: 'wie' }, h('span', { style: 'color:' + naamkleur(b.van.id) }, b.van.naam), rolbadge(b.van.rol)));
   if (b.weg) bel.append(h('div', { class: 'tekst' }, 'Bericht verwijderd'));
   else {
+    if (b.door) bel.append(h('div', { class: 'klein door' }, icoon('door'), 'Doorgestuurd uit ' + b.door));
     if (b.citaat) bel.append(h('button', { type: 'button', class: 'citaat', onclick: () => spring(k, b.citaat.id) }, h('b', {}, b.citaat.naam), b.citaat.tekst));
     const fotos = b.media.filter(m => m.soort === 'foto');
-    if (fotos.length) bel.append(h('div', { class: 'fotos' + (fotos.length > 1 ? ' meer-fotos' : '') }, fotos.map(m => h('button', { type: 'button', 'aria-label': 'Foto vergroten', onclick: () => beeld(m.url) }, h('img', { src: m.url, alt: 'Foto van ' + b.van.naam, width: m.b || null, height: m.h || null })))));
+    if (fotos.length) bel.append(h('div', { class: 'fotos' + (fotos.length > 1 ? ' meer-fotos' : '') }, fotos.map(m => h('button', { type: 'button', 'aria-label': 'Foto vergroten', onclick: () => beeld(m.url, fotos.map(f => f.url)) }, h('img', { src: m.url, alt: 'Foto van ' + b.van.naam, width: m.b || null, height: m.h || null })))));
     for (const m of b.media) {
       if (m.soort === 'video') bel.append(h('video', { src: m.url + '#t=0.1', controls: true, playsinline: true, preload: 'metadata' }));
       if (m.soort === 'spraak') bel.append(spraakspeler(m.url));
@@ -943,7 +1034,7 @@ function bericht(k, b, eerst, las) {
           p.mijn >= 0 && h('i', { style: 'width:' + pct + '%' }), h('span', {}, o.tekst), p.mijn >= 0 && h('span', {}, pct + '%'));
       }), h('span', { class: 'klein' }, p.totaal + (p.totaal === 1 ? ' stem' : ' stemmen'))));
     }
-    if (b.tekst) { bel.append(h('div', { class: 'tekst' }, opmaak(b.tekst))); const y = youtube(b.tekst); if (y) bel.append(y); }
+    if (b.tekst) { bel.append(h('div', { class: 'tekst' }, opmaak(b.tekst, b.noemt))); const y = youtube(b.tekst); if (y) bel.append(y); }
     const em = Object.entries(b.emoji || {});
     if (em.length) bel.append(h('div', { class: 'reacties' }, em.map(([e, n]) => h('button', { type: 'button', disabled: !lid, 'aria-pressed': b.mijn === e ? 'true' : 'false', onclick: () => reageer(k, b, e) }, e + ' ' + n))));
   }
@@ -1022,7 +1113,11 @@ function spraakspeler(url) {
   const stand = speelt => { knop.replaceChildren(icoon(speelt ? 'pauze' : 'speel')); knop.setAttribute('aria-label', speelt ? 'Pauzeren' : 'Afspelen'); cancelAnimationFrame(raf); bij(); };
   a.addEventListener('play', () => { a.playbackRate = snel; stand(true); });
   a.addEventListener('pause', () => stand(false));
-  a.addEventListener('ended', () => { a.currentTime = 0; stand(false); });
+  a.addEventListener('ended', () => {
+    a.currentTime = 0; stand(false);
+    // Volgt er direct nog een spraakbericht, speel dat dan ook af.
+    el.closest('article')?.nextElementSibling?.querySelector('.speler audio')?.play().catch(() => {});
+  });
   a.addEventListener('loadedmetadata', bij);
   const el = h('div', { class: 'speler' }, knop, h('div', { class: 'vul' }, baan, h('div', { class: 'onder' }, tijd, tempo)), a);
   // Pas uitrekenen als het in beeld komt. Lukt dat niet, dan blijven de staafjes laag en speelt het gewoon af.
@@ -1041,10 +1136,12 @@ function berichtmenu(k, b) {
   const ik = S.sessie.ik, mijn = !!ik && b.van.id === ik.id, lid = !!ik && ik.toegang === 'ok';
   const d = menu(lid && h('div', { class: 'emojis' }, C.emoji.map(e => h('button', { type: 'button', 'aria-pressed': b.mijn === e ? 'true' : 'false', 'aria-label': 'Reageer met ' + e, onclick: () => { d.close(); reageer(k, b, e); } }, e))), [
     k.info.schrijven && ['antwoord', 'Beantwoorden', () => { k.antwoord = b; k.bewerk = null; tekeninvoer(k); k.tekst.focus(); }],
+    lid && !b.poll && (k.info.soort !== 'prive' || mijn) && ['door', 'Doorsturen', () => doorsturen(b)],
     b.tekst && ['kopie', 'Tekst kopiëren', () => kopieer(b.tekst)],
     mijn && k.info.schrijven && ['pen', 'Bewerken', () => { k.bewerk = b; k.antwoord = null; tekeninvoer(k); k.tekst.value = b.tekst; k.pas(); k.tekst.focus(); }],
     lid && ik.staf && ['vast', b.vast ? 'Losmaken' : 'Vastzetten', async () => { if (await doe(post('/bericht/' + b.id + '/vast', { aan: b.vast ? 0 : 1 }))) ververs(k); }],
     (mijn || lid && ik.staf) && k.info.soort !== 'prive' && ['oog', 'Hoeveel leden zagen dit?', async () => { const r = await doe(get('/bericht/' + b.id + '/info')); if (r) toast('Gezien door ' + r.gezien + (r.gezien === 1 ? ' lid.' : ' leden.')); }],
+    lid && Object.keys(b.emoji || {}).length > 0 && ['oog', 'Wie reageerde?', async () => { const r = await doe(get('/bericht/' + b.id + '/reacties')); if (r) blad(h('h2', {}, 'Reacties'), h('div', { class: 'keuzes' }, r.map(x => h('div', { class: 'rij', style: 'padding:.5rem' }, avatar(x.lid, 'k'), h('span', { class: 'vul' }, x.lid.naam), h('span', { style: 'font-size:1.375rem' }, x.emoji))))); }],
     lid && !mijn && k.info.soort !== 'prive' && ['ik', 'Profiel van ' + b.van.naam, () => toonlid(b.van.id)],
     lid && !mijn && ['vlag', 'Melden bij de beheerder', () => meld(b)],
     (mijn || lid && ik.staf && k.info.soort !== 'prive' && (b.van.rol !== 'baas' || ik.baas)) && ['weg', 'Verwijderen', async () => { if (await vraag('Bericht verwijderen?', 'Het verdwijnt bij iedereen.', 'Verwijderen', true) && await doe(post('/bericht/' + b.id + '/weg'))) ververs(k); }, true],
@@ -1070,8 +1167,8 @@ function tekeninvoer(k) {
   k.invoer.className = 'invoer';
   const staf = S.sessie.ik.staf;
   const bestand = h('input', { type: 'file', class: 'verborgen', multiple: true, tabindex: -1, 'aria-label': 'Bestand kiezen', onchange: () => { [...bestand.files].forEach(f => bijlage(k, f)); bestand.value = ''; } });
-  const kies = soort => { bestand.accept = soort; bestand.click(); };
-  const t = k.tekst = h('textarea', { rows: 1, placeholder: 'Bericht', 'aria-label': 'Bericht', maxlength: staf ? 20000 : 4000, oninput: () => { k.pas(); if (t.value.trim() && !k.bewerk && Date.now() - (k.typte || 0) > 3500) { k.typte = Date.now(); post('/chat/' + k.id + '/typt', { aan: 1 }).catch(() => {}); } }, onkeydown: e => {
+  const kies = (soort, camera) => { bestand.accept = soort; bestand.toggleAttribute('capture', !!camera); if (camera) bestand.setAttribute('capture', 'environment'); bestand.click(); };
+  const t = k.tekst = h('textarea', { rows: 1, placeholder: 'Bericht', 'aria-label': 'Bericht', maxlength: staf ? 20000 : 4000, oninput: () => { k.pas(); noemen(k, t); if (!k.bewerk) bewaarconcept(k.id, t.value); if (t.value.trim() && !k.bewerk && Date.now() - (k.typte || 0) > 3500) { k.typte = Date.now(); post('/chat/' + k.id + '/typt', { aan: 1 }).catch(() => {}); } }, onkeydown: e => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !aanraak.matches) { e.preventDefault(); verstuur(k); }
     if (e.key === 'Escape' && (k.antwoord || k.bewerk)) annuleer();
   }, onpaste: e => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); f.forEach(x => bijlage(k, x)); } } });
@@ -1085,22 +1182,43 @@ function tekeninvoer(k) {
     knop.dataset.s = spraak;
     knop.replaceChildren(icoon(spraak ? 'mic' : 'stuur'));
     knop.setAttribute('aria-label', spraak ? 'Spraakbericht opnemen' : 'Versturen');
-    knop.onclick = spraak ? () => neemop(k) : () => verstuur(k);
+    knop.onclick = spraak ? () => { if (!k.vasthouden) neemop(k); } : () => verstuur(k);
+    knop.classList.toggle('praat', spraak);
+    knop.onpointerdown = spraak ? e => { if (e.pointerType !== 'mouse') vasthouden(k, e); } : null;
+    knop.oncontextmenu = spraak ? e => e.preventDefault() : null;
   };
   t.value = k.bewerk ? k.bewerk.tekst : k.concept || '';
   const bij = k.bewerk || k.antwoord;
   k.strook = h('div', { class: 'bijlagen', hidden: !k.bijlagen.length }, k.bijlagen.map(b => b.el));
   k.invoer.replaceChildren(...[
     bij && h('div', { class: 'bij' }, icoon(k.bewerk ? 'pen' : 'antwoord'), h('span', { class: 'vul' }, h('b', {}, k.bewerk ? 'Bewerken' : bij.van.naam), h('span', { class: 'kap', style: 'display:block' }, bij.tekst || (bij.poll ? bij.poll.vraag : 'Bijlage'))), icoonknop('sluit', 'Annuleren', annuleer)),
-    k.strook, bestand,
+    k.strook, bestand, k.noemlijst = h('div', { class: 'noemlijst', hidden: true }),
     h('div', { class: 'balk' }, !k.bewerk && icoonknop('plus', 'Foto, bestand of poll', () => menu(h('h2', {}, 'Toevoegen'), [
       ['foto', 'Foto', () => kies('image/*')],
+      aanraak.matches && ['camera', 'Camera', () => kies('image/*', true)],
       ['bestand', staf ? 'PDF of video' : 'PDF', () => kies(staf ? 'application/pdf,video/mp4,video/webm,video/quicktime' : 'application/pdf')],
       c.soort !== 'prive' && ['poll', 'Poll', () => pollmaken(k)],
       staf && c.soort !== 'prive' && ['klok', 'Bericht inplannen', () => plannen(k)],
       staf && c.soort !== 'prive' && ['bel-uit', 'Versturen zonder melding', () => verstuur(k, { stil: 1 })],
     ])), t, knop)].filter(Boolean));
   k.pas();
+}
+
+/** Na @ en een letter: leden om uit te kiezen. */
+function noemen(k, t) {
+  clearTimeout(k.noemt);
+  const lijst = k.noemlijst, m = k.info.soort !== 'prive' && t.value.slice(0, t.selectionStart).match(/(?:^|[\s(])@([\p{L}\p{N}._'-]{1,20})$/u);
+  if (!m) { lijst.hidden = true; return; }
+  k.noemt = setTimeout(async () => {
+    const r = await get('/leden?zoek=' + encodeURIComponent(m[1])).catch(() => null);
+    if (!r || k.tekst !== t || !t.value.slice(0, t.selectionStart).endsWith('@' + m[1])) return;
+    const leden = r.leden.filter(l => l.id !== S.sessie.ik.id && (!l.toegang || l.toegang === 'ok')).sort((a, b) => b.naam.toLowerCase().startsWith(m[1].toLowerCase()) - a.naam.toLowerCase().startsWith(m[1].toLowerCase())).slice(0, 5);
+    lijst.hidden = !leden.length;
+    lijst.replaceChildren(...leden.map(l => h('button', { type: 'button', onclick: () => {
+      const eind = t.selectionStart, begin = eind - m[1].length;
+      t.setRangeText(l.naam + ' ', begin, eind, 'end'); lijst.hidden = true; t.focus(); k.pas();
+    } }, avatar(l, 'k'), h('span', { class: 'kap' }, l.naam))));
+  }, 200);
 }
 
 function bijlage(k, f) {
@@ -1139,13 +1257,17 @@ async function uploadfoto(f, max) {
   return upload(klein || f, 'foto.jpg');
 }
 
+/** Vriendelijke herinnering aan de huisregel. */
+const dosisvraag = () => vraag('Is dit een dosering?', 'Het lijkt erop dat er een dosering in je bericht staat. Volgens de huisregels delen we die hier niet, ook niet "wat ik zelf doe". Gaat het over een onderzoek of labrapport? Dan mag het.', 'Toch versturen', false, 'Aanpassen');
+
 let volgnr = 0;
 async function verstuur(k, extra) {
   if (k.bezig || !k.tekst) return;
   const tekst = k.tekst.value.trim();
   if (k.bewerk) {
     const b = k.bewerk;
-    if (await doe(post('/bericht/' + b.id + '/bewerk', { tekst }))) { k.tekst.value = k.concept || ''; k.bewerk = null; k.concept = k.tekst.value; tekeninvoer(k); ververs(k); }
+    const gelukt = await doe(post('/bericht/' + b.id + '/bewerk', { tekst, toch: extra?.toch }).catch(e => { if (e.code !== 'pcb_dosering') throw e; dosisvraag().then(ja => ja && verstuur(k, { toch: 1 })); return null; }));
+    if (gelukt) { k.tekst.value = k.concept || ''; k.bewerk = null; k.concept = k.tekst.value; tekeninvoer(k); ververs(k); }
     return;
   }
   const metpoll = extra?.poll;
@@ -1158,7 +1280,7 @@ async function verstuur(k, extra) {
   const voor = extra?.plan ? null : { id: 't' + (++volgnr), van: S.sessie.ik, tijd: Date.now(), tekst, media: [], poll: null, emoji: {}, citaat: antwoord && { id: antwoord.id, naam: antwoord.van.naam, tekst: (antwoord.tekst || 'Bijlage').slice(0, 90) } };
   if (k.typte) { k.typte = 0; post('/chat/' + k.id + '/typt', { aan: 0 }).catch(() => {}); }
   tril(8); k.wasik = true;
-  k.bijlagen = []; k.antwoord = null; k.tekst.value = ''; k.concept = '';
+  k.bijlagen = []; k.antwoord = null; k.tekst.value = ''; k.concept = ''; bewaarconcept(k.id, '');
   tekeninvoer(k);
   if (!aanraak.matches || document.activeElement === document.body) k.tekst.focus();
   if (voor) { k.wacht.push(voor); k.eersteNieuw = 0; tekenberichten(k); k.lijst.scrollTop = k.lijst.scrollHeight; }
@@ -1173,11 +1295,14 @@ async function verstuur(k, extra) {
     return true;
   } catch (e) {
     k.wacht = k.wacht.filter(x => x !== voor);
-    toast(e.message);
+    const dosis = e.code === 'pcb_dosering';
+    if (!dosis) toast(e.message);
+    if (tekst) bewaarconcept(k.id, tekst);
     if (k.dood) return false;
     k.bijlagen = bij.concat(k.bijlagen); k.antwoord = antwoord;
     if (k.tekst) k.tekst.value = [tekst, k.tekst.value].filter(Boolean).join('\n');
     tekeninvoer(k); tekenberichten(k);
+    if (dosis && await dosisvraag() && !k.dood) return verstuur(k, { ...extra, toch: 1 });
     return false;
   }
 }
@@ -1201,14 +1326,36 @@ function plannen(k) {
   }));
 }
 
-async function neemop(k) {
+/** Microfoon ingedrukt houden: loslaten verstuurt, naar links vegen gooit weg, omhoog vegen zet vast. Kort tikken neemt ook op. */
+function vasthouden(k, e) {
+  const x0 = e.clientX, y0 = e.clientY, g = { los: false };
+  k.vasthouden = null;
+  const t = setTimeout(() => { k.vasthouden = g; tril(20); neemop(k, g); }, 220);
+  const beweeg = m => { if (k.vasthouden === g) g.beweeg?.(m.clientX - x0, m.clientY - y0); };
+  const einde = m => {
+    clearTimeout(t); removeEventListener('pointermove', beweeg); removeEventListener('pointerup', einde); removeEventListener('pointercancel', einde);
+    if (k.vasthouden !== g) return;
+    g.los = true; g.klaar?.(m.type === 'pointercancel');
+    setTimeout(() => { if (k.vasthouden === g) k.vasthouden = null; }, 50); // De klik die hierna komt telt niet.
+  };
+  addEventListener('pointermove', beweeg); addEventListener('pointerup', einde); addEventListener('pointercancel', einde);
+}
+
+async function neemop(k, hou) {
+  if (k.stopopname) return;
+  k.stopopname = () => {};
+  document.querySelectorAll('.speler audio').forEach(a => a.pause());
   let stroom;
-  try { stroom = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (_) { return toast('Geef de app toegang tot je microfoon.'); }
+  try { stroom = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch (e) {
+    k.stopopname = null;
+    return toast(e.name === 'NotFoundError' ? 'Er is geen microfoon gevonden.' : 'De microfoon is geblokkeerd. Zet hem aan bij de instellingen van je telefoon: Apps, deze app of je browser, Rechten.');
+  }
   if (k.dood) return stroom.getTracks().forEach(t => t.stop());
-  const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'].find(t => MediaRecorder.isTypeSupported(t));
-  const rec = new MediaRecorder(stroom, type ? { mimeType: type, audioBitsPerSecond: 32000 } : {});
+  // AAC speelt overal af, ook op oudere iPhones. Kan dat niet, dan opus.
+  const type = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg'].find(t => MediaRecorder.isTypeSupported(t));
+  const rec = new MediaRecorder(stroom, type ? { mimeType: type, audioBitsPerSecond: 48000 } : {});
   const delen = [], begin = Date.now();
-  let sturen = false;
+  let daarna = 'weg';
   tril(20);
   const tijd = h('span', {}, '0:00');
   const balkjes = Array.from({ length: 24 }, () => h('i'));
@@ -1219,23 +1366,187 @@ async function neemop(k) {
     an.fftSize = 256; geluid.createMediaStreamSource(stroom).connect(an);
     meter = setInterval(() => { an.getByteTimeDomainData(punten); hist.push(Math.min(1, Math.max(...punten.map(x => Math.abs(x - 128))) / 60)); hist.shift(); balkjes.forEach((b, i) => { b.style.height = 12 + 88 * hist[i] + '%'; }); }, 90);
   } catch (_) {}
-  const klokje = setInterval(() => { const s = Math.floor((Date.now() - begin) / 1000); tijd.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if (s >= 300) stop(true); }, 250);
-  const stop = ja => { sturen = ja; if (rec.state !== 'inactive') rec.stop(); };
-  k.stopopname = () => stop(false);
+  const klokje = setInterval(() => { const s = Math.floor((Date.now() - begin) / 1000); tijd.textContent = minuten(s); if (s >= 300) stop('luister'); }, 250);
+  const stop = wat => { if (rec.state === 'inactive') return; daarna = wat; rec.stop(); };
+  k.stopopname = () => stop('weg');
   rec.ondataavailable = e => { if (e.data.size) delen.push(e.data); };
-  rec.onstop = async () => {
-    clearInterval(klokje); clearInterval(meter); geluid?.close().catch(() => {}); stroom.getTracks().forEach(t => t.stop()); k.stopopname = null;
+  rec.onstop = () => {
+    clearInterval(klokje); clearInterval(meter); geluid?.close().catch(() => {}); stroom.getTracks().forEach(t => t.stop());
+    k.stopopname = null;
     if (k.dood) return;
     tekeninvoer(k);
-    if (!sturen || Date.now() - begin < 700) return;
-    const m = await doe(upload(new Blob(delen, { type: rec.mimeType }), 'spraak', { spraak: 1 }));
-    if (!m) return;
-    const r = await doe(post('/chat/' + k.id + '/bericht', { tekst: '', media: [m.id], antwoord_op: k.antwoord?.id || 0 }));
-    if (r?.bericht && !k.dood) { k.antwoord = null; tekeninvoer(k); k.map.set(r.bericht.id, r.bericht); tekenberichten(k); k.lijst.scrollTop = k.lijst.scrollHeight; }
+    if (daarna === 'weg') return;
+    if (Date.now() - begin < 700) return toast('Houd de microfoon wat langer vast.');
+    const opname = new Blob(delen, { type: rec.mimeType });
+    if (daarna === 'luister') luisterterug(k, opname); else stuurspraak(k, opname);
   };
   rec.start(1000);
-  k.concept = ''; k.tekst = null;
-  k.invoer.replaceChildren(h('div', { class: 'opname' }, h('span', { class: 'punt' }), tijd, h('span', { class: 'golf vul', 'aria-hidden': 'true' }, balkjes), h('button', { type: 'button', class: 'knop licht s', onclick: () => stop(false) }, 'Annuleren'), icoonknop('stuur', 'Spraakbericht versturen', () => stop(true), 'stuur')));
+  const punt = h('span', { class: 'punt' }), golf_ = h('span', { class: 'golf vul', 'aria-hidden': 'true' }, balkjes), balk = k.invoer.querySelector('.balk');
+  const vak = h('div', { class: 'opname' });
+  k.invoer.append(vak);
+  const zetvast = () => {
+    if (hou) hou.beweeg = hou.klaar = null;
+    hou = null; balk.hidden = true; k.invoer.classList.remove('houdt'); vak.style.translate = '';
+    vak.replaceChildren(icoonknop('weg', 'Opname weggooien', () => stop('weg'), 'weg'), punt, tijd, golf_, icoonknop('stop', 'Stoppen en beluisteren', () => stop('luister')), icoonknop('stuur', 'Spraakbericht versturen', () => stop('stuur'), 'stuur'));
+  };
+  if (!hou || hou.los) return zetvast();
+  k.invoer.classList.add('houdt');
+  vak.replaceChildren(punt, tijd, golf_, h('span', { class: 'klein' }, '‹ Veeg om te wissen'), h('span', { class: 'slotje', 'aria-hidden': 'true' }, icoon('slot'), icoon('omhoog')));
+  hou.beweeg = (dx, dy) => {
+    if (dx < -110) { hou.beweeg = hou.klaar = null; tril([15, 30, 15]); k.invoer.classList.remove('houdt'); stop('weg'); } else if (dy < -70) { tril(15); zetvast(); } else vak.style.translate = Math.min(0, dx / 3) + 'px 0';
+  };
+  hou.klaar = afgebroken => { k.invoer.classList.remove('houdt'); if (afgebroken) zetvast(); else stop('stuur'); };
+}
+
+/** Eerst terugluisteren, dan pas versturen. Hier komt een opname ook terug als versturen niet lukte. */
+function luisterterug(k, opname) {
+  const url = URL.createObjectURL(opname), balk = k.invoer.querySelector('.balk');
+  if (!balk) return;
+  const klaar = () => { vak.querySelector('audio').pause(); URL.revokeObjectURL(url); k.stopopname = null; if (!k.dood) tekeninvoer(k); };
+  const vak = h('div', { class: 'opname terug' }, icoonknop('weg', 'Opname weggooien', klaar, 'weg'), spraakspeler(url), icoonknop('stuur', 'Spraakbericht versturen', () => { klaar(); stuurspraak(k, opname); }, 'stuur'));
+  balk.hidden = true; k.invoer.append(vak);
+}
+
+async function stuurspraak(k, opname) {
+  const antwoord = k.antwoord;
+  const voor = { id: 't' + (++volgnr), van: S.sessie.ik, tijd: Date.now(), tekst: '🎤 Spraakbericht wordt verstuurd…', media: [], poll: null, emoji: {}, citaat: antwoord && { id: antwoord.id, naam: antwoord.van.naam, tekst: (antwoord.tekst || 'Bijlage').slice(0, 90) } };
+  k.antwoord = null; tekeninvoer(k);
+  k.wacht.push(voor); k.wasik = true; tekenberichten(k); k.lijst.scrollTop = k.lijst.scrollHeight;
+  let r, fout;
+  try {
+    const m = await upload(opname, 'spraak', { spraak: 1 });
+    r = await post('/chat/' + k.id + '/bericht', { tekst: '', media: [m.id], antwoord_op: antwoord?.id || 0 });
+  } catch (e) { fout = e; }
+  k.wacht = k.wacht.filter(x => x !== voor);
+  if (fout) {
+    toast('Versturen lukte niet. ' + fout.message + (k.dood ? '' : ' Je opname is bewaard, probeer het nog eens.'));
+    if (k.dood) return;
+    k.antwoord = antwoord; tekeninvoer(k); tekenberichten(k); luisterterug(k, opname);
+    return;
+  }
+  haalchats().then(tekenlijst).catch(() => {});
+  if (k.dood) return;
+  k.wasik = true; k.map.set(r.bericht.id, r.bericht); tekenberichten(k); k.lijst.scrollTop = k.lijst.scrollHeight; gelezen(k);
+}
+
+/* ---------- Zoeken in alles, doorsturen, foto's per groep ---------- */
+
+function zoekalles() {
+  const uit = h('div', { class: 'keuzes' }, h('p', { class: 'klein', style: 'padding:.5rem' }, 'Zoek een groep, een lid of een woord in alle berichten.'));
+  let t, nr = 0;
+  const open = (chat, id) => { d.close(); S.springnaar = id && { chat, id }; if (S.chat?.id === chat && id) { S.springnaar = null; spring(S.chat, id); } ga('/chat/' + chat); };
+  const veldje = h('input', { type: 'search', placeholder: 'Zoeken', 'aria-label': 'Zoeken in alle chats', oninput: () => { clearTimeout(t); t = setTimeout(async () => {
+    const mijn = ++nr, q = veldje.value.trim();
+    if (q.length < 2) return uit.replaceChildren();
+    const [r, l] = await Promise.all([doe(get('/zoek?q=' + encodeURIComponent(q))), doe(get('/leden?zoek=' + encodeURIComponent(q)))]);
+    if (!r || mijn !== nr) return;
+    const groepen = S.chats.filter(c => c.naam.toLowerCase().includes(q.toLowerCase()) && c.soort !== 'prive').slice(0, 5), leden = (l?.leden || []).slice(0, 5);
+    uit.replaceChildren(...[
+      groepen.length && h('h3', {}, 'Groepen'), ...groepen.map(c => h('button', { type: 'button', onclick: () => open(c.id) }, chatbeeld(c, 'k'), h('span', { class: 'vul' }, c.naam))),
+      leden.length && h('h3', {}, 'Leden'), ...leden.map(x => h('button', { type: 'button', onclick: () => { d.close(); toonlid(x.id); } }, avatar(x, 'k'), h('span', { class: 'vul' }, x.naam))),
+      r.length && h('h3', {}, 'Berichten'), ...r.map(b => h('button', { type: 'button', onclick: () => open(b.chat, b.id) }, h('span', { class: 'vul' }, h('span', { class: 'klein' }, b.waar + ' · ' + b.naam + ', ' + kortetijd(b.tijd)), h('span', { style: 'display:block;overflow-wrap:anywhere' }, b.tekst)))),
+      !groepen.length && !leden.length && !r.length && h('p', { style: 'padding:.5rem' }, 'Niets gevonden.'),
+    ].filter(Boolean));
+  }, 300); } });
+  const d = blad(h('h2', {}, 'Zoeken'), veldje, uit);
+  veldje.focus();
+}
+
+function doorsturen(b) {
+  const naar = async (c, toch) => {
+    try { await post('/bericht/' + b.id + '/doorsturen', { chat: c.id, toch }); } catch (e) {
+      if (e.code === 'pcb_dosering') { if (await dosisvraag()) naar(c, 1); return; }
+      return toast(e.message);
+    }
+    toast('Doorgestuurd naar ' + c.naam + '.'); haalchats().then(tekenlijst).catch(() => {}); if (S.chat?.id === c.id) ververs(S.chat).catch(() => {});
+  };
+  const l = S.chats.filter(c => c.schrijven);
+  const d = blad(h('h2', {}, 'Doorsturen naar'), h('div', { class: 'keuzes' }, l.length ? l.map(c => h('button', { type: 'button', onclick: () => { d.close(); naar(c); } }, chatbeeld(c, 'k'), h('span', { class: 'vul' }, c.naam))) : h('p', {}, 'Er is geen chat waar je mag schrijven.')));
+}
+
+function toonmedia(k) {
+  const vak = h('div', { class: 'stapel' });
+  const naar = id => { d.close(); spring(k, id); };
+  const laad = async (soort, voor, doel) => {
+    const r = await doe(get('/chat/' + k.id + '/media?soort=' + soort + (voor ? '&voor=' + voor : '')));
+    if (!r) return;
+    if (!doel) { doel = h('div', { class: soort === 'foto' ? 'album' : 'keuzes' }); vak.replaceChildren(r.media.length ? doel : h('p', { class: 'klein' }, soort === 'foto' ? 'Hier staan nog geen foto\'s.' : 'Hier staan nog geen bestanden.')); }
+    vak.querySelector('.meer-laden')?.remove();
+    doel.append(...r.media.map(m => soort === 'foto'
+      ? h('button', { type: 'button', 'aria-label': 'Foto van ' + m.van + ', ' + kortetijd(m.tijd), onclick: () => naar(m.bericht) }, h('img', { src: m.url, alt: '', loading: 'lazy' }))
+      : h('button', { type: 'button', onclick: () => naar(m.bericht) }, icoon('bestand'), h('span', { class: 'vul' }, h('span', { style: 'display:block;overflow-wrap:anywhere' }, m.naam || 'Document'), h('span', { class: 'klein' }, m.van + ', ' + kortetijd(m.tijd))))));
+    if (r.meer) vak.append(h('button', { type: 'button', class: 'knop licht meer-laden', onclick: () => laad(soort, r.media[r.media.length - 1].id, doel) }, 'Meer laden'));
+  };
+  const kn = [['foto', 'Foto\'s'], ['pdf', 'Bestanden']].map(([s, t]) => h('button', { type: 'button', 'aria-pressed': s === 'foto' ? 'true' : 'false', onclick: e => { kn.forEach(x => x.setAttribute('aria-pressed', x === e.currentTarget)); laad(s); } }, t));
+  const d = blad(h('h2', {}, 'Foto\'s en bestanden'), h('div', { class: 'segment twee' }, kn), vak);
+  laad('foto');
+}
+
+/* ---------- Provincie, uitleg voor nieuwe leden ---------- */
+
+function provinciekeuze() {
+  const s = keuze('provincie', S.sessie.ik.provincie, [['', 'Geen keuze'], ...S.sessie.provincies.map(p => [p, p])]);
+  s.setAttribute('aria-label', 'Jouw provincie');
+  s.addEventListener('change', async () => { if (await doe(post('/provincie', { provincie: s.value }))) { S.sessie.ik.provincie = s.value; toast('Opgeslagen.'); } });
+  return s;
+}
+
+function uitleg() {
+  let gezien; try { gezien = localStorage.getItem('pcb-uitleg'); } catch (_) {}
+  if (gezien || document.querySelector('dialog')) return;
+  const klaar = () => { S.sessie.ik.uitleg = false; try { localStorage.setItem('pcb-uitleg', 1); } catch (_) {} post('/uitleg-klaar').catch(() => {}); };
+  const push = kanpush() && Notification.permission === 'default';
+  const vak = h('div', { class: 'stapel uitleg', 'aria-live': 'polite' });
+  const stappen = [
+    ['praat', 'Welkom, ' + S.sessie.ik.naam + '!', [h('p', {}, 'Elke groep heeft een eigen onderwerp. Tik op een groep om mee te lezen en te praten.'), h('p', {}, 'Houd een bericht ingedrukt om te reageren, of veeg het naar rechts om te antwoorden. Met @naam noem je iemand.')], 'Volgende'],
+    ['beheer', 'Zo houden we het fijn', [regellijst()], 'Begrepen'],
+    [push ? 'bel' : 'plek', push ? 'Niets missen?' : 'Waar woon je?', [h('div', { class: 'veld' }, h('span', {}, 'Jouw provincie (mag leeg blijven)'), provinciekeuze()), push && h('p', {}, 'Zet meldingen aan, dan krijg je een popup bij een nieuw bericht.')], push ? 'Meldingen aanzetten' : 'Beginnen'],
+  ];
+  const toon = i => {
+    const [ic, titel, inhoud, knop] = stappen[i], laatste = i === stappen.length - 1;
+    vak.replaceChildren(h('span', { class: 'ava groep t2', 'aria-hidden': 'true' }, icoon(ic)), h('h2', {}, titel), ...inhoud.filter(Boolean),
+      h('div', { class: 'stipjes', 'aria-hidden': 'true' }, stappen.map((_, j) => h('i', { class: i === j ? 'aan' : '' }))),
+      h('button', { type: 'button', class: 'knop', onclick: async () => { if (!laatste) return toon(i + 1); if (push) await doe(pushaan()); d.close(); } }, knop),
+      laatste && push ? h('button', { type: 'button', class: 'tekstknop', onclick: () => d.close() }, 'Nu niet') : '');
+  };
+  toon(0);
+  const d = blad(vak);
+  d.addEventListener('close', () => { klaar(); tekenlijst(); });
+}
+
+/* ---------- Extra's voor de baas ---------- */
+
+function volgorde(sorteer) {
+  let l = S.chats.filter(c => c.soort !== 'prive').sort((x, y) => x.volgorde - y.volgorde || x.id - y.id);
+  const vak = h('div', { class: 'volgorde' });
+  const toon = () => vak.replaceChildren(...l.map((c, i) => h('div', { class: 'rij' }, chatbeeld(c, 'k'), h('span', { class: 'vul kap' }, c.naam, c.boven ? h('span', { class: 'klein' }, ' · altijd bovenaan') : null),
+    ...[[-1, 'omhoog'], [1, 'omlaag']].map(([s, n]) => { const kn = icoonknop(n, c.naam + ' ' + n, () => { [l[i], l[i + s]] = [l[i + s], l[i]]; toon(); vak.children[i + s].querySelectorAll('button')[s < 0 ? 0 : 1].focus(); }); kn.disabled = !l[i + s]; return kn; }))));
+  toon();
+  const d = blad(h('h2', {}, 'Volgorde van de lijst'), formulier([
+    veld('Hoe wil je de lijst zien?', keuze('sorteer', sorteer, [['nieuw', 'Laatste bericht bovenaan, zoals WhatsApp'], ['vast', 'Altijd in mijn eigen volgorde']]), 'Een groep altijd bovenaan houden? Dat zet je aan bij de groep zelf.'), vak,
+  ], 'Opslaan', async g => { await post('/chats/volgorde', { sorteer: g.sorteer, ids: l.map(c => c.id) }); await haalchats(); d.close(); toast('Opgeslagen.'); teken(); }));
+}
+
+function overzicht(o) {
+  const hoog = Math.max(1, ...o.dagen.map(d => d.aantal)), druk = Math.max(1, ...o.druk.map(d => d.aantal));
+  return h('details', { class: 'kaart' }, h('summary', {}, 'Overzicht van deze week'), h('div', { class: 'stapel', style: 'padding-top:.75rem' },
+    h('div', { class: 'cijfers' }, [['nieuw', 'nieuwe leden'], ['open', 'openden de app'], ['meldingen', 'met meldingen aan']].map(([k, t]) => h('div', {}, h('b', {}, o[k]), h('span', { class: 'klein' }, t)))),
+    h('h3', {}, 'Berichten per dag'),
+    h('div', { class: 'dagen' }, o.dagen.map(d => h('div', { 'aria-label': new Date(d.dag).toLocaleDateString('nl-NL', { weekday: 'long' }) + ': ' + d.aantal }, h('span', { class: 'klein' }, d.aantal), h('i', { style: 'height:' + (4 + 60 * d.aantal / hoog) + 'px' }), h('span', { class: 'klein' }, new Date(d.dag).toLocaleDateString('nl-NL', { weekday: 'short' }))))),
+    o.druk.length ? [h('h3', {}, 'Drukste groepen'), h('div', { class: 'druk' }, o.druk.map(d => h('div', {}, h('i', { style: 'width:' + 100 * d.aantal / druk + '%' }), h('span', { class: 'kap' }, d.naam), h('b', {}, d.aantal))))] : null));
+}
+
+function logboek() {
+  const vak = h('div', { class: 'stapel', style: 'padding-top:.75rem' });
+  const laad = async voor => {
+    const r = await doe(get('/log' + (voor ? '?voor=' + voor : '')));
+    if (!r) return;
+    vak.querySelector('.meer-laden')?.remove();
+    if (!voor) vak.replaceChildren(h('p', { class: 'klein' }, r.length ? 'Wat jij en je moderators deden. Na 90 dagen wordt het gewist.' : 'Nog niets gebeurd.'));
+    vak.append(...r.map(l => h('div', {}, h('p', {}, h('strong', {}, l.wie), ' ' + l.tekst + (l.extra ? ' (' + l.extra + ')' : '') + '.'), h('p', { class: 'klein' }, moment(l.tijd)))));
+    if (r.length === 50) vak.append(h('button', { type: 'button', class: 'knop licht meer-laden', onclick: () => laad(r[49].id) }, 'Meer laden'));
+  };
+  return h('details', { class: 'kaart', ontoggle: e => { if (e.target.open && !vak.firstChild) laad(); } }, h('summary', {}, 'Logboek'), vak);
 }
 
 /* ---------- Nieuwe berichten ophalen ---------- */
@@ -1263,16 +1574,46 @@ let laatsteActie = Date.now(), lijstOp = 0;
 for (const e of ['pointerdown', 'keydown', 'scroll']) addEventListener(e, () => { laatsteActie = Date.now(); }, { passive: true, capture: true });
 
 /** Snel als je bezig bent, rustiger als je stil bent, en niets als de app dicht is. */
+/** Kijkt in het kleine bestandje of er iets veranderd is. Bij twijfel: ja. */
+async function veranderd(adres, was) {
+  if (!adres) return [true, ''];
+  try {
+    const r = await fetch(adres + '?t=' + Date.now(), { cache: 'no-store', credentials: 'omit' });
+    const v = r.ok ? await r.text() : '';
+    return /^\d+\.\d+$/.test(v) ? [v !== was, v] : [true, ''];
+  } catch (_) { return [true, '']; }
+}
+
+/** Wie meldingen al had toegestaan, krijgt ook vanzelf bericht als de aanmelding is goedgekeurd. */
+const wachtmelding = async () => { if (S.sessie?.ik?.toegang === 'wacht' && kanpush() && Notification.permission === 'granted' && !await abonnement()) await pushaan(); };
+
+async function kijkofertoegang() {
+  const was = S.sessie.ik?.toegang;
+  if (!await doe(sessie())) return;
+  if (was !== S.sessie.ik?.toegang) { await doe(haalchats()); if (S.sessie.ik?.toegang === 'ok') location.hash = '/'; teken(); }
+}
+
+let volOp = 0, wachtOp = 0;
 async function polsslag() {
   const rustig = Date.now() - laatsteActie > 60000;
+  if (!document.hidden && S.sessie?.ik?.toegang === 'wacht' && Date.now() - wachtOp > 20000) { if (!wachtOp) wachtmelding().catch(() => {}); wachtOp = Date.now(); await kijkofertoegang().catch(() => {}); }
   if (!document.hidden && navigator.onLine && S.sessie && (!S.sessie.ik || S.sessie.ik.toegang === 'ok')) {
     try {
-      if (S.chat && !S.chat.dood) await ververs(S.chat);
-      if (S.sessie.ik && schil?.isConnected && Date.now() - lijstOp > (rustig ? 25000 : 9000) && (!S.chat || groot.matches)) {
+      const k = S.chat;
+      if (k && !k.dood && k.versie) {
+        const [ja, v] = await veranderd(k.pulsadres, k.puls);
+        // Elke 45 seconden toch een echte controle, en vaker zolang er iemand typt.
+        if (!k.dood && (ja || k.typt?.length || Date.now() - (k.volOp || 0) > 45000)) { await ververs(k); k.puls = v; k.volOp = Date.now(); }
+      }
+      if (S.sessie.ik && schil?.isConnected && Date.now() - lijstOp > (rustig ? 25000 : S.lijstpuls ? 4000 : 9000) && (!S.chat || groot.matches)) {
         lijstOp = Date.now();
+        const [ja, v] = await veranderd(S.lijstpuls, S.puls);
+        if (ja || Date.now() - volOp > 60000) {
+        S.puls = v; volOp = Date.now();
         const was = JSON.stringify([S.chats, S.beheer]);
         await haalchats();
         if (was !== JSON.stringify([S.chats, S.beheer])) { tekenlijst(); links.querySelector('.nav')?.replaceWith(nav()); }
+        }
       }
     } catch (e) {
       // Verbannen, uitgelogd of chat verwijderd: scherm opnieuw opbouwen.
@@ -1281,7 +1622,7 @@ async function polsslag() {
   }
   setTimeout(polsslag, S.chat ? (rustig ? 8000 : 2500) : 5000);
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { lijstOp = 0; laatsteActie = Date.now(); if (S.chat) ververs(S.chat).catch(() => {}); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { lijstOp = volOp = 0; laatsteActie = Date.now(); if (S.chat) ververs(S.chat).catch(() => {}); } });
 
 /* ---------- Navigatie ---------- */
 
@@ -1321,7 +1662,7 @@ async function teken() {
   if (tab === 'leden') tekenleden();
   else if (tab === 'beheer') tekenbeheer();
   else if (tab === 'ik') tekenik();
-  else { tekenlijst(); lijstOp = 0; }
+  else { tekenlijst(); lijstOp = 0; if (s.ik.uitleg) uitleg(); }
 }
 addEventListener('hashchange', teken);
 

@@ -18,6 +18,8 @@ function pcb_standaard() {
 		'naam'         => 'PeptidePraat',
 		'welkom'       => 'De community van peptidepraat.nl. Praat mee over onderzoek, labrapporten en bronnen.',
 		'afzender'     => 'info@peptidepraat.nl', // Alleen om te tonen; versturen regelt WordPress.
+		'dosering'     => 'waarschuwen', // waarschuwen | blokkeren | uit
+		'sorteer'      => 'nieuw', // nieuw: laatste bericht bovenaan | vast: eigen volgorde
 		'registratie'  => 'keuren', // open | keuren | link
 		'uitnodiging'  => '',
 		'dm'           => 1,
@@ -51,6 +53,7 @@ function pcb_installeer() {
 		icoon varchar(20) NOT NULL DEFAULT '',
 		map varchar(60) NOT NULL DEFAULT '',
 		openbaar tinyint(1) NOT NULL DEFAULT 0,
+		boven tinyint(1) NOT NULL DEFAULT 0,
 		dicht tinyint(1) NOT NULL DEFAULT 0,
 		volgorde int(11) NOT NULL DEFAULT 0,
 		lid_a bigint(20) unsigned NOT NULL DEFAULT 0,
@@ -68,6 +71,8 @@ function pcb_installeer() {
 		media longtext NOT NULL,
 		poll longtext NOT NULL,
 		antwoord_op bigint(20) unsigned NOT NULL DEFAULT 0,
+		noemt varchar(255) NOT NULL DEFAULT '',
+		door varchar(80) NOT NULL DEFAULT '',
 		status varchar(10) NOT NULL DEFAULT 'live',
 		stil tinyint(1) NOT NULL DEFAULT 0,
 		vast tinyint(1) NOT NULL DEFAULT 0,
@@ -121,9 +126,21 @@ function pcb_installeer() {
 		hash char(64) NOT NULL,
 		endpoint text NOT NULL,
 		gemeld bigint(20) unsigned NOT NULL DEFAULT 0,
+		wacht varchar(1000) NOT NULL DEFAULT '',
 		PRIMARY KEY  (id),
 		UNIQUE KEY hash (hash),
 		KEY user_id (user_id)
+	) $c;" );
+
+	dbDelta( 'CREATE TABLE ' . pcb_t( 'log' ) . " (
+		id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+		wie bigint(20) unsigned NOT NULL,
+		wat varchar(20) NOT NULL,
+		betreft bigint(20) unsigned NOT NULL DEFAULT 0,
+		extra varchar(120) NOT NULL DEFAULT '',
+		tijd bigint(20) unsigned NOT NULL,
+		PRIMARY KEY  (id),
+		KEY tijd (tijd)
 	) $c;" );
 
 	dbDelta( 'CREATE TABLE ' . pcb_t( 'media' ) . " (
@@ -169,6 +186,12 @@ function pcb_installeer() {
 			}
 		}
 		add_option( 'pcb_provincies', 1 );
+	}
+
+	// Eenmalig: het nieuwskanaal blijft bovenaan staan (vanaf 2.0.0).
+	if ( ! get_option( 'pcb_bovenaan' ) ) {
+		$wpdb->query( 'UPDATE ' . pcb_t( 'chats' ) . " SET boven = 1 WHERE soort = 'kanaal' AND naam = 'Mededelingen'" );
+		add_option( 'pcb_bovenaan', 1 );
 	}
 
 	if ( ! pcb_inst( 'uitnodiging' ) ) {
@@ -250,7 +273,7 @@ function pcb_regel( $t, $max ) {
 	return trim( preg_replace( '/\s+/u', ' ', pcb_tekst( $t, $max ) ) );
 }
 
-/** Alle routes van de app. $wie: gast | lid | staf | baas. */
+/** Alle routes van de app. $wie: gast | bekend (ook wachtend) | lid | staf | baas. */
 function pcb_route( $methode, $pad, $wie, $functie ) {
 	add_action( 'rest_api_init', function () use ( $methode, $pad, $wie, $functie ) {
 		register_rest_route( 'pcb/v1', $pad, array(
@@ -265,6 +288,9 @@ function pcb_route( $methode, $pad, $wie, $functie ) {
 				}
 				if ( ! is_user_logged_in() ) {
 					return pcb_fout( 'Log eerst in.', 401 );
+				}
+				if ( 'bekend' === $wie && 'ban' === pcb_toegang( get_current_user_id() ) ) {
+					return pcb_fout( 'Je hebt geen toegang.', 403 );
 				}
 				if ( 'lid' === $wie && ! pcb_is_lid() ) {
 					return pcb_fout( 'Je hebt (nog) geen toegang.', 403 );

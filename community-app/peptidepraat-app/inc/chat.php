@@ -63,6 +63,7 @@ function pcb_chat_uit( $c ) {
 		'icoon'        => $c->icoon,
 		'map'          => $c->map,
 		'openbaar'     => (int) $c->openbaar,
+		'boven'        => (int) $c->boven,
 		'dicht'        => (int) $c->dicht,
 		'volgorde'     => (int) $c->volgorde,
 		'schrijven'    => true === $mag,
@@ -139,6 +140,8 @@ function pcb_berichten_uit( $rijen ) {
 			$r['media']    = $b->media ? json_decode( $b->media, true ) : array();
 			$r['bewerkt']  = (int) $b->bewerkt;
 			$r['vast']     = (int) $b->vast;
+			$r['door']     = $b->door;
+			$r['noemt']    = $b->noemt ? array_map( 'pcb_lid', pcb_noemt_lijst( $b->noemt ) ) : array();
 			$r['citaat']   = isset( $citaat[ $b->antwoord_op ] ) ? $citaat[ $b->antwoord_op ] : null;
 			$r['emoji']    = isset( $emoji[ $b->id ] ) ? $emoji[ $b->id ] : new stdClass();
 			$r['mijn']     = isset( $mijn[ $b->id ] ) ? $mijn[ $b->id ] : '';
@@ -157,9 +160,10 @@ function pcb_berichten_uit( $rijen ) {
 	return $uit;
 }
 
-function pcb_raak( $bericht_id ) {
+function pcb_raak( $b ) {
 	global $wpdb;
-	$wpdb->update( pcb_t( 'berichten' ), array( 'versie' => pcb_ms() ), array( 'id' => $bericht_id ) );
+	$wpdb->update( pcb_t( 'berichten' ), array( 'versie' => pcb_ms() ), array( 'id' => $b->id ) );
+	pcb_puls( $b->chat_id, false );
 }
 
 /** Een bericht plus het recht om de chat te zien. */
@@ -199,13 +203,15 @@ pcb_route( 'GET', '/chats', 'gast', function () {
 	}
 	$stand = array();
 	$nieuw = array();
+	$noemt = array();
 	if ( $lid && $rijen ) {
 		foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . pcb_t( 'gelezen' ) . ' WHERE user_id = %d', $ik ) ) as $g ) {
 			$stand[ $g->chat_id ] = $g;
 		}
 		$cids = implode( ',', array_map( 'intval', wp_list_pluck( $rijen, 'id' ) ) );
-		foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT b.chat_id, COUNT(*) n FROM ' . pcb_t( 'berichten' ) . ' b LEFT JOIN ' . pcb_t( 'gelezen' ) . " g ON g.chat_id = b.chat_id AND g.user_id = %d WHERE b.chat_id IN ($cids) AND b.status = 'live' AND b.user_id <> %d AND b.id > COALESCE(g.laatst, 0) GROUP BY b.chat_id", $ik, $ik ) ) as $n ) {
+		foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT b.chat_id, COUNT(*) n, SUM(b.noemt LIKE %s) m FROM ' . pcb_t( 'berichten' ) . ' b LEFT JOIN ' . pcb_t( 'gelezen' ) . " g ON g.chat_id = b.chat_id AND g.user_id = %d WHERE b.chat_id IN ($cids) AND b.status = 'live' AND b.user_id <> %d AND b.id > COALESCE(g.laatst, 0) GROUP BY b.chat_id", '%,' . $ik . ',%', $ik, $ik ) ) as $n ) {
 			$nieuw[ $n->chat_id ] = (int) $n->n;
+			$noemt[ $n->chat_id ] = (int) $n->m;
 		}
 	}
 	$uit = array();
@@ -214,15 +220,26 @@ pcb_route( 'GET', '/chats', 'gast', function () {
 		$b             = isset( $laatst[ $c->laatste_id ] ) ? $laatst[ $c->laatste_id ] : null;
 		$r['laatst']   = $b ? array( 'tekst' => pcb_kort( $b ), 'van' => 'prive' === $c->soort ? '' : pcb_naam( $b->user_id ), 'ik' => (int) $b->user_id === $ik, 'tijd' => (int) $b->tijd ) : null;
 		$r['ongelezen'] = isset( $nieuw[ $c->id ] ) ? $nieuw[ $c->id ] : 0;
+		$r['genoemd']  = isset( $noemt[ $c->id ] ) ? $noemt[ $c->id ] : 0;
 		$r['gedempt']  = isset( $stand[ $c->id ] ) ? (int) $stand[ $c->id ]->gedempt : 0;
 		$uit[]         = $r;
 	}
-	usort( $uit, function ( $a, $b ) {
+	$vast = 'vast' === pcb_inst( 'sorteer' );
+	usort( $uit, function ( $a, $b ) use ( $vast ) {
+		if ( $a['boven'] !== $b['boven'] ) {
+			return $b['boven'] - $a['boven'];
+		}
+		if ( $a['boven'] || ( $vast && 'prive' !== $a['soort'] && 'prive' !== $b['soort'] ) ) {
+			return $a['volgorde'] - $b['volgorde'] ? $a['volgorde'] - $b['volgorde'] : $a['id'] - $b['id'];
+		}
+		if ( $vast && $a['soort'] !== $b['soort'] ) {
+			return 'prive' === $a['soort'] ? -1 : 1; // Privé boven de groepen.
+		}
 		$ta = $a['laatst'] ? $a['laatst']['tijd'] : 0;
 		$tb = $b['laatst'] ? $b['laatst']['tijd'] : 0;
 		return $ta === $tb ? $a['volgorde'] - $b['volgorde'] : ( $ta < $tb ? 1 : -1 );
 	} );
-	return array( 'chats' => $uit, 'beheer' => pcb_is_staf() ? pcb_beheer_aantal() : 0 );
+	return array( 'puls' => $lid ? pcb_puls_url( 'lijst' ) : '', 'chats' => $uit, 'beheer' => pcb_is_staf() ? pcb_beheer_aantal() : 0 );
 } );
 
 /* ---------- Eén chat ---------- */
@@ -284,6 +301,7 @@ pcb_route( 'POST', '/chat/(?P<id>\d+)/typt', 'lid', function ( $r ) {
 	}
 	if ( true === pcb_mag_schrijven( $c ) ) {
 		pcb_typt( $c->id, ! empty( $r['aan'] ) );
+		pcb_puls( $c->id, false );
 	}
 	return array( 'ok' => 1 );
 } );
@@ -295,7 +313,7 @@ function pcb_chat_stand( $c ) {
 	foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . pcb_t( 'berichten' ) . " WHERE chat_id = %d AND vast = 1 AND status = 'live' ORDER BY id DESC LIMIT 10", $c->id ) ) as $b ) {
 		$vast[] = array( 'id' => (int) $b->id, 'tekst' => pcb_kort( $b ) );
 	}
-	$uit = array( 'vast' => $vast, 'typt' => pcb_is_lid() ? pcb_typt( $c->id ) : array() );
+	$uit = array( 'puls' => pcb_puls_url( 'chat' . $c->id ), 'vast' => $vast, 'typt' => pcb_is_lid() ? pcb_typt( $c->id ) : array() );
 	if ( 'prive' === $c->soort ) {
 		$uit['ander_las'] = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT laatst FROM ' . pcb_t( 'gelezen' ) . ' WHERE chat_id = %d AND user_id = %d', $c->id, pcb_ander( $c ) ) );
 	}
@@ -342,6 +360,9 @@ pcb_route( 'POST', '/chat/(?P<id>\d+)/gelezen', 'lid', function ( $r ) {
 	$tot = min( (int) $r['tot'], (int) $c->laatste_id );
 	$wpdb->query( $wpdb->prepare( 'INSERT INTO ' . pcb_t( 'gelezen' ) . ' (chat_id, user_id, laatst) VALUES (%d, %d, %d) ON DUPLICATE KEY UPDATE laatst = GREATEST(laatst, VALUES(laatst))', $c->id, get_current_user_id(), $tot ) );
 	$wpdb->update( pcb_t( 'push' ), array( 'gemeld' => 0 ), array( 'user_id' => get_current_user_id() ) );
+	if ( 'prive' === $c->soort ) {
+		pcb_puls( $c->id, false ); // Blauwe vinkjes bij de ander.
+	}
 	return array( 'ok' => 1 );
 } );
 
@@ -382,13 +403,14 @@ pcb_route( 'POST', '/dm/(?P<id>\d+)', 'lid', function ( $r ) {
 function pcb_plaats( $d ) {
 	global $wpdb;
 	$nu = pcb_ms();
-	$d  = array_merge( array( 'media' => '', 'poll' => '', 'antwoord_op' => 0, 'status' => 'live', 'stil' => 0, 'tijd' => $nu, 'versie' => $nu ), $d );
+	$d  = array_merge( array( 'noemt' => pcb_noemt( isset( $d['tekst'] ) ? $d['tekst'] : '' ), 'door' => '', 'media' => '', 'poll' => '', 'antwoord_op' => 0, 'status' => 'live', 'stil' => 0, 'tijd' => $nu, 'versie' => $nu ), $d );
 	if ( ! $wpdb->insert( pcb_t( 'berichten' ), $d ) ) {
 		return 0;
 	}
 	$id = (int) $wpdb->insert_id;
 	if ( 'live' === $d['status'] ) {
 		$wpdb->query( $wpdb->prepare( 'UPDATE ' . pcb_t( 'chats' ) . ' SET laatste_id = GREATEST(laatste_id, %d) WHERE id = %d', $id, $d['chat_id'] ) );
+		pcb_puls( $d['chat_id'] );
 		if ( ! $d['stil'] ) {
 			pcb_push_klaar( $id );
 		}
@@ -448,6 +470,10 @@ pcb_route( 'POST', '/chat/(?P<id>\d+)/bericht', 'lid', function ( $r ) {
 		$los .= "\n" . $vraag . "\n" . implode( "\n", $opties );
 	}
 	$ok = pcb_tekst_mag( $los );
+	if ( is_wp_error( $ok ) ) {
+		return $ok;
+	}
+	$ok = pcb_dosering_mag( $los, $c, ! empty( $r['toch'] ) );
 	if ( is_wp_error( $ok ) ) {
 		return $ok;
 	}
@@ -538,7 +564,12 @@ pcb_route( 'POST', '/bericht/(?P<id>\d+)/bewerk', 'lid', function ( $r ) {
 	if ( is_wp_error( $ok ) ) {
 		return $ok;
 	}
-	$wpdb->update( pcb_t( 'berichten' ), array( 'tekst' => $tekst, 'bewerkt' => 1, 'versie' => pcb_ms() ), array( 'id' => $b->id ) );
+	$ok = pcb_dosering_mag( $tekst, $b->chat, ! empty( $r['toch'] ) );
+	if ( is_wp_error( $ok ) ) {
+		return $ok;
+	}
+	$wpdb->update( pcb_t( 'berichten' ), array( 'tekst' => $tekst, 'noemt' => pcb_noemt( $tekst ), 'bewerkt' => 1, 'versie' => pcb_ms() ), array( 'id' => $b->id ) );
+	pcb_puls( $b->chat_id );
 	return array( 'ok' => 1 );
 } );
 
@@ -555,7 +586,8 @@ function pcb_bericht_weg( $b ) {
 		$wpdb->delete( pcb_t( 'berichten' ), array( 'id' => $b->id ) );
 		return;
 	}
-	$wpdb->update( pcb_t( 'berichten' ), array( 'tekst' => '', 'media' => '', 'poll' => '', 'vast' => 0, 'status' => 'weg', 'versie' => pcb_ms() ), array( 'id' => $b->id ) );
+	$wpdb->update( pcb_t( 'berichten' ), array( 'tekst' => '', 'media' => '', 'poll' => '', 'noemt' => '', 'door' => '', 'vast' => 0, 'status' => 'weg', 'versie' => pcb_ms() ), array( 'id' => $b->id ) );
+	pcb_puls( $b->chat_id );
 }
 
 pcb_route( 'POST', '/bericht/(?P<id>\d+)/weg', 'lid', function ( $r ) {
@@ -573,6 +605,9 @@ pcb_route( 'POST', '/bericht/(?P<id>\d+)/weg', 'lid', function ( $r ) {
 		return pcb_fout( 'Je kunt dit bericht niet verwijderen.', 403 );
 	}
 	pcb_bericht_weg( $b );
+	if ( (int) $b->user_id !== get_current_user_id() ) {
+		pcb_log( 'bericht-weg', $b->user_id, (string) $wpdb->get_var( $wpdb->prepare( 'SELECT naam FROM ' . pcb_t( 'chats' ) . ' WHERE id = %d', $b->chat_id ) ) );
+	}
 	return array( 'ok' => 1 );
 } );
 
@@ -583,6 +618,7 @@ pcb_route( 'POST', '/bericht/(?P<id>\d+)/vast', 'staf', function ( $r ) {
 		return $b;
 	}
 	$wpdb->update( pcb_t( 'berichten' ), array( 'vast' => empty( $r['aan'] ) ? 0 : 1, 'versie' => pcb_ms() ), array( 'id' => $b->id ) );
+	pcb_puls( $b->chat_id, false );
 	return array( 'ok' => 1 );
 } );
 
@@ -598,7 +634,7 @@ pcb_route( 'POST', '/bericht/(?P<id>\d+)/emoji', 'lid', function ( $r ) {
 	} elseif ( in_array( $r['emoji'], PCB_EMOJI, true ) ) {
 		$wpdb->replace( pcb_t( 'emoji' ), array( 'bericht_id' => $b->id, 'user_id' => $ik, 'emoji' => $r['emoji'] ) );
 	}
-	pcb_raak( $b->id );
+	pcb_raak( $b );
 	return array( 'ok' => 1 );
 } );
 
@@ -614,7 +650,7 @@ pcb_route( 'POST', '/bericht/(?P<id>\d+)/stem', 'lid', function ( $r ) {
 		return pcb_fout( 'Dit antwoord bestaat niet.' );
 	}
 	$wpdb->replace( pcb_t( 'stemmen' ), array( 'bericht_id' => $b->id, 'user_id' => get_current_user_id(), 'optie' => $o ) );
-	pcb_raak( $b->id );
+	pcb_raak( $b );
 	return array( 'ok' => 1 );
 } );
 
@@ -643,6 +679,8 @@ pcb_route( 'POST', '/bericht/(?P<id>\d+)/rapport', 'lid', function ( $r ) {
 	}
 	$wpdb->insert( pcb_t( 'rapporten' ), array( 'bericht_id' => $b->id, 'user_id' => $ik, 'reden' => pcb_regel( $r['reden'], 300 ), 'tijd' => pcb_ms() ) );
 	pcb_mail_baas( 'rapport', 'Er is een bericht gemeld.' );
+	pcb_push_staf( 'Bericht gemeld', pcb_naam( $ik ) . ' meldde een bericht. Tik om te kijken.' );
+	pcb_puls( 0 );
 	return array( 'ok' => 1 );
 } );
 
@@ -701,6 +739,17 @@ pcb_route( 'POST', '/upload', 'lid', function ( $r ) {
 	}
 	$mime   = (string) ( new finfo( FILEINFO_MIME_TYPE ) )->file( $f['tmp_name'] );
 	$spraak = ! empty( $r['spraak'] );
+	if ( $spraak && ! preg_match( '~^(audio|video)/(webm|mp4|ogg|x-m4a)$~', $mime ) ) {
+		// Niet elke server herkent opnames van telefoons. Kijk dan zelf naar de eerste bytes.
+		$begin = (string) file_get_contents( $f['tmp_name'], false, null, 0, 12 );
+		if ( "\x1A\x45\xDF\xA3" === substr( $begin, 0, 4 ) ) {
+			$mime = 'audio/webm';
+		} elseif ( 'OggS' === substr( $begin, 0, 4 ) ) {
+			$mime = 'audio/ogg';
+		} elseif ( 'ftyp' === substr( $begin, 4, 4 ) ) {
+			$mime = 'audio/mp4';
+		}
+	}
 	$types  = array(
 		'image/jpeg'      => array( 'foto', 'jpg' ),
 		'image/png'       => array( 'foto', 'jpg' ),
@@ -733,7 +782,7 @@ pcb_route( 'POST', '/upload', 'lid', function ( $r ) {
 
 	$map  = wp_get_upload_dir();
 	$rel  = 'community/' . gmdate( 'Y/m' );
-	if ( ! wp_mkdir_p( $map['basedir'] . '/' . $rel ) ) {
+	if ( ! wp_mkdir_p( $map['basedir'] . '/' . $rel ) && ! pcb_is_map( $map['basedir'] . '/' . $rel ) ) {
 		return pcb_fout( 'De uploadmap is niet beschrijfbaar.', 500 );
 	}
 	foreach ( array( 'community', 'community/' . gmdate( 'Y' ), $rel ) as $d ) {

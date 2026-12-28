@@ -65,7 +65,7 @@ function pcb_push_adres_ok( $e ) {
 	return (bool) preg_match( '/^(fcm\.googleapis\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/i', $u['host'] );
 }
 
-pcb_route( 'POST', '/push', 'lid', function ( $r ) {
+pcb_route( 'POST', '/push', 'bekend', function ( $r ) {
 	global $wpdb;
 	$e = (string) $r['endpoint'];
 	if ( ! pcb_push_adres_ok( $e ) ) {
@@ -117,6 +117,48 @@ function pcb_push_stuur( $s ) {
 	return $code;
 }
 
+/** Een push met een eigen tekst. Die wacht op de server tot dit apparaat hem ophaalt. */
+function pcb_push_eigen( $s, $melding ) {
+	global $wpdb;
+	$wpdb->update( pcb_t( 'push' ), array( 'wacht' => wp_json_encode( $melding + array( 'tijd' => pcb_ms() ), JSON_UNESCAPED_UNICODE ) ), array( 'id' => $s->id ) );
+	return pcb_push_stuur( $s );
+}
+
+/** Eigen melding aan één of meer leden, verstuurd nadat de app antwoord heeft. */
+function pcb_push_lid( $ids, $titel, $tekst, $pad ) {
+	global $wpdb;
+	$ids = array_filter( array_map( 'intval', (array) $ids ) );
+	if ( ! $ids || ! pcb_push_publiek() ) {
+		return;
+	}
+	$subs = $wpdb->get_results( 'SELECT * FROM ' . pcb_t( 'push' ) . ' WHERE user_id IN (' . implode( ',', $ids ) . ') ORDER BY id DESC LIMIT 20' );
+	if ( ! $subs ) {
+		return;
+	}
+	$melding = array( 'titel' => $titel, 'tekst' => mb_strimwidth( $tekst, 0, 160, '…' ), 'chat' => 0, 'pad' => $pad );
+	add_action( 'shutdown', function () use ( $subs, $melding ) {
+		if ( function_exists( 'fastcgi_finish_request' ) ) {
+			fastcgi_finish_request();
+		}
+		ignore_user_abort( true );
+		foreach ( $subs as $s ) {
+			pcb_push_eigen( $s, $melding );
+		}
+	} );
+}
+
+/** Melding voor de baas en de moderators, behalve voor wie het zelf doet. */
+function pcb_push_staf( $titel, $tekst ) {
+	if ( ! pcb_rem( 'stafpush', 30, HOUR_IN_SECONDS ) ) {
+		return;
+	}
+	$ids = array_merge( get_users( array( 'role' => 'administrator', 'fields' => 'ID' ) ), get_users( array( 'meta_key' => 'pcb_rol', 'meta_value' => 'mod', 'fields' => 'ID' ) ) );
+	$ids = array_filter( array_map( 'intval', $ids ), function ( $id ) {
+		return get_current_user_id() !== $id && pcb_is_staf( $id );
+	} );
+	pcb_push_lid( $ids, $titel, $tekst, '/beheer' );
+}
+
 /** Elk bericht, of rustig: in groepen hooguit één per 10 minuten. */
 pcb_route( 'POST', '/push-stand', 'lid', function ( $r ) {
 	update_user_meta( get_current_user_id(), 'pcb_rustig', empty( $r['rustig'] ) ? 0 : 1 );
@@ -130,12 +172,8 @@ pcb_route( 'POST', '/push-test', 'lid', function ( $r ) {
 	if ( ! pcb_rem( 'pushtest' . $ik, 6, 600 ) ) {
 		return pcb_fout( 'Even wachten. Probeer het over 10 minuten nog eens.', 429 );
 	}
-	$s = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . pcb_t( 'push' ) . ' WHERE user_id = %d AND hash = %s', $ik, hash( 'sha256', (string) $r['endpoint'] ) ) );
-	set_transient( 'pcb_pushtest_' . $ik, 1, 60 );
-	$code = $s ? pcb_push_stuur( $s ) : 0;
-	if ( $code < 200 || $code >= 300 ) {
-		delete_transient( 'pcb_pushtest_' . $ik );
-	}
+	$s    = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . pcb_t( 'push' ) . ' WHERE user_id = %d AND hash = %s', $ik, hash( 'sha256', (string) $r['endpoint'] ) ) );
+	$code = $s ? pcb_push_eigen( $s, array( 'titel' => 'Het werkt! 🎉', 'tekst' => 'Zo zie je een nieuw bericht van ' . pcb_inst( 'naam' ) . '.', 'chat' => 0, 'test' => 1 ) ) : 0;
 	return $code >= 200 && $code < 300 ? array( 'ok' => 1 ) : pcb_fout( 'De testmelding kon niet worden verstuurd. Zet meldingen uit en weer aan, en probeer het nog eens.', 500 );
 } );
 
@@ -152,12 +190,13 @@ add_action( 'pcb_push', function ( $bericht, $na ) {
 	if ( count( $subs ) === 50 ) {
 		wp_schedule_single_event( time(), 'pcb_push', array( (int) $bericht, (int) end( $subs )->id ) );
 	}
+	$noemt = pcb_noemt_lijst( $b->noemt );
 	foreach ( $subs as $s ) {
 		if ( $s->gedempt || $s->laatst >= $b->id || 'ok' !== pcb_toegang( $s->user_id ) || in_array( (int) $b->user_id, pcb_blokken( $s->user_id ), true ) ) {
 			continue;
 		}
 		// Wie "Rustig" koos, krijgt in groepen hooguit één melding per 10 minuten, tot het lid weer gekeken heeft.
-		$direct = 'groep' !== $b->soort || $op === (int) $s->user_id;
+		$direct = 'groep' !== $b->soort || $op === (int) $s->user_id || in_array( (int) $s->user_id, $noemt, true );
 		if ( ! $direct && $s->gemeld > pcb_ms() - 600000 && get_user_meta( $s->user_id, 'pcb_rustig', true ) ) {
 			continue;
 		}
@@ -170,12 +209,21 @@ function pcb_push_laatste() {
 	global $wpdb;
 	$ik  = get_current_user_id();
 	$uit = array( 'titel' => pcb_inst( 'naam' ), 'tekst' => 'Er is een nieuw bericht.', 'chat' => 0 );
-	if ( ! pcb_is_lid() ) {
+	if ( ! $ik ) {
 		return $uit;
 	}
-	if ( get_transient( 'pcb_pushtest_' . $ik ) ) {
-		delete_transient( 'pcb_pushtest_' . $ik );
-		return array( 'titel' => 'Het werkt! 🎉', 'tekst' => 'Zo zie je een nieuw bericht van ' . pcb_inst( 'naam' ) . '.', 'chat' => 0, 'test' => 1 );
+	// Ligt er een eigen melding klaar voor dit apparaat, zoals "Nieuw lid wacht"?
+	$e = isset( $_GET['e'] ) && is_string( $_GET['e'] ) ? $_GET['e'] : '';
+	$s = $wpdb->get_row( $wpdb->prepare( 'SELECT id, wacht FROM ' . pcb_t( 'push' ) . " WHERE user_id = %d AND wacht <> '' AND (hash = %s OR %s = '') LIMIT 1", $ik, $e, $e ) );
+	if ( $s ) {
+		$wpdb->update( pcb_t( 'push' ), array( 'wacht' => '' ), array( 'id' => $s->id ) );
+		$m = json_decode( $s->wacht, true );
+		if ( is_array( $m ) && $m['tijd'] > pcb_ms() - DAY_IN_SECONDS * 1000 ) {
+			return $m;
+		}
+	}
+	if ( ! pcb_is_lid() ) {
+		return $uit;
 	}
 	$b = $wpdb->get_row( $wpdb->prepare( 'SELECT b.*, c.soort, c.naam FROM ' . pcb_t( 'berichten' ) . ' b JOIN ' . pcb_t( 'chats' ) . ' c ON c.id = b.chat_id LEFT JOIN ' . pcb_t( 'gelezen' ) . " g ON g.chat_id = b.chat_id AND g.user_id = %d WHERE b.status = 'live' AND b.stil = 0 AND b.user_id <> %d AND b.id > COALESCE(g.laatst, 0) AND COALESCE(g.gedempt, 0) = 0 AND (c.soort <> 'prive' OR c.lid_a = %d OR c.lid_b = %d) ORDER BY b.id DESC LIMIT 1", $ik, $ik, $ik, $ik ) );
 	if ( $b ) {
@@ -187,6 +235,9 @@ function pcb_push_laatste() {
 			$regels[] = ( 'groep' === $b->soort ? pcb_naam( $x->user_id ) . ': ' : '' ) . pcb_kort( $x, $aantal > 1 ? 80 : 140 );
 		}
 		$uit['titel'] = ( 'prive' === $b->soort ? pcb_naam( $b->user_id ) : $b->naam ) . ( $aantal > 1 ? ' (' . $aantal . ' nieuw)' : '' );
+		if ( 'prive' !== $b->soort && in_array( $ik, pcb_noemt_lijst( $b->noemt ), true ) ) {
+			$uit['titel'] = pcb_naam( $b->user_id ) . ' noemde je in ' . $b->naam;
+		}
 		$uit['tekst'] = implode( "\n", $regels );
 		$uit['kort']  = end( $regels );
 		$uit['chat']  = (int) $b->chat_id;

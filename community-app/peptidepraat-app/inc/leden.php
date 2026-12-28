@@ -94,6 +94,7 @@ function pcb_sessie() {
 		'regels'      => $inst['regels'],
 		'registratie' => $inst['registratie'],
 		'dm'          => (int) $inst['dm'],
+		'provincies'  => PCB_PROVINCIES,
 		'push'        => pcb_push_publiek(),
 		'nonce'       => $id ? wp_create_nonce( 'wp_rest' ) : '',
 		'ik'          => null,
@@ -104,10 +105,17 @@ function pcb_sessie() {
 			// Bestaande websiteaccounts volgen dezelfde toelatingsregel als nieuwe leden.
 			if ( 'open' !== $inst['registratie'] && ! pcb_is_baas( $id ) ) {
 				update_user_meta( $id, 'pcb_wacht', 1 );
-				pcb_mail_baas( 'wacht', 'Er wacht een nieuw lid op goedkeuring.' );
+				$nieuw = true;
 			}
 			update_user_meta( $id, 'pcb_lid', time() );
 			pcb_begin_gelezen( $id );
+			if ( ! empty( $nieuw ) ) {
+				pcb_meld_wachtend( $id );
+			}
+		}
+		// Hooguit één keer per uur bijhouden dat iemand de app gebruikt, alleen voor de aantallen in het overzicht.
+		if ( (int) get_user_meta( $id, 'pcb_gezien', true ) < time() - HOUR_IN_SECONDS ) {
+			update_user_meta( $id, 'pcb_gezien', time() );
 		}
 		$uit['ik'] = array_merge( pcb_lid( $id ), array(
 			'toegang' => pcb_toegang( $id ),
@@ -117,6 +125,8 @@ function pcb_sessie() {
 			'email'   => wp_get_current_user()->user_email,
 			'stil'    => pcb_is_gedempt( $id ),
 			'rustig'  => (int) get_user_meta( $id, 'pcb_rustig', true ),
+			'provincie' => (string) get_user_meta( $id, 'pcb_provincie', true ),
+			'uitleg'  => ! get_user_meta( $id, 'pcb_uitleg', true ) && (int) get_user_meta( $id, 'pcb_lid', true ) > time() - 14 * DAY_IN_SECONDS,
 		) );
 		if ( 'ok' !== $uit['ik']['toegang'] ) {
 			unset( $uit['ik']['email'] );
@@ -129,6 +139,13 @@ function pcb_sessie() {
 function pcb_begin_gelezen( $id ) {
 	global $wpdb;
 	$wpdb->query( $wpdb->prepare( 'INSERT IGNORE INTO ' . pcb_t( 'gelezen' ) . ' (chat_id, user_id, laatst) SELECT id, %d, laatste_id FROM ' . pcb_t( 'chats' ) . " WHERE soort <> 'prive'", $id ) );
+}
+
+/** Popup voor de beheerders, plus een mail voor wie geen meldingen heeft. */
+function pcb_meld_wachtend( $id ) {
+	pcb_mail_baas( 'wacht', 'Er wacht een nieuw lid op goedkeuring.' );
+	pcb_push_staf( 'Nieuw lid wacht', pcb_naam( $id ) . ' wil meedoen. Tik om toe te laten.' );
+	pcb_puls( 0 );
 }
 
 /** Mail naar de baas, hooguit één keer per uur per onderwerp. */
@@ -173,11 +190,17 @@ pcb_route( 'POST', '/vergeten', 'gast', function ( $r ) {
 	$u    = $mail ? get_user_by( 'email', $mail ) : false;
 	// Altijd hetzelfde antwoord, zodat niemand kan zien of een adres bekend is.
 	if ( $u && pcb_rem( 'vergeten' . $mail, 4, HOUR_IN_SECONDS ) ) {
+		$app = pcb_inst( 'naam' );
+		if ( pcb_herstel_met_code( $u ) ) {
+			$code = (string) wp_rand( 100000, 999999 );
+			set_transient( 'pcb_herstel_' . md5( $mail ), array( wp_hash( 'herstel' . $mail . $code ), 0 ), 20 * MINUTE_IN_SECONDS );
+			wp_mail( $u->user_email, $code . ' is je code voor ' . $app, "Hoi,\n\nJe wilt een nieuw wachtwoord voor $app. Je code is: $code\n\nVul hem in de app in en kies een nieuw wachtwoord. De code werkt 20 minuten.\nGeef deze code aan niemand. Heb je dit niet gevraagd? Dan hoef je niets te doen." );
+			return array( 'ok' => 1 );
+		}
 		$sleutel = pcb_herstelsleutel( $u );
 		if ( ! is_wp_error( $sleutel ) ) {
 			$link = network_site_url( 'wp-login.php?action=rp&key=' . rawurlencode( $sleutel ) . '&login=' . rawurlencode( $u->user_login ), 'login' );
-			$app  = pcb_inst( 'naam' );
-			wp_mail( $u->user_email, 'Nieuw wachtwoord voor ' . $app, "Hoi,\n\nJe wilt een nieuw wachtwoord voor $app. Kies het via deze link:\n\n$link\n\nOpen daarna de app en log in met je nieuwe wachtwoord:\n" . pcb_app_url() . "\n\nDe link werkt 24 uur. Heb je dit niet gevraagd? Dan hoef je niets te doen." );
+			wp_mail( $u->user_email, 'Nieuw wachtwoord voor ' . $app, "Hoi,\n\nJe wilt een nieuw wachtwoord voor $app. Je bent beheerder, daarom krijg je een veilige link in plaats van een code:\n\n$link\n\nOpen daarna de app en log in met je nieuwe wachtwoord:\n" . pcb_app_url() . "\n\nDe link werkt 24 uur. Heb je dit niet gevraagd? Dan hoef je niets te doen." );
 		}
 	}
 	return array( 'ok' => 1 );
@@ -297,7 +320,7 @@ pcb_route( 'POST', '/registreer', 'gast', function ( $r ) {
 	update_user_meta( $id, 'pcb_via_app', 1 );
 	if ( 'keuren' === pcb_inst( 'registratie' ) && ! pcb_uitgenodigd( $r['uitnodiging'] ) ) {
 		update_user_meta( $id, 'pcb_wacht', 1 );
-		pcb_mail_baas( 'wacht', 'Er wacht een nieuw lid op goedkeuring.' );
+		pcb_meld_wachtend( $id );
 	}
 	pcb_begin_gelezen( $id );
 	wp_set_auth_cookie( $id, true );
@@ -349,7 +372,12 @@ pcb_route( 'POST', '/lid/(?P<id>\d+)/profiel', 'baas', function ( $r ) {
 	if ( ! get_user_meta( $id, 'pcb_lid', true ) ) {
 		return pcb_fout( 'Dit lid bestaat niet meer.', 404 );
 	}
-	return pcb_profiel_bewaar( $id, $r );
+	$ok = pcb_profiel_bewaar( $id, $r );
+	if ( ! is_wp_error( $ok ) ) {
+		pcb_log( 'profiel', $id );
+		pcb_puls_alles();
+	}
+	return $ok;
 } );
 
 pcb_route( 'POST', '/account-weg', 'gast', function ( $r ) {
@@ -385,7 +413,8 @@ function pcb_wis_lid( $id ) {
 	foreach ( array( 'gelezen', 'emoji', 'stemmen', 'rapporten', 'push' ) as $t ) {
 		$wpdb->delete( pcb_t( $t ), array( 'user_id' => $id ) );
 	}
-	foreach ( array( 'naam', 'bio', 'avatar', 'lid', 'rol', 'stil', 'blok' ) as $m ) {
+	$wpdb->update( pcb_t( 'log' ), array( 'betreft' => 0 ), array( 'betreft' => $id ) );
+	foreach ( array( 'naam', 'bio', 'avatar', 'lid', 'rol', 'stil', 'blok', 'provincie', 'uitleg', 'gezien', 'rustig' ) as $m ) {
 		delete_user_meta( $id, 'pcb_' . $m );
 	}
 }

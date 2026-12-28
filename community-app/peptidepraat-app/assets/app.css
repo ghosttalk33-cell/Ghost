@@ -433,3 +433,27 @@ dialog.beeld[open] { animation: vervaag .2s; }
 .kop.submap { padding-left: .5rem; gap: .25rem; } .verder { flex: none; color: var(--zacht); line-height: 0; } .verder svg { width: 1.125rem; height: 1.125rem; transform: rotate(180deg); }
 .ava.map { box-shadow: .3125rem -.3125rem 0 -.125rem rgb(var(--kleur, 240 138 36) / .38), 0 8px 20px -8px rgb(240 138 36 / .5); }
 .links .kop.submap > .icoonknop:first-child, .links .kop.submap > button:first-child { background: none; box-shadow: none; color: var(--inkt); }
+
+/* Versie 2 */
+.links .kop > .kn-icoon.stil { background: rgb(var(--tint) / .1); color: var(--inkt); box-shadow: none; margin-right: 0; }
+.noem { display: inline; padding: 0 .125rem; border-radius: .3125rem; font-weight: 600; color: var(--accent); background: rgb(var(--tint) / .14); }
+.mijn .noem { color: inherit; background: rgb(255 255 255 / .2); } .noem.ik { background: rgb(242 162 58 / .3); color: inherit; }
+.door { display: flex; align-items: center; gap: .25rem; font-style: italic; } .door svg { width: .9375rem; height: .9375rem; } .mijn .door { color: inherit; opacity: .85; }
+.noemlijst { display: grid; margin-bottom: .5rem; padding: .25rem; border-radius: 1rem; background: var(--blad); border: 1px solid rgb(var(--tint) / .18); box-shadow: 0 -10px 30px -14px rgb(0 0 0 / .5); }
+.noemlijst[hidden] { display: none; } .noemlijst button { display: flex; align-items: center; gap: .625rem; min-height: 2.75rem; padding: .25rem .5rem; border-radius: .75rem; }
+.noemlijst button:hover, .noemlijst button:focus-visible { background: rgb(var(--tint) / .12); }
+.keuzes h3 { padding: .75rem .5rem .25rem; font-size: .8125rem; color: var(--zacht); }
+.album { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; } .album button { aspect-ratio: 1; overflow: hidden; border-radius: .625rem; background: rgb(var(--tint) / .1); } .album img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.eigen { display: flex; align-items: center; gap: .3125rem; margin: -.25rem 1rem .5rem; padding: 0 0 .625rem 4.125rem; border-bottom: 1px solid rgb(var(--tint) / .14); color: var(--accent); } .eigen svg { width: 1rem; height: 1rem; }
+.uitleg { justify-items: center; text-align: center; } .uitleg .regels, .uitleg .veld { text-align: left; } .uitleg .knop, .uitleg .veld { width: 100%; } .uitleg .regels { max-height: 44vh; overflow: auto; }
+.stipjes { display: flex; gap: .375rem; } .stipjes i { width: .5rem; height: .5rem; border-radius: 1rem; background: rgb(var(--tint) / .25); transition: width .25s; } .stipjes i.aan { width: 1.375rem; background: var(--accent); }
+.volgorde { display: grid; gap: .25rem; } .volgorde .rij { gap: .5rem; } .volgorde button:disabled { opacity: .25; }
+.dagen { display: grid; grid-template-columns: repeat(7, 1fr); gap: .375rem; align-items: end; text-align: center; } .dagen > div { display: grid; gap: .25rem; justify-items: center; } .dagen i { width: 100%; max-width: 2rem; border-radius: .375rem; background: var(--glans); }
+.druk { display: grid; gap: .375rem; } .druk > div { position: relative; display: flex; justify-content: space-between; gap: .5rem; padding: .5rem .75rem; border-radius: .625rem; overflow: hidden; background: rgb(var(--tint) / .07); } .druk i { position: absolute; inset: 0 auto 0 0; background: rgb(var(--tint) / .18); } .druk span, .druk b { position: relative; }
+.balk[hidden] { display: none !important; } .invoer { position: relative; } .invoer .praat { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.invoer.houdt .opname { position: absolute; z-index: 2; left: .625rem; right: 4.25rem; bottom: calc(.625rem + var(--onder)); min-height: 3.375rem; } .invoer.houdt .praat { scale: 1.45; z-index: 3; box-shadow: 0 0 0 .625rem rgb(38 128 255 / .22); }
+.opname .weg { color: var(--gevaar); } .opname .kn-icoon { flex: none; } .opname > .klein { white-space: nowrap; } .opname.terug { padding-left: .3125rem; } .opname.terug .speler { flex: 1; min-width: 0; }
+.slotje { position: absolute; right: -3.25rem; bottom: 5rem; display: grid; justify-items: center; gap: .125rem; padding: .625rem .5rem; border-radius: 2rem; background: var(--blad); border: 1px solid var(--lijn); color: var(--zacht); } .slotje svg { width: 1.125rem; height: 1.125rem; }
+.concept { color: var(--gevaar); font-weight: 600; }
+dialog.beeld .foto-vak { width: 100%; height: 100%; overflow: hidden; touch-action: none; cursor: zoom-in; } dialog.beeld img { -webkit-user-drag: none; user-select: none; will-change: transform; }
+dialog.beeld .opslaan { position: fixed; top: calc(.5rem + var(--boven)); right: 3.75rem; color: #fff; background: rgb(0 0 0 / .5); } dialog.beeld .teller { position: fixed; top: calc(1.125rem + var(--boven)); left: 1rem; color: #fff; font-size: .9375rem; }
