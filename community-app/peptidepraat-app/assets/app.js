@@ -224,6 +224,8 @@ function regellijst() {
   return h('ol', { class: 'regels' }, S.sessie.regels.split('\n').filter(r => r.trim()).map(r => h('li', {}, r)));
 }
 
+const spamtip = wat => h('p', { class: 'spamtip' }, h('strong', {}, wat + ' ontvangen? Kijk in je spam.'), S.sessie.afzender && [' De mail komt van ', h('span', { class: 'heel' }, S.sessie.afzender), '.']);
+
 function welkomscherm(stap) {
   const s = S.sessie;
   const naar = p => () => { location.hash = p; };
@@ -260,13 +262,13 @@ function welkomscherm(stap) {
   } else if (stap === 'vergeten') {
     kern = [merk(true), h('div', { class: 'kaart' }, h('h2', {}, 'Wachtwoord vergeten'),
       formulier([veld('E-mailadres', h('input', { name: 'email', type: 'email', autocomplete: 'email', required: true }))], 'Stuur mij een link',
-        async (d, f) => { await post('/vergeten', d); f.replaceWith(h('p', {}, 'Als dit adres bij ons bekend is, staat er zo een link in je mail.')); })),
+        async (d, f) => { await post('/vergeten', d); f.replaceWith(h('p', {}, 'Als dit adres bij ons bekend is, staat er zo een link in je mail.'), spamtip('Geen mail')); })),
       h('button', { type: 'button', class: 'tekstknop', onclick: naar('/inloggen') }, 'Terug naar inloggen')];
   } else if (stap === 'aanmelden') {
     const kaart = h('div', { class: 'kaart' });
     const stap2 = g => {
       const code = h('input', { name: 'code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 7, required: true });
-      kaart.replaceChildren(h('h2', {}, 'Vul je code in'), h('p', {}, 'We hebben een code van 6 cijfers gestuurd naar ' + g.email + '. Kijk ook bij ongewenste mail.'),
+      kaart.replaceChildren(h('h2', {}, 'Vul je code in'), h('p', {}, 'We hebben een code van 6 cijfers gestuurd naar ' + g.email + '.'), spamtip('Geen code'),
         formulier([veld('Code', code)], 'Account maken', async d => { await post('/registreer', { ...g, code: d.code }); await na(); }),
         h('button', { type: 'button', class: 'tekstknop', onclick: () => stap1(g) }, 'Gegevens aanpassen of nieuwe code'));
       code.focus();
@@ -595,6 +597,7 @@ async function tekenbeheer() {
     i && h('details', { class: 'kaart' }, h('summary', {}, 'Instellingen'), formulier([
       veld('Naam van de community', h('input', { name: 'naam', maxlength: 50, required: true, value: i.naam })),
       veld('Welkomsttekst', h('textarea', { name: 'welkom', maxlength: 500, value: i.welkom })),
+      veld('Afzender van je mails', h('input', { name: 'afzender', type: 'email', value: i.afzender }), 'Leden zien dit adres als ze op een mail wachten. Hiermee verander je niet hoe de mail wordt verstuurd.'),
       veld('Wie mag lid worden', keuze('registratie', i.registratie, [['keuren', 'Ik keur nieuwe leden goed'], ['open', 'Iedereen, meteen'], ['link', 'Alleen met uitnodigingslink']])),
       vink('Leden mogen elkaar privéberichten sturen', 'dm', i.dm),
       vink('Leden mogen links plaatsen', 'links', i.links),

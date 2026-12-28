@@ -17,6 +17,7 @@ function pcb_standaard() {
 	return array(
 		'naam'         => 'PeptidePraat',
 		'welkom'       => 'De community van peptidepraat.nl. Praat mee over onderzoek, labrapporten en bronnen.',
+		'afzender'     => 'info@peptidepraat.nl', // Alleen om te tonen; versturen regelt WordPress.
 		'registratie'  => 'keuren', // open | keuren | link
 		'uitnodiging'  => '',
 		'dm'           => 1,

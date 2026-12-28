@@ -420,3 +420,5 @@ dialog.beeld[open] { animation: vervaag .2s; }
 .welkom .merk img { width: 7rem; height: 7rem; border-radius: 1.75rem; box-shadow: 0 22px 60px -14px rgb(56 130 255 / .8); }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after, *::backdrop { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; transition-delay: 0s !important; } }
+.spamtip { padding: .75rem .875rem; border-radius: .875rem; background: rgb(var(--tint) / .12); font-size: .9375rem; }
+.spamtip .heel { overflow-wrap: anywhere; }

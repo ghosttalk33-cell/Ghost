@@ -169,6 +169,7 @@ pcb_route( 'POST', '/instellingen', 'baas', function ( $r ) {
 	$n = array(
 		'naam'        => pcb_regel( $r['naam'], 50 ),
 		'welkom'      => pcb_tekst( $r['welkom'], 500 ),
+		'afzender'    => sanitize_email( (string) $r['afzender'] ),
 		'regels'      => pcb_tekst( $r['regels'], 4000 ),
 		'woorden'     => pcb_tekst( $r['woorden'], 4000 ),
 		'registratie' => in_array( $r['registratie'], array( 'open', 'keuren', 'link' ), true ) ? $r['registratie'] : 'keuren',

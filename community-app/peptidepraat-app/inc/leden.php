@@ -90,6 +90,7 @@ function pcb_sessie() {
 	$uit  = array(
 		'naam'        => $inst['naam'],
 		'welkom'      => $inst['welkom'],
+		'afzender'    => $inst['afzender'],
 		'regels'      => $inst['regels'],
 		'registratie' => $inst['registratie'],
 		'dm'          => (int) $inst['dm'],
