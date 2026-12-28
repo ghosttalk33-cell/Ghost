@@ -67,6 +67,11 @@ function pcb_manifest() {
 			array( 'src' => PCB_URL . 'assets/icoon-512.png?i=3', 'sizes' => '512x512', 'type' => 'image/png' ),
 			array( 'src' => PCB_URL . 'assets/icoon-vol.png?i=3', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable' ),
 		),
+		// Android toont deze in het installatievenster, net als in de Play Store.
+		'screenshots'      => array_map( function ( $s ) {
+			return array( 'src' => PCB_URL . 'assets/scherm-' . $s[0] . '.jpg?i=1', 'sizes' => '824x1678', 'type' => 'image/jpeg', 'form_factor' => 'narrow', 'label' => $s[1] );
+		}, array( array( 1, 'Al je groepen op één plek' ), array( 2, 'Praat mee' ), array( 3, 'Jouw profiel' ) ) ),
+		'categories'       => array( 'social', 'education' ),
 	) );
 	exit;
 }
@@ -108,7 +113,7 @@ function pcb_pagina() {
 <link rel="stylesheet" href="<?php echo esc_url( $u . 'app.css' . $v ); ?>">
 </head>
 <body>
-<div id="app"><div class="laden" role="status" aria-label="Laden"></div></div>
+<div id="app"><div class="start" role="status" aria-label="Laden"><img src="<?php echo esc_url( $u . 'icoon-192.png?i=3' ); ?>" alt="" width="112" height="112"><i></i></div></div>
 <noscript>Zet JavaScript aan om de app te gebruiken.</noscript>
 <script type="application/json" id="config"><?php echo wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP ); ?></script>
 <script src="<?php echo esc_url( $u . 'app.js' . $v ); ?>" defer></script>

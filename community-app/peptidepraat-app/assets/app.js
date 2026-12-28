@@ -33,6 +33,9 @@ const PADEN = {
   weg: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', vlag: 'M6 21V4h12l-2.5 4L18 12H6', oog: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 14.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
   foto: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9v.01', bestand: 'M6 3h8l4 4v14H6zM14 3v4h4', poll: 'M5 20V10M12 20V4M19 20v-7', klok: 'M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17zM12 7.500V12l3 2',
   deel: 'M12 15V3.5M8 7l4-4 4 4M8 10.500H5.500V21h13V10.500H16', telefoon: 'M7 2.500h10v19H7zM11 18.500h2',
+  megafoon: 'M4 10v4h3l8 4.500v-13L7 10zM7 14l1.500 5.500h2.500L9.800 15.300M18 9.500a3.500 3.500 0 0 1 0 5', microscoop: 'M10 3.500l4 1.500-3 8-4-1.500zM6 11l6.500 2.500M13.500 7.500a6 6 0 0 1 1.500 11.500M5 20.500h14M8 17h5',
+  boek: 'M12 6.500C10 5 7 4.500 3.500 5v13.500c3.500-.5 6.500 0 8.500 1.500 2-1.500 5-2 8.500-1.500V5C17 4.500 14 5 12 6.500zM12 6.500V20', plek: 'M12 21c4.500-4.800 6.500-8 6.500-11a6.500 6.500 0 0 0-13 0c0 3 2 6.200 6.500 11zM12 12.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
+  praat: 'M4 5h16v11.500h-8.500L7 20v-3.500H4zM8.500 10.800v.01M12 10.800v.01M15.500 10.800v.01', speel: 'M8 5l11 7-11 7z', pauze: 'M8.500 5.500v13M15.500 5.500v13', zon: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M18.700 5.300l-1.400 1.400M6.700 17.300l-1.400 1.400', maan: 'M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z',
   bel: 'M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500h4', 'bel-uit': 'M6 16V11a6 6 0 0 1 9-5.200M18 11v5l1.500 2h-15M10 20.500h4M4 4l16 16', vink: 'M4 12.500l5 5L20 7', vinken: 'M1.500 12.500l5 5L17 7M11.500 16l1.500 1.500L23 7',
 };
 const NS = 'http://www.w3.org/2000/svg';
@@ -95,14 +98,28 @@ const ga = pad => { if (location.hash === '#' + pad) teken(); else location.hash
 
 const KLEUREN = ['#a8473c', '#1d4f91', '#1f6b4f', '#8a4b08', '#6a3d9a', '#0b6477', '#8c2f6b', '#4d5a1f'];
 const NAAMKLEUR_DONKER = ['#ff9aa6', '#9cc3ff', '#8fd9b8', '#f0b878', '#cfb2f2', '#86d3e4', '#f0a5d3', '#cbd98f'];
-const donker = matchMedia('(prefers-color-scheme: dark)');
-const naamkleur = id => (donker.matches ? NAAMKLEUR_DONKER : KLEUREN)[id % 8];
+/* Licht, donker of net als de telefoon. */
+const systeemdonker = matchMedia('(prefers-color-scheme: dark)');
+const thema = () => { try { return localStorage.getItem('pcb-thema') || 'auto'; } catch (_) { return 'auto'; } };
+const isdonker = () => thema() === 'auto' ? systeemdonker.matches : thema() === 'donker';
+function zetthema(t) {
+  if (t) try { localStorage.setItem('pcb-thema', t); } catch (_) {}
+  document.documentElement.dataset.thema = isdonker() ? 'donker' : 'licht';
+  document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.content = isdonker() ? '#070d18' : '#f6f8fc'; });
+}
+zetthema();
+systeemdonker.addEventListener('change', () => zetthema());
+const naamkleur = id => (isdonker() ? NAAMKLEUR_DONKER : KLEUREN)[id % 8];
 function avatar(lid, klasse) {
   if (lid.avatar) return h('img', { class: 'ava ' + (klasse || ''), src: lid.avatar, alt: '', loading: 'lazy' });
   const w = lid.naam.split(' ').filter(Boolean);
   return h('span', { class: 'ava ' + (klasse || ''), style: 'background:' + KLEUREN[lid.id % 8], 'aria-hidden': 'true' }, ([...w[0]][0] + (w[1] ? [...w[1]][0] : '')).toUpperCase());
 }
-const chatbeeld = (c, k) => c.ander ? avatar(c.ander, k) : h('span', { class: 'ava groep t' + c.id % 6 + ' ' + (k || ''), 'aria-hidden': 'true' }, c.icoon || '💬');
+/** Bekende groepsicoontjes krijgen een eigen tekening. Elke andere emoji blijft gewoon een emoji. */
+const GROEPICOON = { '📣': 'megafoon', '💬': 'praat', '🔬': 'microscoop', '📚': 'boek', '📍': 'plek' };
+const chatbeeld = (c, k) => c.ander ? avatar(c.ander, k) : h('span', { class: 'ava groep t' + c.id % 6 + ' ' + (k || ''), 'aria-hidden': 'true' }, GROEPICOON[c.icoon || '💬'] ? icoon(GROEPICOON[c.icoon || '💬']) : c.icoon);
+const tril = ms => { try { navigator.vibrate?.(ms); } catch (_) {} };
+const skelet = n => h('div', { class: 'skelet', role: 'status', 'aria-label': 'Laden' }, Array.from({ length: n }, () => h('div', {}, h('i'), h('span', {}, h('b'), h('b')))));
 const rolbadge = r => r && h('span', { class: 'rol ' + r }, r === 'baas' ? 'Beheerder' : 'Moderator');
 
 const dag = t => new Date(t).toDateString();
@@ -136,10 +153,30 @@ function opmaak(tekst) {
 /* ---------- Vensters ---------- */
 
 function blad(...inhoud) {
-  const d = h('dialog', { class: 'blad', onclick: e => { if (e.target === d) d.close(); }, onclose: () => d.remove() }, h('div', { class: 'stapel' }, inhoud));
+  const d = h('dialog', { class: 'blad', onclick: e => { if (e.target === d) d.close(); }, onclose: () => d.remove() }, h('div', { class: 'stapel' }, h('span', { class: 'greep' }), inhoud));
+  veegdicht(d);
   document.body.append(d);
   d.showModal();
   return d;
+}
+/** Venster omlaag vegen om te sluiten, zoals in andere apps. */
+function veegdicht(d) {
+  let y0 = null, dy = 0;
+  const vak = d.firstChild;
+  d.addEventListener('touchstart', e => { y0 = vak.scrollTop <= 0 && !e.target.closest('input,textarea,select') ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  d.addEventListener('touchmove', e => {
+    if (y0 === null) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy < 0 || vak.scrollTop > 0) { d.style.translate = ''; dy = 0; return; }
+    if (e.cancelable) e.preventDefault();
+    d.style.translate = '0 ' + dy + 'px';
+  }, { passive: false });
+  const los = () => {
+    if (dy > 90) { d.style.transition = 'translate .18s ease-in'; d.style.translate = '0 100%'; setTimeout(() => d.close(), 170); }
+    else if (dy) { d.style.transition = 'translate .2s'; d.style.translate = ''; setTimeout(() => { d.style.transition = ''; }, 220); }
+    y0 = null; dy = 0;
+  };
+  d.addEventListener('touchend', los); d.addEventListener('touchcancel', los);
 }
 function vraag(titel, tekst, knop, gevaar) {
   return new Promise(klaar => {
@@ -301,8 +338,16 @@ function nav() {
   return h('nav', { class: 'nav', 'aria-label': 'Hoofdmenu' }, t('chats', 'Chats', n), t('leden', 'Leden'), S.sessie.ik.staf && t('beheer', 'Beheer', S.beheer), t('ik', 'Ik'));
 }
 
+function groet() {
+  const u = new Date().getHours();
+  return (u < 6 ? 'Goedenacht' : u < 12 ? 'Goedemorgen' : u < 18 ? 'Goedemiddag' : 'Goedenavond') + ', ' + S.sessie.ik.naam.split(' ')[0];
+}
+
+let vorigetitel = '';
 function zetlinks(titel, inhoud, extra) {
-  links.replaceChildren(h('header', { class: 'kop' }, titel === S.sessie.naam && h('img', { class: 'logo', src: C.map + 'icoon-192.png?i=3', alt: '' }), h('h1', { class: 'vul kap' }, titel), extra), h('div', { class: 'paneel' }, inhoud), nav());
+  const thuis = titel === S.sessie.naam, wissel = vorigetitel !== titel;
+  vorigetitel = titel;
+  links.replaceChildren(h('header', { class: 'kop' }, thuis && h('img', { class: 'logo', src: C.map + 'icoon-192.png?i=3', alt: '' }), h('div', { class: 'vul' }, h('h1', { class: 'kap' }, titel), thuis && h('p', { class: 'klein kap' }, groet())), extra), h('div', { class: 'paneel' + (wissel ? ' in' : ''), onscroll: e => links.firstChild.classList.toggle('glas', e.target.scrollTop > 6) }, inhoud), nav());
 }
 
 async function haalchats() {
@@ -405,7 +450,7 @@ function tekenlijst() {
 /* ---------- Leden ---------- */
 
 function tekenleden() {
-  const lijst = h('div', {}, h('div', { class: 'laden' }));
+  const lijst = h('div', {}, skelet(6));
   let nr = 0;
   const zoek = async q => {
     const mijn = ++nr;
@@ -475,12 +520,14 @@ async function tekenik() {
   } });
   const meld = h('div', { class: 'kaart' }, h('h3', {}, 'Meldingen'));
   zetlinks('Ik', h('div', { class: 'inhoud' },
-    h('div', { class: 'rij' }, avatar(ik, 'xl'), h('div', { class: 'stapel vul' }, h('div', {}, h('strong', { style: 'font-size:1.25rem' }, ik.naam), ' ', rolbadge(ik.rol)), foto, h('button', { type: 'button', class: 'knop licht s', style: 'justify-self:start', onclick: () => foto.click() }, 'Profielfoto kiezen'))),
+    h('div', { class: 'profiel' }, avatar(ik, 'xl'), h('div', { class: 'stapel' }, h('div', {}, h('strong', { style: 'font-size:1.25rem' }, ik.naam), ' ', rolbadge(ik.rol)), foto, h('button', { type: 'button', class: 'knop licht s', onclick: () => foto.click() }, 'Profielfoto kiezen'))),
     formulier([
       veld('Naam in de app', h('input', { name: 'naam', maxlength: 30, required: true, value: ik.naam })),
       veld('Over mij', h('textarea', { name: 'bio', maxlength: 200, value: ik.bio }), 'Zichtbaar voor alle leden. Zet hier geen gezondheidsgegevens neer.'),
     ], 'Opslaan', async d => { await post('/profiel', d); await sessie(); toast('Opgeslagen.'); teken(); }),
     meld,
+    h('div', { class: 'kaart' }, h('h3', {}, 'Weergave'), h('div', { class: 'segment', role: 'group', 'aria-label': 'Weergave' }, [['auto', 'telefoon', 'Automatisch'], ['licht', 'zon', 'Licht'], ['donker', 'maan', 'Donker']].map(([t, i, n]) =>
+      h('button', { type: 'button', 'aria-pressed': thema() === t ? 'true' : 'false', onclick: e => { zetthema(t); tril(8); e.currentTarget.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === e.currentTarget)); } }, icoon(i), n)))),
     downloadknop(),
     h('details', { class: 'kaart' }, h('summary', {}, 'Huisregels'), regellijst()),
     h('div', { class: 'stapel' }, h('p', { class: 'klein' }, 'Ingelogd als ' + ik.email),
@@ -591,12 +638,14 @@ function chatformulier(c) {
 /* ---------- Chat ---------- */
 
 function sluitchat() {
+  rechts?.querySelectorAll('audio,video').forEach(a => a.pause());
   if (S.chat) { S.chat.dood = true; S.chat.stopopname?.(); S.chat = null; }
 }
 
 function leegrechts() {
   sluitchat();
-  rechts.replaceChildren(h('div', { class: 'leeg' }, h('img', { src: C.map + 'icoon-192.png?i=3', alt: '' }), h('p', {}, 'Kies een chat om te beginnen.')));
+  const leeg = () => { if (!S.chat) rechts.replaceChildren(h('div', { class: 'leeg' }, h('img', { src: C.map + 'icoon-192.png?i=3', alt: '' }), h('p', {}, 'Kies een chat om te beginnen.'))); };
+  if (groot.matches) leeg(); else setTimeout(leeg, 400); // Eerst rustig het beeld uit laten schuiven.
 }
 
 async function openchat(id) {
@@ -608,7 +657,7 @@ async function openchat(id) {
     if (k.lijst.scrollTop < 300 && k.meer && !k.laadt) ouder(k);
     naaronderknop(k);
     if (onderaan(k)) gelezen(k);
-  } }, h('div', { class: 'laden' }));
+  } }, skelet(5));
   new ResizeObserver(() => { if (k.plak) k.lijst.scrollTop = k.lijst.scrollHeight; }).observe(k.lijst); // toetsenbord open of balk erbij
   k.tel = h('span', { class: 'tel' });
   k.onder = h('button', { type: 'button', class: 'naar-onder', hidden: true, 'aria-label': 'Naar het nieuwste bericht', onclick: () => { k.lijst.scrollTo({ top: k.lijst.scrollHeight, behavior: 'smooth' }); } }, icoon('onder'), k.tel);
@@ -645,6 +694,7 @@ function verwerk(k, r) {
   for (const b of r.berichten) k.map.set(b.id, b);
   k.info = r.chat; k.versie = Math.max(k.versie, r.nu);
   if (r.vast) k.vast = r.vast;
+  k.typt = r.typt || [];
   if (r.ander_las !== undefined) k.anderlas = r.ander_las;
 }
 const lijstvan = k => [...k.map.values()].sort((a, b) => a.id - b.id);
@@ -696,9 +746,10 @@ function gelezen(k) {
 
 function tekenkop(k) {
   const c = k.info;
+  const typt = k.typt?.length ? k.typt.join(' en ') + (k.typt.length > 1 ? ' typen' : ' typt') : '';
   const onder = c.soort === 'prive' ? 'Privébericht' : c.omschrijving;
   k.kop.replaceChildren(icoonknop('terug', 'Terug', () => ga('/'), 'terug'),
-    h('button', { type: 'button', class: 'naar-info', onclick: () => c.ander && S.sessie.ik ? toonlid(c.ander.id) : chatmenu(k) }, chatbeeld(c, 'k'), h('span', { class: 'vul' }, h('h2', { class: 'kap' }, c.naam), onder && h('span', { class: 'klein kap', style: 'display:block' }, onder))),
+    h('button', { type: 'button', class: 'naar-info', onclick: () => c.ander && S.sessie.ik ? toonlid(c.ander.id) : chatmenu(k) }, chatbeeld(c, 'k'), h('span', { class: 'vul' }, h('h2', { class: 'kap' }, c.naam), typt ? h('span', { class: 'klein kap typt' }, c.soort === 'prive' ? 'typt' : typt, h('i'), h('i'), h('i')) : onder && h('span', { class: 'klein kap', style: 'display:block' }, onder))),
     icoonknop('zoek', 'Zoeken in deze chat', () => zoekin(k)), S.sessie.ik && icoonknop('punten', 'Meer', () => chatmenu(k)));
   const v = k.vast[0];
   const nieuw = v ? h('button', { type: 'button', class: 'vastbalk', onclick: () => k.vast.length > 1 ? menu(h('h2', {}, 'Vastgezet'), k.vast.map(x => ['vast', x.tekst, () => spring(k, x.id)])) : spring(k, v.id) }, icoon('vast'), h('span', { class: 'kap vul' }, v.tekst), k.vast.length > 1 && h('span', { class: 'klein' }, k.vast.length)) : h('div', { hidden: true });
@@ -748,12 +799,14 @@ function tekenberichten(k) {
     over.delete(sleutel);
     if (!e || e.sig !== sig) {
       const el = maak();
+      if (!e && k.getekend && typeof sleutel !== 'string' && sleutel > k.getekend && !k.wasik) el.classList.add('erin');
       if (e) { if (plek === e.el) plek = el; e.el.replaceWith(el); }
       e = { sig, el }; k.els.set(sleutel, e);
     }
     if (plek === e.el) plek = plek.nextSibling; else k.lijst.insertBefore(e.el, plek);
   }
   for (const s of over) { k.els.get(s).el.remove(); k.els.delete(s); }
+  k.getekend = Math.max(1, ...k.map.keys()); k.wasik = false;
 }
 
 function youtube(tekst) {
@@ -776,7 +829,7 @@ function bericht(k, b, eerst, las) {
     if (fotos.length) bel.append(h('div', { class: 'fotos' + (fotos.length > 1 ? ' meer-fotos' : '') }, fotos.map(m => h('button', { type: 'button', 'aria-label': 'Foto vergroten', onclick: () => beeld(m.url) }, h('img', { src: m.url, alt: 'Foto van ' + b.van.naam, width: m.b || null, height: m.h || null })))));
     for (const m of b.media) {
       if (m.soort === 'video') bel.append(h('video', { src: m.url + '#t=0.1', controls: true, playsinline: true, preload: 'metadata' }));
-      if (m.soort === 'spraak') bel.append(h('audio', { src: m.url, controls: true, preload: 'metadata' }));
+      if (m.soort === 'spraak') bel.append(spraakspeler(m.url));
       if (m.soort === 'pdf') bel.append(h('a', { class: 'bestand', href: m.url, target: '_blank', rel: 'noopener' }, icoon('bestand'), h('span', {}, m.naam || 'Document')));
     }
     if (b.poll) {
@@ -794,10 +847,90 @@ function bericht(k, b, eerst, las) {
   bel.append(h('div', { class: 'voet' }, b.vast ? icoon('vast') : null, b.bewerkt ? 'bewerkt' : null, h('time', {}, klok(b.tijd)), mijn && !b.weg && (bezig ? icoon('klok') : icoon(las ? 'vinken' : 'vink', las ? 'gelezen' : ''))));
   if (!bezig && !b.weg) bel.append(h('button', { type: 'button', class: 'meer', 'aria-label': 'Opties bij dit bericht', onclick: open }, icoon('onder')));
   const kant = groep && !mijn ? (eerst ? (lid ? h('button', { type: 'button', style: 'align-self:start', 'aria-label': 'Profiel van ' + b.van.naam, onclick: () => toonlid(b.van.id) }, Object.assign(avatar(b.van), { style: (b.van.avatar ? '' : 'background:' + KLEUREN[b.van.id % 8] + ';') + 'width:2rem;height:2rem;font-size:.8125rem' })) : avatar(b.van)) : h('span', { class: 'plek' })) : null;
-  return h('article', { class: 'b' + (mijn ? ' mijn' : '') + (eerst ? ' eerst' : '') + (b.weg ? ' weg' : '') }, kant, bel);
+  const groots = !b.weg && !b.media.length && !b.poll && !b.citaat && b.tekst && b.tekst.length <= 14 && /^(?=.*\p{Extended_Pictographic})[\p{Extended_Pictographic}\u200d\ufe0f\u{1F3FB}-\u{1F3FF}\s]+$/u.test(b.tekst);
+  const el = h('article', { class: 'b' + (mijn ? ' mijn' : '') + (eerst ? ' eerst' : '') + (b.weg ? ' weg' : '') + (groots ? ' groots' : '') + (bezig ? ' erin' : '') }, kant, bel);
+  if (!bezig && !b.weg) gebaren(el, bel, open, k.info.schrijven && (() => { k.antwoord = b; k.bewerk = null; tekeninvoer(k); k.tekst.focus(); }));
+  return el;
+}
+
+/** Lang indrukken opent het menu, naar rechts vegen is beantwoorden. */
+function gebaren(el, bel, open, antwoord) {
+  let x0, y0, dx = 0, richting, t, lang;
+  const pijl = antwoord && h('span', { class: 'veegpijl', 'aria-hidden': 'true' }, icoon('antwoord'));
+  if (pijl) el.append(pijl);
+  const terug = () => { clearTimeout(t); if (dx) { bel.style.transition = 'translate .22s cubic-bezier(.2,.8,.2,1)'; bel.style.translate = ''; if (pijl) pijl.style.opacity = 0; } dx = 0; };
+  el.addEventListener('touchstart', e => {
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; richting = lang = false; bel.style.transition = '';
+    if (e.touches.length === 1 && !e.target.closest('a,.speler,video,iframe,.poll,.reacties')) t = setTimeout(() => { lang = true; tril(15); open(); }, 430);
+  }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    const x = e.touches[0].clientX - x0, y = e.touches[0].clientY - y0;
+    if (!richting && Math.hypot(x, y) > 10) { clearTimeout(t); richting = Math.abs(x) > Math.abs(y) * 1.4 && x0 > 28 ? 'x' : 'y'; }
+    if (richting !== 'x' || !antwoord || e.target.closest('.speler')) return;
+    const was = dx; dx = Math.max(0, Math.min(78, x * .7));
+    if (was < 52 && dx >= 52) tril(10);
+    bel.style.translate = dx + 'px 0'; pijl.style.opacity = Math.min(1, dx / 52);
+  }, { passive: true });
+  el.addEventListener('touchend', e => { const ja = dx >= 52; terug(); if (lang && e.cancelable) e.preventDefault(); if (ja) antwoord(); });
+  el.addEventListener('touchcancel', terug);
+}
+
+/* ---------- Spraakberichten afspelen ---------- */
+
+const golven = new Map(); // adres -> { toppen, duur }
+let decoder = null;
+async function golf(url) {
+  if (!golven.has(url)) golven.set(url, (async () => {
+    decoder ||= new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100);
+    const ruw = await (await fetch(url)).arrayBuffer();
+    const buf = await new Promise((ja, nee) => { decoder.decodeAudioData(ruw, ja, nee)?.catch?.(nee); });
+    const d = buf.getChannelData(0), n = 34, stap = Math.max(1, Math.floor(d.length / n)), toppen = [];
+    for (let i = 0; i < n; i++) { let m = 0; for (let j = i * stap; j < (i + 1) * stap && j < d.length; j += 8) m = Math.max(m, Math.abs(d[j])); toppen.push(m); }
+    const hoogst = Math.max(.02, ...toppen);
+    return { toppen: toppen.map(x => x / hoogst), duur: buf.duration };
+  })());
+  return golven.get(url);
+}
+const minuten = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+function spraakspeler(url) {
+  let duur = 0, snel = 1, raf;
+  const a = h('audio', { src: url, preload: 'metadata' });
+  const staven = Array.from({ length: 34 }, () => h('i', { style: 'height:14%' }));
+  const tijd = h('span', { class: 'duur' }, '0:00');
+  const knop = h('button', { type: 'button', class: 'speelknop', 'aria-label': 'Afspelen', onclick: () => {
+    if (!a.paused) return a.pause();
+    document.querySelectorAll('.speler audio').forEach(x => { if (x !== a) x.pause(); });
+    a.play().catch(() => toast('Dit spraakbericht kan niet worden afgespeeld.'));
+  } }, icoon('speel'));
+  const tempo = h('button', { type: 'button', class: 'tempo', 'aria-label': 'Snelheid', onclick: () => { snel = snel === 1 ? 1.5 : snel === 1.5 ? 2 : 1; a.playbackRate = snel; tempo.textContent = String(snel).replace('.', ',') + '×'; } }, '1×');
+  const lengte = () => duur || (isFinite(a.duration) ? a.duration : 0);
+  const bij = () => {
+    const l = lengte(), deel = l ? a.currentTime / l : 0;
+    staven.forEach((s, i) => s.classList.toggle('al', deel > 0 && i / staven.length <= deel));
+    tijd.textContent = minuten(a.currentTime > 0 ? a.currentTime : l);
+    baan.setAttribute('aria-valuenow', Math.round(deel * 100));
+    if (!a.paused) raf = requestAnimationFrame(bij);
+  };
+  const naar = deel => { if (lengte()) { a.currentTime = Math.max(0, Math.min(.999, deel)) * lengte(); bij(); } };
+  const baan = h('div', { class: 'golf', role: 'slider', tabindex: 0, 'aria-label': 'Plek in het spraakbericht', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': 0,
+    onclick: e => { const r = baan.getBoundingClientRect(); naar((e.clientX - r.left) / r.width); },
+    onkeydown: e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); naar(a.currentTime / (lengte() || 1) + (e.key === 'ArrowRight' ? .1 : -.1)); } } }, staven);
+  const stand = speelt => { knop.replaceChildren(icoon(speelt ? 'pauze' : 'speel')); knop.setAttribute('aria-label', speelt ? 'Pauzeren' : 'Afspelen'); cancelAnimationFrame(raf); bij(); };
+  a.addEventListener('play', () => { a.playbackRate = snel; stand(true); });
+  a.addEventListener('pause', () => stand(false));
+  a.addEventListener('ended', () => { a.currentTime = 0; stand(false); });
+  a.addEventListener('loadedmetadata', bij);
+  const el = h('div', { class: 'speler' }, knop, h('div', { class: 'vul' }, baan, h('div', { class: 'onder' }, tijd, tempo)), a);
+  // Pas uitrekenen als het in beeld komt. Lukt dat niet, dan blijven de staafjes laag en speelt het gewoon af.
+  const kijk = new IntersectionObserver(l => { if (!l.some(x => x.isIntersecting)) return; kijk.disconnect();
+    golf(url).then(g => { duur = g.duur; staven.forEach((s, i) => { s.style.height = 14 + 86 * g.toppen[i] + '%'; }); bij(); }).catch(() => golven.delete(url)); });
+  kijk.observe(el);
+  return el;
 }
 
 async function reageer(k, b, e) {
+  tril(8);
   if (await doe(post('/bericht/' + b.id + '/emoji', { emoji: b.mijn === e ? '' : e }))) ververs(k);
 }
 
@@ -835,7 +968,7 @@ function tekeninvoer(k) {
   const staf = S.sessie.ik.staf;
   const bestand = h('input', { type: 'file', class: 'verborgen', multiple: true, tabindex: -1, 'aria-label': 'Bestand kiezen', onchange: () => { [...bestand.files].forEach(f => bijlage(k, f)); bestand.value = ''; } });
   const kies = soort => { bestand.accept = soort; bestand.click(); };
-  const t = k.tekst = h('textarea', { rows: 1, placeholder: 'Bericht', 'aria-label': 'Bericht', maxlength: staf ? 20000 : 4000, oninput: () => k.pas(), onkeydown: e => {
+  const t = k.tekst = h('textarea', { rows: 1, placeholder: 'Bericht', 'aria-label': 'Bericht', maxlength: staf ? 20000 : 4000, oninput: () => { k.pas(); if (t.value.trim() && !k.bewerk && Date.now() - (k.typte || 0) > 3500) { k.typte = Date.now(); post('/chat/' + k.id + '/typt', { aan: 1 }).catch(() => {}); } }, onkeydown: e => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !aanraak.matches) { e.preventDefault(); verstuur(k); }
     if (e.key === 'Escape' && (k.antwoord || k.bewerk)) annuleer();
   }, onpaste: e => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); f.forEach(x => bijlage(k, x)); } } });
@@ -920,6 +1053,8 @@ async function verstuur(k, extra) {
   if (!tekst && !media.length && !metpoll) { k.bezig = false; return; }
   // Meteen tonen; bij een fout komt de tekst terug in het invoerveld.
   const voor = extra?.plan ? null : { id: 't' + (++volgnr), van: S.sessie.ik, tijd: Date.now(), tekst, media: [], poll: null, emoji: {}, citaat: antwoord && { id: antwoord.id, naam: antwoord.van.naam, tekst: (antwoord.tekst || 'Bijlage').slice(0, 90) } };
+  if (k.typte) { k.typte = 0; post('/chat/' + k.id + '/typt', { aan: 0 }).catch(() => {}); }
+  tril(8); k.wasik = true;
   k.bijlagen = []; k.antwoord = null; k.tekst.value = ''; k.concept = '';
   tekeninvoer(k);
   if (!aanraak.matches || document.activeElement === document.body) k.tekst.focus();
@@ -928,6 +1063,7 @@ async function verstuur(k, extra) {
   try {
     const r = await post('/chat/' + k.id + '/bericht', { tekst, media, antwoord_op: antwoord?.id || 0, ...extra });
     k.wacht = k.wacht.filter(x => x !== voor);
+    k.wasik = true; // Staat al in beeld; niet nog eens laten opspringen.
     if (r.bericht) k.map.set(r.bericht.id, r.bericht); else toast('Ingepland. Je vindt het bij Beheer.');
     if (!k.dood) { tekenberichten(k); if (voor) k.lijst.scrollTop = k.lijst.scrollHeight; gelezen(k); }
     haalchats().then(tekenlijst).catch(() => {});
@@ -970,13 +1106,22 @@ async function neemop(k) {
   const rec = new MediaRecorder(stroom, type ? { mimeType: type, audioBitsPerSecond: 32000 } : {});
   const delen = [], begin = Date.now();
   let sturen = false;
-  const tijd = h('span', { class: 'vul' }, '0:00');
+  tril(20);
+  const tijd = h('span', {}, '0:00');
+  const balkjes = Array.from({ length: 24 }, () => h('i'));
+  let meter = null, geluid = null;
+  try { // Meebewegende staafjes; zonder dit werkt opnemen ook.
+    geluid = new (window.AudioContext || window.webkitAudioContext)();
+    const an = geluid.createAnalyser(), punten = new Uint8Array(256), hist = Array(24).fill(0);
+    an.fftSize = 256; geluid.createMediaStreamSource(stroom).connect(an);
+    meter = setInterval(() => { an.getByteTimeDomainData(punten); hist.push(Math.min(1, Math.max(...punten.map(x => Math.abs(x - 128))) / 60)); hist.shift(); balkjes.forEach((b, i) => { b.style.height = 12 + 88 * hist[i] + '%'; }); }, 90);
+  } catch (_) {}
   const klokje = setInterval(() => { const s = Math.floor((Date.now() - begin) / 1000); tijd.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if (s >= 300) stop(true); }, 250);
   const stop = ja => { sturen = ja; if (rec.state !== 'inactive') rec.stop(); };
   k.stopopname = () => stop(false);
   rec.ondataavailable = e => { if (e.data.size) delen.push(e.data); };
   rec.onstop = async () => {
-    clearInterval(klokje); stroom.getTracks().forEach(t => t.stop()); k.stopopname = null;
+    clearInterval(klokje); clearInterval(meter); geluid?.close().catch(() => {}); stroom.getTracks().forEach(t => t.stop()); k.stopopname = null;
     if (k.dood) return;
     tekeninvoer(k);
     if (!sturen || Date.now() - begin < 700) return;
@@ -987,14 +1132,14 @@ async function neemop(k) {
   };
   rec.start(1000);
   k.concept = ''; k.tekst = null;
-  k.invoer.replaceChildren(h('div', { class: 'opname' }, h('span', { class: 'punt' }), tijd, h('button', { type: 'button', class: 'knop licht s', onclick: () => stop(false) }, 'Annuleren'), icoonknop('stuur', 'Spraakbericht versturen', () => stop(true), 'stuur')));
+  k.invoer.replaceChildren(h('div', { class: 'opname' }, h('span', { class: 'punt' }), tijd, h('span', { class: 'golf vul', 'aria-hidden': 'true' }, balkjes), h('button', { type: 'button', class: 'knop licht s', onclick: () => stop(false) }, 'Annuleren'), icoonknop('stuur', 'Spraakbericht versturen', () => stop(true), 'stuur')));
 }
 
 /* ---------- Nieuwe berichten ophalen ---------- */
 
 async function ververs(k) {
   if (!k.versie || k.dood) return;
-  const was = k.info, plak = onderaan(k), hoogste = Math.max(0, ...k.map.keys()), laagste = Math.min(...k.map.keys());
+  const was = k.info, typte = JSON.stringify(k.typt), plak = onderaan(k), hoogste = Math.max(0, ...k.map.keys()), laagste = Math.min(...k.map.keys());
   const r = await get('/chat/' + k.id + '/nieuw?versie=' + k.versie);
   if (k.dood) return;
   // Een gewijzigd ouder bericht dat nog niet geladen is, zou een gat in de lijst maken.
@@ -1003,7 +1148,7 @@ async function ververs(k) {
   const vastwas = JSON.stringify(k.vast);
   verwerk(k, r);
   tekenberichten(k);
-  if (JSON.stringify(was) !== JSON.stringify(k.info) || vastwas !== JSON.stringify(k.vast)) {
+  if (JSON.stringify(was) !== JSON.stringify(k.info) || vastwas !== JSON.stringify(k.vast) || typte !== JSON.stringify(k.typt)) {
     tekenkop(k);
     if (was.schrijven !== k.info.schrijven || was.waarom !== k.info.waarom) tekeninvoer(k);
   }

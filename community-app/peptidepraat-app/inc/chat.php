@@ -256,6 +256,37 @@ pcb_route( 'GET', '/chat/(?P<id>\d+)', 'gast', function ( $r ) {
 	return $uit;
 } );
 
+/** Namen van wie er nu typt, zonder jezelf. Staat een paar seconden in een transient, nooit in de database met berichten. */
+function pcb_typt( $chat, $ik_typ = null ) {
+	$sleutel = 'pcb_typt_' . (int) $chat;
+	$ik      = get_current_user_id();
+	$nu      = time();
+	$lijst   = get_transient( $sleutel );
+	$lijst   = array_filter( is_array( $lijst ) ? $lijst : array(), function ( $t ) use ( $nu ) {
+		return $t > $nu - 7;
+	} );
+	if ( null !== $ik_typ ) {
+		unset( $lijst[ $ik ] );
+		if ( $ik_typ ) {
+			$lijst[ $ik ] = $nu;
+		}
+		set_transient( $sleutel, $lijst, 30 );
+	}
+	unset( $lijst[ $ik ] );
+	return array_map( 'pcb_naam', array_slice( array_keys( $lijst ), 0, 3 ) );
+}
+
+pcb_route( 'POST', '/chat/(?P<id>\d+)/typt', 'lid', function ( $r ) {
+	$c = pcb_chat( $r['id'] );
+	if ( is_wp_error( $c ) ) {
+		return $c;
+	}
+	if ( true === pcb_mag_schrijven( $c ) ) {
+		pcb_typt( $c->id, ! empty( $r['aan'] ) );
+	}
+	return array( 'ok' => 1 );
+} );
+
 /** Vastgezette berichten, en bij privé tot waar de ander heeft gelezen. */
 function pcb_chat_stand( $c ) {
 	global $wpdb;
@@ -263,7 +294,7 @@ function pcb_chat_stand( $c ) {
 	foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . pcb_t( 'berichten' ) . " WHERE chat_id = %d AND vast = 1 AND status = 'live' ORDER BY id DESC LIMIT 10", $c->id ) ) as $b ) {
 		$vast[] = array( 'id' => (int) $b->id, 'tekst' => pcb_kort( $b ) );
 	}
-	$uit = array( 'vast' => $vast );
+	$uit = array( 'vast' => $vast, 'typt' => pcb_is_lid() ? pcb_typt( $c->id ) : array() );
 	if ( 'prive' === $c->soort ) {
 		$uit['ander_las'] = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT laatst FROM ' . pcb_t( 'gelezen' ) . ' WHERE chat_id = %d AND user_id = %d', $c->id, pcb_ander( $c ) ) );
 	}
