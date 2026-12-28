@@ -33,6 +33,7 @@ const PADEN = {
   weg: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', vlag: 'M6 21V4h12l-2.5 4L18 12H6', oog: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 14.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
   foto: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9v.01', bestand: 'M6 3h8l4 4v14H6zM14 3v4h4', poll: 'M5 20V10M12 20V4M19 20v-7', klok: 'M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17zM12 7.500V12l3 2',
   deel: 'M12 15V3.5M8 7l4-4 4 4M8 10.500H5.500V21h13V10.500H16', telefoon: 'M7 2.500h10v19H7zM11 18.500h2',
+  map: 'M3.500 7.500a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2v7.500a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z',
   megafoon: 'M4 10v4h3l8 4.500v-13L7 10zM7 14l1.500 5.500h2.500L9.800 15.300M18 9.500a3.500 3.500 0 0 1 0 5', microscoop: 'M10 3.500l4 1.500-3 8-4-1.500zM6 11l6.500 2.500M13.500 7.500a6 6 0 0 1 1.500 11.500M5 20.500h14M8 17h5',
   boek: 'M12 6.500C10 5 7 4.500 3.500 5v13.500c3.500-.5 6.500 0 8.500 1.500 2-1.500 5-2 8.500-1.500V5C17 4.500 14 5 12 6.500zM12 6.500V20', plek: 'M12 21c4.500-4.800 6.500-8 6.500-11a6.500 6.500 0 0 0-13 0c0 3 2 6.200 6.500 11zM12 12.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
   praat: 'M4 5h16v11.500h-8.500L7 20v-3.500H4zM8.500 10.800v.01M12 10.800v.01M15.500 10.800v.01', speel: 'M8 5l11 7-11 7z', pauze: 'M8.500 5.500v13M15.500 5.500v13', zon: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M18.700 5.300l-1.400 1.400M6.700 17.300l-1.400 1.400', maan: 'M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z',
@@ -361,10 +362,10 @@ function groet() {
 }
 
 let vorigetitel = '';
-function zetlinks(titel, inhoud, extra) {
-  const thuis = titel === S.sessie.naam, wissel = vorigetitel !== titel;
+function zetlinks(titel, inhoud, extra, terug) {
+  const thuis = !terug && titel === S.sessie.naam, wissel = vorigetitel !== titel;
   vorigetitel = titel;
-  links.replaceChildren(h('header', { class: 'kop' }, thuis && h('img', { class: 'logo', src: C.map + 'icoon-192.png?i=3', alt: '' }), h('div', { class: 'vul' }, h('h1', { class: 'kap' }, titel), thuis && h('p', { class: 'klein kap' }, groet())), extra), h('div', { class: 'paneel' + (wissel ? ' in' : ''), onscroll: e => links.firstChild.classList.toggle('glas', e.target.scrollTop > 6) }, inhoud), nav());
+  links.replaceChildren(h('header', { class: 'kop' + (terug ? ' submap' : '') }, terug && icoonknop('terug', 'Terug naar alle chats', terug), thuis && h('img', { class: 'logo', src: C.map + 'icoon-192.png?i=3', alt: '' }), h('div', { class: 'vul' }, h('h1', { class: 'kap' }, titel), thuis && h('p', { class: 'klein kap' }, groet())), extra), h('div', { class: 'paneel' + (wissel ? ' in' : ''), onscroll: e => links.firstChild.classList.toggle('glas', e.target.scrollTop > 6) }, inhoud), nav());
 }
 
 async function haalchats() {
@@ -462,12 +463,40 @@ function tip() {
   return null;
 }
 
+/** Groepen met dezelfde map staan samen onder één regel in de lijst. */
+const mappad = m => m ? '/map/' + encodeURIComponent(m) : '/';
+function mapregel(naam, groepen) {
+  const nieuw = groepen.filter(c => c.ongelezen), telt = nieuw.filter(c => !c.gedempt), eerst = (telt[0] || nieuw[0]);
+  const n = (telt.length ? telt : nieuw).reduce((a, c) => a + c.ongelezen, 0), l = groepen.find(c => c.laatst)?.laatst;
+  return h('a', { class: 'regel' + (n ? ' nieuw' : ''), href: '#' + mappad(naam) }, h('span', { class: 'ava groep map t5', 'aria-hidden': 'true' }, icoon(naam === 'Provincies' ? 'plek' : 'map')),
+    h('span', { class: 'vul' },
+      h('span', { class: 'rij', style: 'justify-content:space-between' }, h('span', { class: 'naam kap' }, naam), l && h('time', {}, kortetijd(l.tijd))),
+      h('span', { class: 'rij', style: 'justify-content:space-between' },
+        h('span', { class: 'klein kap' }, eerst?.laatst ? eerst.naam + ': ' + eerst.laatst.tekst : opnaam(groepen).map(c => c.naam).join(', ')),
+        n ? h('span', { class: 'tel' + (telt.length ? '' : ' stil'), 'aria-label': n + ' ongelezen' }, n > 99 ? '99+' : n) : h('span', { class: 'verder', 'aria-hidden': 'true' }, icoon('terug')))));
+}
+const opnaam = l => [...l].sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
+
+let hoofdpos = 0, vorigemap = '';
 function tekenlijst() {
   if (S.tab !== 'chats' || !schil?.isConnected) return;
-  const boven = links.querySelector('.paneel')?.scrollTop || 0;
-  const s = S.sessie;
-  zetlinks(s.naam, [tip(), S.chats.length ? S.chats.map(chatregel) : h('p', { class: 'inhoud' }, 'Er zijn nog geen chats.')],
-    s.ik.baas && icoonknop('plus', 'Nieuwe groep of kanaal', () => chatformulier()));
+  const s = S.sessie, in_ = S.chats.filter(c => c.map && c.map === S.map);
+  if (!in_.length) S.map = '';
+  const zelfde = vorigemap === S.map, nu = links.querySelector('.paneel')?.scrollTop || 0;
+  if (!zelfde && !vorigemap) hoofdpos = nu;
+  const boven = zelfde ? nu : S.map ? 0 : hoofdpos;
+  vorigemap = S.map;
+  const nieuw = s.ik.baas && icoonknop('plus', 'Nieuwe groep of kanaal', () => chatformulier(null, S.map));
+  if (S.map) zetlinks(S.map, opnaam(in_).map(chatregel), nieuw, () => ga('/'));
+  else {
+    const gehad = new Set();
+    zetlinks(s.naam, [tip(), S.chats.length ? S.chats.map(c => {
+      if (!c.map) return chatregel(c);
+      if (gehad.has(c.map)) return null;
+      gehad.add(c.map);
+      return mapregel(c.map, S.chats.filter(x => x.map === c.map));
+    }) : h('p', { class: 'inhoud' }, 'Er zijn nog geen chats.')], nieuw);
+  }
   links.querySelector('.paneel').scrollTop = boven;
 }
 
@@ -619,7 +648,7 @@ async function tekenbeheer() {
       ik.baas && h('button', { type: 'button', class: 'tekstknop', onclick: async () => { if (await vraag('Nieuwe link maken?', 'De oude link werkt dan niet meer.', 'Nieuwe link') && await doe(post('/uitnodiging/nieuw'))) teken(); } }, 'Nieuwe link maken')),
 
     ik.baas && h('section', { class: 'stapel' }, h('h3', {}, 'Groepen en kanalen'),
-      h('div', { style: 'margin:0 -1rem' }, S.chats.filter(c => c.soort !== 'prive').sort((x, y) => x.volgorde - y.volgorde).map(c => h('button', { type: 'button', class: 'regel', onclick: () => chatformulier(c) }, chatbeeld(c, 'k'), h('span', { class: 'vul' }, h('span', { class: 'naam' }, c.naam), h('span', { class: 'klein', style: 'display:block' }, c.soort === 'kanaal' ? 'Alleen jij en je moderators plaatsen' : c.dicht ? 'Gesloten' : 'Iedereen praat mee')), icoon('pen')))),
+      h('div', { style: 'margin:0 -1rem' }, S.chats.filter(c => c.soort !== 'prive').sort((x, y) => x.volgorde - y.volgorde).map(c => h('button', { type: 'button', class: 'regel', onclick: () => chatformulier(c) }, chatbeeld(c, 'k'), h('span', { class: 'vul' }, h('span', { class: 'naam' }, c.naam), h('span', { class: 'klein', style: 'display:block' }, c.soort === 'kanaal' ? 'Alleen jij en je moderators plaatsen' : c.dicht ? 'Gesloten' : 'Iedereen praat mee', c.map && ' · ' + c.map)), icoon('pen')))),
       h('button', { type: 'button', class: 'knop licht', onclick: () => chatformulier() }, 'Groep of kanaal toevoegen')),
 
     i && h('details', { class: 'kaart' }, h('summary', {}, 'Instellingen'), formulier([
@@ -653,17 +682,27 @@ function welkomstberichten(lijst) {
 
 const keuze = (naam, waarde, opties) => { const s = h('select', { name: naam }, opties.map(([v, t]) => h('option', { value: v }, t))); s.value = waarde; return s; };
 
-function chatformulier(c) {
-  const n = c || { soort: 'groep', naam: '', omschrijving: '', icoon: '💬' };
+/** Zelfde lijst als pcb_is_provincie() op de server. */
+const isprovincie = n => /^((noord|zuid)holland|(noord)?brabant|utrecht|zeeland|gelderland|overijssel|drenthe|friesland|fryslan|groningen|flevoland|limburg)$/.test(n.normalize('NFD').toLowerCase().replace(/[^a-z]/g, ''));
+
+function chatformulier(c, inmap = '') {
+  const n = c || { soort: 'groep', naam: '', omschrijving: '', icoon: '💬', map: inmap };
+  const mappen = [...new Set(['Provincies', ...S.chats.map(x => x.map), n.map].filter(Boolean))];
+  let gekozen = !!c || !!inmap;
+  const mapkeuze = keuze('map', n.map, [['', 'Nee, los in de lijst'], ...mappen.map(m => [m, 'In de map ' + m]), ['+', 'In een nieuwe map']]);
+  const mapnaam = veld('Naam van de nieuwe map', h('input', { name: 'mapnieuw', maxlength: 30 }));
+  mapnaam.hidden = true;
+  mapkeuze.addEventListener('change', () => { gekozen = true; mapnaam.hidden = mapkeuze.value !== '+'; if (!mapnaam.hidden) mapnaam.querySelector('input').focus(); });
   const d = blad(h('h2', {}, c ? c.naam + ' aanpassen' : 'Nieuwe groep of kanaal'), formulier([
     veld('Soort', keuze('soort', n.soort, [['groep', 'Groep: iedereen praat mee'], ['kanaal', 'Kanaal: alleen jij en je moderators plaatsen']])),
-    veld('Naam', h('input', { name: 'naam', maxlength: 60, required: true, value: n.naam })),
+    veld('Naam', h('input', { name: 'naam', maxlength: 60, required: true, value: n.naam, oninput: e => { if (!gekozen) mapkeuze.value = isprovincie(e.target.value) ? 'Provincies' : ''; } })),
+    veld('In een map?', mapkeuze, 'Groepen in dezelfde map staan samen onder één regel. Zo blijft de lijst kort.'), mapnaam,
     veld('Omschrijving', h('input', { name: 'omschrijving', maxlength: 200, value: n.omschrijving })),
     veld('Emoji als plaatje', h('input', { name: 'icoon', maxlength: 8, value: n.icoon })),
     vink('Kanaal ook zonder account te lezen', 'openbaar', n.openbaar),
     vink('Groep tijdelijk sluiten: leden kunnen lezen, niet schrijven', 'dicht', n.dicht),
   ], c ? 'Opslaan' : 'Maken', async g => {
-    const r = await post('/chats/bewaar', { ...g, id: c ? c.id : 0 });
+    const r = await post('/chats/bewaar', { ...g, map: g.map === '+' ? g.mapnieuw : g.map, id: c ? c.id : 0 });
     await haalchats(); d.close();
     if (c) teken(); else ga('/chat/' + r.id);
   }), c && h('button', { type: 'button', class: 'knop gevaar', onclick: async () => {
@@ -704,7 +743,7 @@ async function openchat(id) {
   let r;
   try { r = await get('/chat/' + id); } catch (e) {
     if (k.dood) return;
-    k.kop.replaceChildren(icoonknop('terug', 'Terug', () => ga('/'), 'terug'));
+    k.kop.replaceChildren(icoonknop('terug', 'Terug', () => ga(mappad(uitlijst?.map)), 'terug'));
     k.lijst.replaceChildren(h('div', { class: 'dag' }, e.message));
     return;
   }
@@ -787,7 +826,7 @@ function tekenkop(k) {
   const c = k.info;
   const typt = k.typt?.length ? k.typt.join(' en ') + (k.typt.length > 1 ? ' typen' : ' typt') : '';
   const onder = c.soort === 'prive' ? 'Privébericht' : c.omschrijving;
-  k.kop.replaceChildren(icoonknop('terug', 'Terug', () => ga('/'), 'terug'),
+  k.kop.replaceChildren(icoonknop('terug', 'Terug', () => ga(mappad(c.map)), 'terug'),
     h('button', { type: 'button', class: 'naar-info', onclick: () => c.ander && S.sessie.ik ? toonlid(c.ander.id) : chatmenu(k) }, chatbeeld(c, 'k'), h('span', { class: 'vul' }, h('h2', { class: 'kap' }, c.naam), typt ? h('span', { class: 'klein kap typt' }, c.soort === 'prive' ? 'typt' : typt, h('i'), h('i'), h('i')) : onder && h('span', { class: 'klein kap', style: 'display:block' }, onder))),
     icoonknop('zoek', 'Zoeken in deze chat', () => zoekin(k)), S.sessie.ik && icoonknop('punten', 'Meer', () => chatmenu(k)));
   const v = k.vast[0];
@@ -1253,6 +1292,7 @@ async function teken() {
   }
   if (!groot.matches || !rechts.firstChild) leegrechts();
   S.tab = tab;
+  try { S.map = deel === 'map' ? decodeURIComponent(arg || '') : ''; } catch (_) { S.map = ''; }
   if (tab === 'leden') tekenleden();
   else if (tab === 'beheer') tekenbeheer();
   else if (tab === 'ik') tekenik();

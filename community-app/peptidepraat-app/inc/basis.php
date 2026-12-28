@@ -49,6 +49,7 @@ function pcb_installeer() {
 		naam varchar(80) NOT NULL DEFAULT '',
 		omschrijving varchar(300) NOT NULL DEFAULT '',
 		icoon varchar(20) NOT NULL DEFAULT '',
+		map varchar(60) NOT NULL DEFAULT '',
 		openbaar tinyint(1) NOT NULL DEFAULT 0,
 		dicht tinyint(1) NOT NULL DEFAULT 0,
 		volgorde int(11) NOT NULL DEFAULT 0,
@@ -160,6 +161,16 @@ function pcb_installeer() {
 		}
 	}
 
+	// Eenmalig: bestaande provinciegroepen samen in één map (vanaf 1.7.0).
+	if ( ! get_option( 'pcb_provincies' ) ) {
+		foreach ( $wpdb->get_results( 'SELECT id, naam FROM ' . pcb_t( 'chats' ) . " WHERE soort = 'groep' AND map = ''" ) as $c ) {
+			if ( pcb_is_provincie( $c->naam ) ) {
+				$wpdb->update( pcb_t( 'chats' ), array( 'map' => 'Provincies' ), array( 'id' => $c->id ) );
+			}
+		}
+		add_option( 'pcb_provincies', 1 );
+	}
+
 	if ( ! pcb_inst( 'uitnodiging' ) ) {
 		pcb_inst_bewaar( array( 'uitnodiging' => wp_generate_password( 12, false ) ) );
 	}
@@ -175,6 +186,10 @@ function pcb_installeer() {
 	pcb_cache_leeg();
 }
 register_activation_hook( PCB_BESTAND, 'pcb_installeer' );
+
+function pcb_is_provincie( $naam ) {
+	return (bool) preg_match( '/^((noord|zuid)holland|(noord)?brabant|utrecht|zeeland|gelderland|overijssel|drenthe|friesland|fryslan|groningen|flevoland|limburg)$/', preg_replace( '/[^a-z]/', '', strtolower( remove_accents( $naam ) ) ) );
+}
 
 register_deactivation_hook( PCB_BESTAND, function () {
 	wp_clear_scheduled_hook( 'pcb_opruimen' );

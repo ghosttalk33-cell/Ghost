@@ -428,3 +428,8 @@ dialog.beeld[open] { animation: vervaag .2s; }
 .popup .kap { display: block; } .popup .vul > :last-child { font-size: .9375rem; color: var(--zacht); }
 @keyframes vanboven { from { transform: translateY(-130%); } }
 .segment.twee { grid-template-columns: 1fr 1fr; }
+
+/* Mappen */
+.kop.submap { padding-left: .5rem; gap: .25rem; } .verder { flex: none; color: var(--zacht); line-height: 0; } .verder svg { width: 1.125rem; height: 1.125rem; transform: rotate(180deg); }
+.ava.map { box-shadow: .3125rem -.3125rem 0 -.125rem rgb(var(--kleur, 240 138 36) / .38), 0 8px 20px -8px rgb(240 138 36 / .5); }
+.links .kop.submap > .icoonknop:first-child, .links .kop.submap > button:first-child { background: none; box-shadow: none; color: var(--inkt); }

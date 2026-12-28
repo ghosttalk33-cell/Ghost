@@ -61,6 +61,7 @@ function pcb_chat_uit( $c ) {
 		'naam'         => $c->naam,
 		'omschrijving' => $c->omschrijving,
 		'icoon'        => $c->icoon,
+		'map'          => $c->map,
 		'openbaar'     => (int) $c->openbaar,
 		'dicht'        => (int) $c->dicht,
 		'volgorde'     => (int) $c->volgorde,

@@ -135,6 +135,7 @@ pcb_route( 'POST', '/chats/bewaar', 'baas', function ( $r ) {
 		'naam'         => pcb_regel( $r['naam'], 60 ),
 		'omschrijving' => pcb_regel( $r['omschrijving'], 200 ),
 		'icoon'        => pcb_regel( $r['icoon'], 8 ),
+		'map'          => pcb_regel( $r['map'], 30 ),
 		'openbaar'     => 'kanaal' === $r['soort'] && ! empty( $r['openbaar'] ) ? 1 : 0,
 		'dicht'        => empty( $r['dicht'] ) ? 0 : 1,
 	);
@@ -142,6 +143,9 @@ pcb_route( 'POST', '/chats/bewaar', 'baas', function ( $r ) {
 		return pcb_fout( 'Geef de chat een naam.' );
 	}
 	if ( (int) $r['id'] ) {
+		if ( null === $r['map'] ) {
+			unset( $d['map'] ); // Een oudere app kent mappen niet; laat ze dan staan.
+		}
 		$wpdb->update( pcb_t( 'chats' ), $d, array( 'id' => (int) $r['id'] ) );
 		return array( 'id' => (int) $r['id'] );
 	}
