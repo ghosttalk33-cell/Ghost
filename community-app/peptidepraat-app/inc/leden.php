@@ -167,9 +167,44 @@ pcb_route( 'POST', '/vergeten', 'gast', function ( $r ) {
 	if ( ! pcb_rem( 'vergeten' . pcb_ip(), 15, HOUR_IN_SECONDS ) ) {
 		return pcb_fout( 'Te vaak geprobeerd. Wacht een uur.', 429 );
 	}
-	retrieve_password( sanitize_email( (string) $r['email'] ) );
+	$mail = strtolower( sanitize_email( (string) $r['email'] ) );
+	$u    = $mail ? get_user_by( 'email', $mail ) : false;
+	// Altijd hetzelfde antwoord, zodat niemand kan zien of een adres bekend is.
+	if ( $u && pcb_rem( 'vergeten' . $mail, 4, HOUR_IN_SECONDS ) ) {
+		$sleutel = pcb_herstelsleutel( $u );
+		if ( ! is_wp_error( $sleutel ) ) {
+			$link = network_site_url( 'wp-login.php?action=rp&key=' . rawurlencode( $sleutel ) . '&login=' . rawurlencode( $u->user_login ), 'login' );
+			$app  = pcb_inst( 'naam' );
+			wp_mail( $u->user_email, 'Nieuw wachtwoord voor ' . $app, "Hoi,\n\nJe wilt een nieuw wachtwoord voor $app. Kies het via deze link:\n\n$link\n\nOpen daarna de app en log in met je nieuwe wachtwoord:\n" . pcb_app_url() . "\n\nDe link werkt 24 uur. Heb je dit niet gevraagd? Dan hoef je niets te doen." );
+		}
+	}
 	return array( 'ok' => 1 );
 } );
+
+/**
+ * Sleutel voor een nieuw wachtwoord. Niet via retrieve_password(): beveiligingsplugins
+ * haken daarop in en sturen dan door naar de inlogpagina, waar de app niets mee kan.
+ */
+function pcb_herstelsleutel( $u ) {
+	$stop = function () {
+		throw new RuntimeException( 'doorsturen tegengehouden' );
+	};
+	add_filter( 'wp_redirect', $stop, PHP_INT_MIN );
+	try {
+		$sleutel = get_password_reset_key( $u );
+	} catch ( RuntimeException $e ) {
+		foreach ( array( 'retreive_password', 'retrieve_password', 'retrieve_password_key' ) as $haak ) {
+			remove_all_actions( $haak ); // Alleen voor dit ene verzoek.
+		}
+		try {
+			$sleutel = get_password_reset_key( $u );
+		} catch ( RuntimeException $e ) {
+			$sleutel = new WP_Error( 'pcb', $e->getMessage() );
+		}
+	}
+	remove_filter( 'wp_redirect', $stop, PHP_INT_MIN );
+	return $sleutel;
+}
 
 function pcb_uitgenodigd( $code ) {
 	$goed = pcb_inst( 'uitnodiging' );

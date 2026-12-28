@@ -319,7 +319,7 @@ button, a, summary, label { touch-action: manipulation; }
 }
 
 /* Lijst onder een glazen kop en menubalk door */
-.links { position: relative; grid-template-rows: minmax(0, 1fr); background: radial-gradient(24rem 18rem at 0 0, var(--gloed), transparent) no-repeat, radial-gradient(22rem 18rem at 100% 12%, var(--gloed2), transparent) no-repeat, var(--bg); }
+.links { position: relative; grid-template-rows: minmax(0, 1fr); background: linear-gradient(var(--bg), transparent 6.5rem), radial-gradient(24rem 18rem at 0 0, var(--gloed), transparent) no-repeat, radial-gradient(22rem 18rem at 100% 12%, var(--gloed2), transparent) no-repeat, var(--bg); }
 .links > * { grid-area: 1 / 1; min-width: 0; }
 .links > .kop { align-self: start; z-index: 2; background: none; }
 .links > .kop.glas { background: color-mix(in srgb, var(--bg) 62%, transparent); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6); box-shadow: 0 1px 0 rgb(var(--tint) / .12); }
@@ -359,10 +359,10 @@ button, a, summary, label { touch-action: manipulation; }
 @keyframes glim { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
 /* Chat */
-.rechts { background: radial-gradient(26rem 20rem at 100% 0, var(--gloed), transparent) no-repeat, radial-gradient(24rem 22rem at 0 100%, var(--gloed2), transparent) no-repeat, var(--muur); isolation: isolate; }
+.rechts { background: linear-gradient(var(--bg), transparent 6.5rem), radial-gradient(26rem 20rem at 100% 0, var(--gloed), transparent) no-repeat, radial-gradient(24rem 22rem at 0 100%, var(--gloed2), transparent) no-repeat, var(--muur); isolation: isolate; }
 .rechts::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--link); opacity: var(--patroon); pointer-events: none;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='145.500' viewBox='0 0 84 145.500'%3E%3Cpath fill='none' stroke='%23000' d='M42 0v24.250L84 48.500M42 24.250L0 48.500V97l42 24.250L84 97V48.500M42 121.250V145.500'/%3E%3C/svg%3E"); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='145.500' viewBox='0 0 84 145.500'%3E%3Cpath fill='none' stroke='%23000' d='M42 0v24.250L84 48.500M42 24.250L0 48.500V97l42 24.250L84 97V48.500M42 121.250V145.500'/%3E%3C/svg%3E"); }
-.kop.chat { background: color-mix(in srgb, var(--bg) 72%, transparent); }
+.kop.chat { background: linear-gradient(var(--bg), color-mix(in srgb, var(--bg) 60%, transparent)); }
 .vastbalk { background: color-mix(in srgb, var(--blad) 80%, transparent); position: relative; padding-left: 1.125rem; }
 .vastbalk::before { content: ''; position: absolute; left: .4375rem; top: .5625rem; bottom: .5625rem; width: .1875rem; border-radius: 1rem; background: var(--glans); }
 .typt { display: flex !important; align-items: center; gap: .1875rem; color: var(--accent) !important; font-weight: 600; }
@@ -406,6 +406,7 @@ dialog.beeld[open] { animation: vervaag .2s; }
 .toast { animation: op .3s var(--veer); border-radius: 1.25rem; box-shadow: 0 14px 34px -12px rgb(0 0 0 / .6); font-weight: 600; }
 
 /* Profiel en weergave */
+.uitnodig { display: flex; align-items: center; margin: .25rem 1rem .5rem; padding: .875rem; }
 .profiel { display: grid; justify-items: center; text-align: center; gap: .875rem; padding: 1.5rem 1rem 1.25rem; border-radius: 1.5rem; border: 1px solid var(--lijn); background: radial-gradient(16rem 9rem at 50% 0, rgb(var(--tint) / .26), transparent), var(--vlak); box-shadow: var(--schaduw); }
 .profiel .stapel { justify-items: center; }
 .profiel .ava { box-shadow: 0 0 0 3px var(--vlak), 0 0 0 5px #3a8bff, 0 14px 34px -10px rgb(58 139 255 / .8); }
@@ -414,7 +415,7 @@ dialog.beeld[open] { animation: vervaag .2s; }
 .segment button[aria-pressed=true] { background: var(--blad); color: var(--accent); box-shadow: 0 4px 12px -6px rgb(0 0 0 / .5); }
 .cijfers b { background: linear-gradient(120deg, #2f8bff, #7a5cff); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 2rem; }
 
-.welkom { background: radial-gradient(34rem 24rem at 50% -4rem, var(--gloed), transparent) no-repeat, radial-gradient(26rem 24rem at 100% 60%, var(--gloed2), transparent) no-repeat, var(--bg); }
+.welkom { background: linear-gradient(var(--bg), transparent 6.5rem), radial-gradient(34rem 24rem at 50% -4rem, var(--gloed), transparent) no-repeat, radial-gradient(26rem 24rem at 100% 60%, var(--gloed2), transparent) no-repeat, var(--bg); }
 .welkom > * { animation: op .5s var(--veer) backwards; } .welkom > :nth-child(2) { animation-delay: .07s; } .welkom > :nth-child(3) { animation-delay: .14s; } .welkom > :nth-child(n+4) { animation-delay: .2s; }
 .welkom .merk img { width: 7rem; height: 7rem; border-radius: 1.75rem; box-shadow: 0 22px 60px -14px rgb(56 130 255 / .8); }
 

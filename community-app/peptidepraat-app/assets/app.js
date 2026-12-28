@@ -105,7 +105,7 @@ const isdonker = () => thema() === 'auto' ? systeemdonker.matches : thema() === 
 function zetthema(t) {
   if (t) try { localStorage.setItem('pcb-thema', t); } catch (_) {}
   document.documentElement.dataset.thema = isdonker() ? 'donker' : 'licht';
-  document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.content = isdonker() ? '#070d18' : '#f6f8fc'; });
+  document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.content = isdonker() ? '#060b16' : '#f6f8fc'; });
 }
 zetthema();
 systeemdonker.addEventListener('change', () => zetthema());
@@ -383,6 +383,12 @@ async function download() {
   if (keus.outcome === 'accepted') toast(S.sessie.ik ? 'Gelukt! De app staat zo tussen je andere apps.' : 'Gelukt! Open de app en maak daar je account.');
   teken();
 }
+/** Gewone link naar de app, zonder uitnodigingscode: de beheerder beslist wie erin mag. */
+const nodiguit = () => {
+  const tekst = 'Praat mee in de app van ' + S.sessie.naam + '!';
+  if (navigator.share && aanraak.matches) navigator.share({ title: S.sessie.naam, text: tekst, url: C.app }).catch(() => {});
+  else kopieer(tekst + ' ' + C.app);
+};
 const downloadknop = klasse => !alsapp() && h('button', { type: 'button', class: 'knop ' + (klasse ?? 'licht'), onclick: download }, 'Download de app');
 
 /** Uitleg in stappen voor het toestel dat iemand in handen heeft. */
@@ -462,7 +468,7 @@ function tekenleden() {
         l.toegang === 'ban' ? h('span', { class: 'klein' }, 'Verbannen') : l.toegang === 'wacht' ? h('span', { class: 'klein' }, 'Wacht op goedkeuring') : l.stil ? h('span', { class: 'klein' }, 'Mag niet schrijven tot ' + moment(l.stil * 1000)) : null))));
   };
   let t;
-  zetlinks('Leden', [h('div', { style: 'padding:.75rem 1rem .5rem' }, h('input', { type: 'search', placeholder: 'Zoek een lid', 'aria-label': 'Zoek een lid', oninput: e => { clearTimeout(t); t = setTimeout(zoek, 250, e.target.value); } })), lijst]);
+  zetlinks('Leden', [h('div', { class: 'kaart uitnodig' }, h('span', { class: 'ava groep k t2', 'aria-hidden': 'true' }, icoon('deel')), h('div', { class: 'vul' }, h('h3', {}, 'Vrienden uitnodigen'), h('p', { class: 'klein' }, 'Kies zelf wie je de app stuurt. We lezen je contacten niet.')), h('button', { type: 'button', class: 'knop s', onclick: nodiguit }, 'Delen')), h('div', { style: 'padding:.75rem 1rem .5rem' }, h('input', { type: 'search', placeholder: 'Zoek een lid', 'aria-label': 'Zoek een lid', oninput: e => { clearTimeout(t); t = setTimeout(zoek, 250, e.target.value); } })), lijst]);
   zoek('');
 }
 
