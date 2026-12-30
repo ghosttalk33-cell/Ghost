@@ -25,6 +25,8 @@ Bijwerken: upload de nieuwe zip op dezelfde manier en kies "Huidige vervangen". 
 
 Privéberichten kan niemand meelezen, ook de baas niet. Alleen een bericht dat een lid zelf meldt, verschijnt bij Beheer.
 
+**Gesprek verwijderen:** open een privégesprek → ⋮ → **Gesprek verwijderen** (op Android ook: lang drukken op de chat in de lijst). Het verdwijnt alleen bij jezelf; de ander houdt de berichten. Een hele groep wissen doet de baas via **Beheer**.
+
 ## Links op de website
 
 De plugin zet zelf "App" in het hoofdmenu, een blok op /community/ en een stukje over de app op /privacy/ en /privacybeleid/. Het thema wordt niet aangepast. Uitzetten kan in de app: **Beheer → Instellingen**.

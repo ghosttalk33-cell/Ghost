@@ -91,6 +91,7 @@ function pcb_installeer() {
 		user_id bigint(20) unsigned NOT NULL,
 		laatst bigint(20) unsigned NOT NULL DEFAULT 0,
 		gedempt tinyint(1) NOT NULL DEFAULT 0,
+		wis bigint(20) unsigned NOT NULL DEFAULT 0,
 		PRIMARY KEY  (chat_id,user_id),
 		KEY user_id (user_id)
 	) $c;" );

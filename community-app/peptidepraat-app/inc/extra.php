@@ -69,7 +69,7 @@ pcb_route( 'GET', '/zoek', 'lid', function ( $r ) {
 		return pcb_fout( 'Rustig aan. Wacht een minuutje.', 429 );
 	}
 	$uit = array();
-	foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT b.*, c.soort, c.naam AS chatnaam, c.lid_a, c.lid_b FROM ' . pcb_t( 'berichten' ) . ' b JOIN ' . pcb_t( 'chats' ) . " c ON c.id = b.chat_id WHERE b.status = 'live' AND b.tekst LIKE %s AND (c.soort <> 'prive' OR c.lid_a = %d OR c.lid_b = %d) ORDER BY b.id DESC LIMIT 60", '%' . $wpdb->esc_like( $q ) . '%', $ik, $ik ) ) as $b ) {
+	foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT b.*, c.soort, c.naam AS chatnaam, c.lid_a, c.lid_b FROM ' . pcb_t( 'berichten' ) . ' b JOIN ' . pcb_t( 'chats' ) . " c ON c.id = b.chat_id LEFT JOIN " . pcb_t( 'gelezen' ) . " g ON g.chat_id = b.chat_id AND g.user_id = %d WHERE b.status = 'live' AND b.id > COALESCE(g.wis, 0) AND b.tekst LIKE %s AND (c.soort <> 'prive' OR c.lid_a = %d OR c.lid_b = %d) ORDER BY b.id DESC LIMIT 60", $ik, '%' . $wpdb->esc_like( $q ) . '%', $ik, $ik ) ) as $b ) {
 		// Laat het stukje rond het gezochte woord zien.
 		$plek  = mb_stripos( $b->tekst, $q );
 		$stuk  = $plek > 60 ? '…' . mb_substr( $b->tekst, $plek - 40 ) : $b->tekst;
@@ -95,7 +95,7 @@ pcb_route( 'GET', '/chat/(?P<id>\d+)/media', 'lid', function ( $r ) {
 	}
 	$soort = 'pdf' === $r['soort'] ? 'pdf' : 'foto';
 	$voor  = (int) $r['voor'] ? (int) $r['voor'] : PHP_INT_MAX;
-	$rijen = $wpdb->get_results( $wpdb->prepare( 'SELECT m.*, b.user_id AS van, b.tijd AS geplaatst FROM ' . pcb_t( 'media' ) . ' m JOIN ' . pcb_t( 'berichten' ) . " b ON b.id = m.bericht_id WHERE b.chat_id = %d AND b.status = 'live' AND m.soort = %s AND m.id < %d ORDER BY m.id DESC LIMIT 61", $c->id, $soort, $voor ) );
+	$rijen = $wpdb->get_results( $wpdb->prepare( 'SELECT m.*, b.user_id AS van, b.tijd AS geplaatst FROM ' . pcb_t( 'media' ) . ' m JOIN ' . pcb_t( 'berichten' ) . " b ON b.id = m.bericht_id WHERE b.chat_id = %d AND b.status = 'live' AND b.id > %d AND m.soort = %s AND m.id < %d ORDER BY m.id DESC LIMIT 61", $c->id, $c->wis, $soort, $voor ) );
 	$uit   = array();
 	foreach ( array_slice( $rijen, 0, 60 ) as $m ) {
 		$uit[] = array( 'id' => (int) $m->id, 'bericht' => (int) $m->bericht_id, 'url' => pcb_media_url( $m ), 'naam' => $m->naam, 'van' => pcb_naam( $m->van ), 'tijd' => (int) $m->geplaatst );

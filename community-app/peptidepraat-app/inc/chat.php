@@ -15,7 +15,12 @@ function pcb_chat( $id ) {
 	} else {
 		$mag = $c && ( pcb_is_lid() || ( 'kanaal' === $c->soort && $c->openbaar ) );
 	}
-	return $mag ? $c : pcb_fout( 'Deze chat bestaat niet of is alleen voor leden.', 404 );
+	if ( ! $mag ) {
+		return pcb_fout( 'Deze chat bestaat niet of is alleen voor leden.', 404 );
+	}
+	// Tot en met dit bericht heeft dit lid het privégesprek voor zichzelf verwijderd.
+	$c->wis = 'prive' === $c->soort ? (int) $wpdb->get_var( $wpdb->prepare( 'SELECT wis FROM ' . pcb_t( 'gelezen' ) . ' WHERE chat_id = %d AND user_id = %d', $c->id, $ik ) ) : 0;
+	return $c;
 }
 
 function pcb_ander( $c ) {
@@ -121,7 +126,7 @@ function pcb_berichten_uit( $rijen ) {
 	$citaat = array();
 	$op     = array_filter( array_map( 'intval', wp_list_pluck( $rijen, 'antwoord_op' ) ) );
 	if ( $op ) {
-		foreach ( $wpdb->get_results( 'SELECT * FROM ' . pcb_t( 'berichten' ) . ' WHERE id IN (' . implode( ',', $op ) . ')' ) as $q ) {
+		foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT q.* FROM ' . pcb_t( 'berichten' ) . ' q LEFT JOIN ' . pcb_t( 'gelezen' ) . ' g ON g.chat_id = q.chat_id AND g.user_id = %d WHERE q.id > COALESCE(g.wis, 0) AND q.id IN (' . implode( ',', $op ) . ')', $ik ) ) as $q ) {
 			$citaat[ $q->id ] = array( 'id' => (int) $q->id, 'naam' => pcb_naam( $q->user_id ), 'tekst' => pcb_kort( $q ) );
 		}
 	}
@@ -177,6 +182,9 @@ function pcb_bericht( $id ) {
 	if ( is_wp_error( $c ) ) {
 		return $c;
 	}
+	if ( (int) $b->id <= $c->wis ) {
+		return pcb_fout( 'Dit bericht bestaat niet meer.', 404 );
+	}
 	$b->chat = $c;
 	return $b;
 }
@@ -190,7 +198,7 @@ pcb_route( 'GET', '/chats', 'gast', function () {
 	$lid  = pcb_is_lid();
 	$t    = pcb_t( 'chats' );
 	if ( $lid ) {
-		$rijen = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $t WHERE soort <> 'prive' OR ((lid_a = %d OR lid_b = %d) AND laatste_id > 0)", $ik, $ik ) );
+		$rijen = $wpdb->get_results( $wpdb->prepare( "SELECT c.* FROM $t c LEFT JOIN " . pcb_t( 'gelezen' ) . " g ON g.chat_id = c.id AND g.user_id = %d WHERE c.soort <> 'prive' OR ((c.lid_a = %d OR c.lid_b = %d) AND c.laatste_id > COALESCE(g.wis, 0))", $ik, $ik, $ik ) );
 	} else {
 		$rijen = $wpdb->get_results( "SELECT * FROM $t WHERE soort = 'kanaal' AND openbaar = 1" );
 	}
@@ -209,7 +217,7 @@ pcb_route( 'GET', '/chats', 'gast', function () {
 			$stand[ $g->chat_id ] = $g;
 		}
 		$cids = implode( ',', array_map( 'intval', wp_list_pluck( $rijen, 'id' ) ) );
-		foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT b.chat_id, COUNT(*) n, SUM(b.noemt LIKE %s) m FROM ' . pcb_t( 'berichten' ) . ' b LEFT JOIN ' . pcb_t( 'gelezen' ) . " g ON g.chat_id = b.chat_id AND g.user_id = %d WHERE b.chat_id IN ($cids) AND b.status = 'live' AND b.user_id <> %d AND b.id > COALESCE(g.laatst, 0) GROUP BY b.chat_id", '%,' . $ik . ',%', $ik, $ik ) ) as $n ) {
+		foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT b.chat_id, COUNT(*) n, SUM(b.noemt LIKE %s) m FROM ' . pcb_t( 'berichten' ) . ' b LEFT JOIN ' . pcb_t( 'gelezen' ) . " g ON g.chat_id = b.chat_id AND g.user_id = %d WHERE b.chat_id IN ($cids) AND b.status = 'live' AND b.user_id <> %d AND b.id > GREATEST(COALESCE(g.laatst, 0), COALESCE(g.wis, 0)) GROUP BY b.chat_id", '%,' . $ik . ',%', $ik, $ik ) ) as $n ) {
 			$nieuw[ $n->chat_id ] = (int) $n->n;
 			$noemt[ $n->chat_id ] = (int) $n->m;
 		}
@@ -218,7 +226,7 @@ pcb_route( 'GET', '/chats', 'gast', function () {
 	foreach ( $rijen as $c ) {
 		$r             = pcb_chat_uit( $c );
 		$b             = isset( $laatst[ $c->laatste_id ] ) ? $laatst[ $c->laatste_id ] : null;
-		$r['laatst']   = $b ? array( 'tekst' => pcb_kort( $b ), 'van' => 'prive' === $c->soort ? '' : pcb_naam( $b->user_id ), 'ik' => (int) $b->user_id === $ik, 'tijd' => (int) $b->tijd ) : null;
+		$r['laatst']   = $b ? array( 'id' => (int) $b->id, 'tekst' => pcb_kort( $b ), 'van' => 'prive' === $c->soort ? '' : pcb_naam( $b->user_id ), 'ik' => (int) $b->user_id === $ik, 'tijd' => (int) $b->tijd ) : null;
 		$r['ongelezen'] = isset( $nieuw[ $c->id ] ) ? $nieuw[ $c->id ] : 0;
 		$r['genoemd']  = isset( $noemt[ $c->id ] ) ? $noemt[ $c->id ] : 0;
 		$r['gedempt']  = isset( $stand[ $c->id ] ) ? (int) $stand[ $c->id ]->gedempt : 0;
@@ -255,10 +263,10 @@ pcb_route( 'GET', '/chat/(?P<id>\d+)', 'gast', function ( $r ) {
 	$voor  = (int) $r['voor'] ? (int) $r['voor'] : PHP_INT_MAX;
 	$vanaf = (int) $r['vanaf'];
 	if ( $vanaf ) { // Springen naar een ouder bericht: alles vanaf daar, tot wat al geladen is.
-		$rijen = array_reverse( $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $t WHERE chat_id = %d AND status <> 'gepland' AND id < %d AND id >= %d ORDER BY id DESC LIMIT 1000", $c->id, $voor, $vanaf ) ) );
+		$rijen = array_reverse( $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $t WHERE chat_id = %d AND status <> 'gepland' AND id < %d AND id >= %d ORDER BY id DESC LIMIT 1000", $c->id, $voor, max( $vanaf, $c->wis + 1 ) ) ) );
 		$meer  = true;
 	} else {
-		$rijen = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $t WHERE chat_id = %d AND status <> 'gepland' AND id < %d ORDER BY id DESC LIMIT 41", $c->id, $voor ) );
+		$rijen = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $t WHERE chat_id = %d AND status <> 'gepland' AND id < %d AND id > %d ORDER BY id DESC LIMIT 41", $c->id, $voor, $c->wis ) );
 		$meer  = count( $rijen ) > 40;
 		$rijen = array_reverse( array_slice( $rijen, 0, 40 ) );
 	}
@@ -310,7 +318,7 @@ pcb_route( 'POST', '/chat/(?P<id>\d+)/typt', 'lid', function ( $r ) {
 function pcb_chat_stand( $c ) {
 	global $wpdb;
 	$vast = array();
-	foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . pcb_t( 'berichten' ) . " WHERE chat_id = %d AND vast = 1 AND status = 'live' ORDER BY id DESC LIMIT 10", $c->id ) ) as $b ) {
+	foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . pcb_t( 'berichten' ) . " WHERE chat_id = %d AND vast = 1 AND status = 'live' AND id > %d ORDER BY id DESC LIMIT 10", $c->id, $c->wis ) ) as $b ) {
 		$vast[] = array( 'id' => (int) $b->id, 'tekst' => pcb_kort( $b ) );
 	}
 	$uit = array( 'puls' => pcb_puls_url( 'chat' . $c->id ), 'vast' => $vast, 'typt' => pcb_is_lid() ? pcb_typt( $c->id ) : array() );
@@ -329,7 +337,7 @@ pcb_route( 'GET', '/chat/(?P<id>\d+)/nieuw', 'gast', function ( $r ) {
 		return $c;
 	}
 	$nu    = pcb_ms();
-	$rijen = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . pcb_t( 'berichten' ) . " WHERE chat_id = %d AND versie >= %d AND status <> 'gepland' ORDER BY id LIMIT 300", $c->id, max( 0, (int) $r['versie'] - 4000 ) ) );
+	$rijen = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . pcb_t( 'berichten' ) . " WHERE chat_id = %d AND versie >= %d AND id > %d AND status <> 'gepland' ORDER BY id LIMIT 300", $c->id, max( 0, (int) $r['versie'] - 4000 ), $c->wis ) );
 	return array(
 		'chat'      => pcb_chat_uit( $c ),
 		'berichten' => pcb_berichten_uit( $rijen ),
@@ -345,7 +353,7 @@ pcb_route( 'GET', '/chat/(?P<id>\d+)/zoek', 'gast', function ( $r ) {
 		return is_wp_error( $c ) ? $c : array();
 	}
 	$uit = array();
-	foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . pcb_t( 'berichten' ) . " WHERE chat_id = %d AND status = 'live' AND tekst LIKE %s ORDER BY id DESC LIMIT 50", $c->id, '%' . $wpdb->esc_like( $q ) . '%' ) ) as $b ) {
+	foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . pcb_t( 'berichten' ) . " WHERE chat_id = %d AND status = 'live' AND id > %d AND tekst LIKE %s ORDER BY id DESC LIMIT 50", $c->id, $c->wis, '%' . $wpdb->esc_like( $q ) . '%' ) ) as $b ) {
 		$uit[] = array( 'id' => (int) $b->id, 'naam' => pcb_naam( $b->user_id ), 'tekst' => pcb_kort( $b, 160 ), 'tijd' => (int) $b->tijd );
 	}
 	return $uit;
@@ -375,6 +383,25 @@ pcb_route( 'POST', '/chat/(?P<id>\d+)/dempen', 'lid', function ( $r ) {
 	$aan = empty( $r['aan'] ) ? 0 : 1;
 	$wpdb->query( $wpdb->prepare( 'INSERT INTO ' . pcb_t( 'gelezen' ) . ' (chat_id, user_id, laatst, gedempt) VALUES (%d, %d, %d, %d) ON DUPLICATE KEY UPDATE gedempt = VALUES(gedempt)', $c->id, get_current_user_id(), $c->laatste_id, $aan ) );
 	return array( 'ok' => 1 );
+} );
+
+/** Privégesprek verwijderen, alleen voor jezelf. De ander houdt alles; bij een nieuw bericht komt de chat leeg terug. */
+pcb_route( 'POST', '/chat/(?P<id>\d+)/wis', 'lid', function ( $r ) {
+	global $wpdb;
+	$c = pcb_chat( $r['id'] );
+	if ( is_wp_error( $c ) ) {
+		return $c;
+	}
+	if ( 'prive' !== $c->soort ) {
+		return pcb_fout( 'Alleen een privégesprek kun je zo verwijderen.' );
+	}
+	// Tot het laatste bericht dat dit lid zag, zodat een bericht dat net binnenkomt niet ongezien verdwijnt.
+	$tot = min( (int) $r['tot'], (int) $c->laatste_id );
+	if ( $tot < 1 ) {
+		return pcb_fout( 'Er is niets om te verwijderen.' );
+	}
+	$ok = $wpdb->query( $wpdb->prepare( 'INSERT INTO ' . pcb_t( 'gelezen' ) . ' (chat_id, user_id, wis) VALUES (%d, %d, %d) ON DUPLICATE KEY UPDATE wis = GREATEST(wis, VALUES(wis))', $c->id, get_current_user_id(), $tot ) );
+	return false === $ok ? pcb_fout( 'Verwijderen lukte niet. Probeer het opnieuw.', 500 ) : array( 'ok' => 1 );
 } );
 
 pcb_route( 'POST', '/dm/(?P<id>\d+)', 'lid', function ( $r ) {

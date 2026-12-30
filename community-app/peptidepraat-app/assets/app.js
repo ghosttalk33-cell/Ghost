@@ -438,7 +438,7 @@ async function haalchats() {
 
 function chatregel(c) {
   const l = c.laatst;
-  return h('a', { class: 'regel' + (c.ongelezen ? ' nieuw' : ''), href: '#/chat/' + c.id, 'aria-current': S.chat?.id === c.id ? 'true' : null }, chatbeeld(c),
+  return h('a', { class: 'regel' + (c.ongelezen ? ' nieuw' : ''), href: '#/chat/' + c.id, 'aria-current': S.chat?.id === c.id ? 'true' : null, oncontextmenu: c.soort === 'prive' && l ? e => { e.preventDefault(); menu([h('h2', {}, c.naam)], [weggesprek(c, () => l.id)]); } : null }, chatbeeld(c),
     h('span', { class: 'vul' },
       h('span', { class: 'rij', style: 'justify-content:space-between' }, h('span', { class: 'naam kap' }, c.naam), l && h('time', {}, kortetijd(l.tijd))),
       h('span', { class: 'rij', style: 'justify-content:space-between' },
@@ -948,6 +948,18 @@ function tekenkop(k) {
   k.vastplek.replaceWith(nieuw); k.vastplek = nieuw;
 }
 
+/** Menuregel om een privégesprek te verwijderen, alleen bij jezelf. */
+function weggesprek(c, tot) {
+  return ['weg', 'Gesprek verwijderen', async () => {
+    const t = tot(); // Wat je nu ziet; een bericht dat hierna binnenkomt blijft staan.
+    if (!await vraag('Gesprek met ' + c.naam + ' verwijderen?', 'Het verdwijnt alleen bij jou. ' + c.naam + ' kan de berichten nog wel lezen.', 'Verwijderen', true)) return;
+    if (!await doe(post('/chat/' + c.id + '/wis', { tot: t }))) return;
+    if (S.chat?.id === c.id) { sluitchat(); ga('/'); }
+    bewaarconcept(c.id, '');
+    await doe(haalchats()); tekenlijst(); toast('Gesprek verwijderd.');
+  }, true];
+}
+
 function chatmenu(k) {
   const c = k.info, l = S.chats.find(x => x.id === k.id), ik = S.sessie.ik;
   menu([h('div', { class: 'rij' }, chatbeeld(c), h('div', { class: 'vul' }, h('h2', {}, c.naam), c.omschrijving && h('p', { class: 'klein' }, c.omschrijving)))], [
@@ -955,6 +967,7 @@ function chatmenu(k) {
     ['zoek', 'Zoeken', () => zoekin(k)],
     ik && ['foto', 'Foto\'s en bestanden', () => toonmedia(k)],
     ik?.baas && c.soort !== 'prive' && ['pen', 'Aanpassen', () => chatformulier(c)],
+    ik && c.soort === 'prive' && k.map.size > 0 && weggesprek(c, () => Math.max(0, ...[...k.map.keys()].filter(Number.isInteger))),
   ]);
 }
 

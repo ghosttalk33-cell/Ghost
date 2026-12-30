@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PeptidePraat App
  * Description: Je eigen chat-app op /app: groepen, mededelingen, privéberichten, foto's, spraakberichten en polls. Jij bent de baas.
- * Version: 2.0.0
+ * Version: 2.1.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: PeptidePraat
@@ -16,7 +16,7 @@ if ( defined( 'PCB_VERSIE' ) ) {
 	return;
 }
 
-define( 'PCB_VERSIE', '2.0.0' );
+define( 'PCB_VERSIE', '2.1.0' );
 define( 'PCB_MAP', plugin_dir_path( __FILE__ ) );
 define( 'PCB_URL', plugin_dir_url( __FILE__ ) );
 define( 'PCB_BESTAND', __FILE__ );

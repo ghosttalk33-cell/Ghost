@@ -225,10 +225,10 @@ function pcb_push_laatste() {
 	if ( ! pcb_is_lid() ) {
 		return $uit;
 	}
-	$b = $wpdb->get_row( $wpdb->prepare( 'SELECT b.*, c.soort, c.naam FROM ' . pcb_t( 'berichten' ) . ' b JOIN ' . pcb_t( 'chats' ) . ' c ON c.id = b.chat_id LEFT JOIN ' . pcb_t( 'gelezen' ) . " g ON g.chat_id = b.chat_id AND g.user_id = %d WHERE b.status = 'live' AND b.stil = 0 AND b.user_id <> %d AND b.id > COALESCE(g.laatst, 0) AND COALESCE(g.gedempt, 0) = 0 AND (c.soort <> 'prive' OR c.lid_a = %d OR c.lid_b = %d) ORDER BY b.id DESC LIMIT 1", $ik, $ik, $ik, $ik ) );
+	$b = $wpdb->get_row( $wpdb->prepare( 'SELECT b.*, c.soort, c.naam FROM ' . pcb_t( 'berichten' ) . ' b JOIN ' . pcb_t( 'chats' ) . ' c ON c.id = b.chat_id LEFT JOIN ' . pcb_t( 'gelezen' ) . " g ON g.chat_id = b.chat_id AND g.user_id = %d WHERE b.status = 'live' AND b.stil = 0 AND b.user_id <> %d AND b.id > GREATEST(COALESCE(g.laatst, 0), COALESCE(g.wis, 0)) AND COALESCE(g.gedempt, 0) = 0 AND (c.soort <> 'prive' OR c.lid_a = %d OR c.lid_b = %d) ORDER BY b.id DESC LIMIT 1", $ik, $ik, $ik, $ik ) );
 	if ( $b ) {
 		// De laatste ongelezen berichten uit deze chat onder elkaar, het nieuwste onderaan.
-		$waar   = $wpdb->prepare( ' FROM ' . pcb_t( 'berichten' ) . " WHERE chat_id = %d AND status = 'live' AND stil = 0 AND user_id <> %d AND id > (SELECT COALESCE(MAX(laatst), 0) FROM " . pcb_t( 'gelezen' ) . ' WHERE chat_id = %d AND user_id = %d)', $b->chat_id, $ik, $b->chat_id, $ik );
+		$waar   = $wpdb->prepare( ' FROM ' . pcb_t( 'berichten' ) . " WHERE chat_id = %d AND status = 'live' AND stil = 0 AND user_id <> %d AND id > (SELECT COALESCE(MAX(GREATEST(laatst, wis)), 0) FROM " . pcb_t( 'gelezen' ) . ' WHERE chat_id = %d AND user_id = %d)', $b->chat_id, $ik, $b->chat_id, $ik );
 		$aantal = (int) $wpdb->get_var( 'SELECT COUNT(*)' . $waar );
 		$regels = array();
 		foreach ( array_reverse( $wpdb->get_results( 'SELECT *' . $waar . ' ORDER BY id DESC LIMIT 4' ) ) as $x ) {
